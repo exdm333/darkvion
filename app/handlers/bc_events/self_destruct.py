@@ -6,6 +6,7 @@ from aiogram_i18n import I18nContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database.models import Notification
+from ...database.repositories.message_repository import sender_info
 from .notifications import publish
 
 logger = logging.getLogger(__name__)
@@ -37,8 +38,7 @@ async def process_self_destruct(
     await publish(session, bot, i18n, [
         Notification(
             telegram_id=owner_id, kind='saved', media=stream.getvalue(),
-            sender={'telegram_id': author.id, 'first_name': author.first_name,
-                    'last_name': author.last_name, 'username': author.username},
+            sender=sender_info(author),
             versions=[{'type': 'photo' if reply.photo else 'video', 'text': reply.caption,
                        'data': {'sent_at': reply.date.isoformat()}}]
         )

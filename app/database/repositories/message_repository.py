@@ -1,12 +1,20 @@
 from sqlalchemy import select, insert, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from aiogram.types import Message as TgMessage
+from aiogram.types import Message as TgMessage, User as TgUser
 
 from ..models import Message, User
 from ..message_details import service_text
 
 from typing import Any
+
+
+def sender_info(author: TgUser) -> dict:
+    return {
+        'telegram_id': author.id, 'first_name': author.first_name,
+        'last_name': author.last_name, 'username': author.username,
+        'is_bot': author.is_bot, 'is_premium': author.is_premium,
+    }
 
 
 class MessageRepository:
@@ -87,12 +95,7 @@ class MessageRepository:
                 'username': message.chat.username,
             }
         else:
-            sender = {
-                'telegram_id': message.from_user.id,
-                'first_name': message.from_user.first_name,
-                'last_name': message.from_user.last_name,
-                'username': message.from_user.username,
-            }
+            sender = sender_info(message.from_user)
             recipient = {
                 'telegram_id': telegram_id,
                 'first_name': owner_firstname,

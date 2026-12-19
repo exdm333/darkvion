@@ -489,7 +489,7 @@ def create_app() -> web.Application:
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
     app[IDENTITY] = BotIdentity()
     setup_billing(app, telegram_user_id, profile_user, IDENTITY)
-    setup_notifications(app, telegram_user_id, profile_user)
+    setup_notifications(app, telegram_user_id, profile_user, avatar_response)
     app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)
     app.router.add_get("/admin", index)

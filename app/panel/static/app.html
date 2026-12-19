@@ -5,15 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=13">
-  <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+  <link rel="stylesheet" href="/static/app.css?v=14">
+  <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/premium.js?v=2"></script>
   <script defer src="/static/guide.js?v=2"></script>
-  <script defer src="/static/inbox.js?v=1"></script>
-  <script defer src="/static/app.js?v=11"></script>
+  <script defer src="/static/inbox.js?v=2"></script>
+  <script defer src="/static/app.js?v=12"></script>
 </head>
 <body>
+  <div id="splash" role="status">
+    <div class="splash-mark" aria-hidden="true">
+      <i></i><i></i>
+      <svg viewBox="0 0 100 112">
+        <defs>
+          <linearGradient id="ruby" x2=".8" y2="1">
+            <stop stop-color="#ffabb6"/><stop offset=".35" stop-color="#ff3a52"/>
+            <stop offset="1" stop-color="#84001e"/>
+          </linearGradient>
+        </defs>
+        <path d="M50 4Q68 16 93 20V50Q93 86 50 108Q7 86 7 50V20Q32 16 50 4Z" fill="url(#ruby)" stroke="#ff8090"/>
+        <path d="M50 5V107Q92 85 92 50V21Q68 17 50 5" fill="#720017" opacity=".34" stroke="none"/>
+        <path d="M50 16Q65 25 82 28V50Q82 78 50 95Q18 78 18 50V28Q35 25 50 16Z" pathLength="100" class="tracer"/>
+      </svg>
+    </div>
+    <strong>Darkvion</strong>
+    <div class="splash-track" aria-hidden="true"></div>
+  </div>
   <template id="icons"><!-- lucide --></template>
   <article id="launch" hidden aria-live="polite">
     <div class="launch-card">

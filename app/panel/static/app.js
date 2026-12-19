@@ -494,7 +494,15 @@ render();
 tg?.ready();
 tg?.expand();
 if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor('#0f0f12');
+const splash=$('#splash');
+function finishLaunch() {
+  splash.classList.add('finished');
+  splash.setAttribute('aria-hidden','true');
+  $('header').inert=main.inert=launch.inert=false;
+}
+
 function launchMessage(title,text,username) {
+  finishLaunch();
   launch.hidden=false;
   $('header').hidden=main.hidden=true;
   back?.hide();
@@ -518,7 +526,10 @@ function launchMessage(title,text,username) {
 
 async function checkRegistration() {
   pending=true;
-  launchMessage('Darkvion',ui.loading);
+  $('header').inert=main.inert=launch.inert=true;
+  splash.classList.remove('finished');
+  splash.ariaLabel=ui.loading;
+  splash.removeAttribute('aria-hidden');
   let data;
   try {
     data=await profileRequest();
@@ -538,10 +549,11 @@ async function checkRegistration() {
   $('header').hidden=false;
   render();
   showPage();
+  finishLaunch();
   if (destination==='settings' && !account.hidden) openSettings();
   refreshPremium();
 }
 
 if (tg?.initData) checkRegistration();
 else if (startParam==='commands') launchMessage('Darkvion',ui.startBot);
-else showPage();
+else {showPage();finishLaunch();}

@@ -29,6 +29,7 @@ async def cmd_edited_messages(
     before = snapshot(message)
     current = message_repo.extract_message_data(uid, owner.get('first_name'), owner.get('last_name'),
                                                 owner.get('username'), event)
+    message.sender_data = current['sender_data']
     message.message_text = current['message_text']
     message.message_data = current['message_data']
     message.content_type = current['content_type']

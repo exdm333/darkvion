@@ -70,14 +70,25 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
     async def test_lookup_and_media_require_owner(self):
         app = web.Application()
         check = AsyncMock()
-        setup_notifications(app, lambda raw: 43, check)
+        avatar = AsyncMock(return_value=web.Response(body=b'avatar'))
+        setup_notifications(app, lambda raw: 43, check, avatar)
         with patch('app.panel.notifications.async_session') as sessions:
             session = sessions.return_value.__aenter__.return_value
             session.scalar.return_value = None
             async with TestClient(TestServer(app)) as client:
-                for path in ('/7', '/7/file/0', '/7/file/1'):
+                for path in ('/7', '/7/file/0', '/7/file/1', '/7/avatar'):
                     response = await client.get('/api/me/notifications' + path + '?telegram_id=42')
                     self.assertEqual(response.status, 404)
                     check.assert_awaited_with(session, 43)
                     stmt = session.scalar.await_args.args[0]
                     self.assertEqual(set(stmt.compile().params.values()), {43, 7})
+
+                avatar.assert_not_awaited()
+                session.scalar.return_value = {'telegram_id': 200}
+                response = await client.get('/api/me/notifications/7/avatar?telegram_id=42')
+                self.assertEqual(await response.read(), b'avatar')
+                self.assertEqual(avatar.await_args.args[1], 200)
+                session.scalar.return_value = {}
+                response = await client.get('/api/me/notifications/7/avatar')
+                self.assertEqual(response.status, 204)
+                avatar.assert_awaited_once()

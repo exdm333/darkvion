@@ -29,7 +29,25 @@ def public_event(event: Notification, detail: bool = False) -> dict:
     return item
 
 
-def setup_notifications(app, telegram_user_id, profile_user):
+def setup_notifications(app, telegram_user_id, profile_user, avatar_response):
+    async def author_avatar(request: web.Request) -> web.Response:
+        uid = telegram_user_id(request.headers.get('X-Telegram-Init-Data', ''))
+        event_id = int(request.match_info['event'])
+        if event_id > 2147483647:
+            raise web.HTTPNotFound()
+        async with async_session() as session:
+            await profile_user(session, uid)
+            sender = await session.scalar(select(Notification.sender).where(
+                Notification.telegram_id == uid, Notification.id == event_id
+            ))
+        if sender is None:
+            raise web.HTTPNotFound()
+        author_id = sender.get('telegram_id')
+        if type(author_id) is not int or not 0 < author_id < 2**63:
+            return web.Response(status=204, headers=PRIVATE)
+        return await avatar_response(request, author_id)
+
+
     async def notifications(request: web.Request) -> web.Response:
         uid = telegram_user_id(request.headers.get('X-Telegram-Init-Data', ''))
         event_id = request.match_info.get('event')
@@ -72,4 +90,5 @@ def setup_notifications(app, telegram_user_id, profile_user):
     detail = root + '/{event:[0-9]{1,10}}'
     app.router.add_get(root, notifications)
     app.router.add_get(detail, notifications)
+    app.router.add_get(detail + '/avatar', author_avatar)
     app.router.add_get(detail + '/file/{part:[01]}', notifications)

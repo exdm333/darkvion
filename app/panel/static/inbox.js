@@ -1,6 +1,14 @@
 const inbox=document.getElementById('inbox');
 const inboxFiles=new Set();
 let inboxRequest;
+const authorPhotos=new Map();
+const visibleAuthors=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+  for (const entry of entries) {
+    if (!entry.isIntersecting || !entry.target.isConnected) continue;
+    visibleAuthors.unobserve(entry.target);
+    loadAuthorPhoto(entry.target);
+  }
+},{root:inbox,rootMargin:'100px'});
 
 function openInbox(id) {
   const hash='#notifications'+(id?'/'+id:'');
@@ -10,6 +18,8 @@ function openInbox(id) {
 
 function clearInbox() {
   inboxRequest?.abort();
+  visibleAuthors?.disconnect();
+  authorPhotos.clear();
   for (const url of inboxFiles) URL.revokeObjectURL(url);
   inboxFiles.clear();
   $('#events').replaceChildren();
@@ -23,17 +33,89 @@ async function eventRequest(path,signal) {
   return response;
 }
 
-function eventHeading(event) {
+async function loadAuthorPhoto(target) {
+  const {author,eventId}=target.dataset;
+  const {signal}=inboxRequest;
+  if (!authorPhotos.has(author)) {
+    const photo=eventRequest('/'+eventId+'/avatar',signal).then(async response=>{
+      if (response.status!==200) return;
+      const blob=await response.blob();
+      if (signal.aborted) return;
+      const url=URL.createObjectURL(blob);
+      inboxFiles.add(url);
+      return url;
+    }).catch(()=>null);
+    authorPhotos.set(author,photo);
+  }
+  const url=await authorPhotos.get(author);
+  if (!url || signal.aborted) return;
+  const image=new Image();
+  image.alt='';
+  image.onload=()=>{if (!signal.aborted) target.replaceChildren(image);};
+  image.src=url;
+}
+
+function authorPortrait(event,names) {
+  const initials=names.map(part=>Array.from(part)[0]).join('').toUpperCase();
+  const portrait=node('div',initials,'author-photo');
+  if (!initials) portrait.append(icon('user-round'));
+  if (event.sender.telegram_id) {
+    portrait.dataset.author=event.sender.telegram_id;
+    portrait.dataset.eventId=event.id;
+    if (visibleAuthors) visibleAuthors.observe(portrait);
+    else loadAuthorPhoto(portrait);
+  }
+  return portrait;
+}
+
+function eventHeading(event,detail=false) {
   const titles={deleted:ui.eventDeleted,edited:ui.eventEdited,saved:ui.eventSaved};
   const symbols={deleted:'message-circle',edited:'pencil',saved:'download'};
   const head=node('div','','event-heading');
-  const label=node('div');
+  const label=node('div','','event-label');
   const sender=event.sender;
-  const name=[sender.first_name,sender.last_name].filter(Boolean).join(' ');
-  const who=[name,sender.username?'@'+sender.username:'',sender.telegram_id].filter(Boolean).join(' · ');
+  const names=[sender.first_name,sender.last_name].filter(Boolean).map(part=>part.trim()).filter(Boolean);
+  const name=names.join(' ') || (sender.username?'@'+sender.username:ui.author);
   const time=new Date(event.created_at).toLocaleString(en?'en-GB':'ru');
-  label.append(node('b',titles[event.kind]),node('span',who),node('time',time));
-  head.append(icon(symbols[event.kind]),label);
+  const title=node('b',titles[event.kind]);
+  title.prepend(icon(symbols[event.kind]));
+  label.append(title);
+  if (!detail) {
+    const who=[name,names.length && sender.username?'@'+sender.username:'',sender.telegram_id]
+      .filter(Boolean).join(' · ');
+    label.append(node('span',who),node('time',time));
+    head.append(authorPortrait(event,names),label);
+    return head;
+  }
+  label.append(node('time',time));
+  const card=node('div','','author-card');
+  const identity=node('div','','author-identity');
+  const info=node('div');
+  info.append(node('small',ui.author),node('strong',name));
+  const badges=[];
+  if (typeof sender.is_bot==='boolean') badges.push(sender.is_bot?ui.authorBot:ui.authorUser);
+  if (sender.is_premium) badges.push('Telegram Premium');
+  if (badges.length) info.append(node('small',badges.join(' · ')));
+  identity.append(authorPortrait(event,names),info);
+  card.append(identity);
+  if (sender.username && /^[A-Za-z0-9_]+$/.test(sender.username)) {
+    const profile=node('a','@'+sender.username,'author-field');
+    profile.href='https://t.me/'+sender.username;
+    profile.ariaLabel=ui.authorProfile+' @'+sender.username;
+    profile.append(icon('arrow-up-right'));
+    if (tg?.openTelegramLink) profile.onclick=e=>{
+      e.preventDefault();
+      tg.openTelegramLink(profile.href);
+    };
+    card.append(profile);
+  } else card.append(node('small',ui.noUsername));
+  if (sender.telegram_id) {
+    const id=String(sender.telegram_id);
+    const field=button('',()=>copy(id),null,'author-field');
+    field.append(node('small','Telegram ID'),node('span',id),icon('copy'));
+    card.append(field);
+  }
+  head.append(label,card);
   return head;
 }
 
@@ -84,7 +166,7 @@ function eventVersion(event,version,index,signal) {
     card.append(load);
     if (event.kind==='saved' || info.mime.startsWith('image/')) eventFile(load,path,info,signal);
   }
-  if (version.sent_at) card.append(node('time',new Date(version.sent_at).toLocaleString(en?'en-GB':'ru')));
+  if (version.sent_at && !index) card.append(node('time',ui.sentAt+' · '+new Date(version.sent_at).toLocaleString(en?'en-GB':'ru')));
   return card;
 }
 
@@ -111,7 +193,7 @@ function renderInbox() {
       if (signal.aborted) return;
       status.remove();
       if (id) {
-        root.append(eventHeading(data));
+        root.append(eventHeading(data,true));
         data.versions.forEach((v,i)=>root.append(eventVersion(data,v,i,signal)));
         return;
       }
