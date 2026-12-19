@@ -1,0 +1,86 @@
+from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+from aiogram.fsm.storage.redis import RedisStorage
+
+from aiogram_i18n import I18nMiddleware
+from aiogram_i18n.cores import FluentRuntimeCore
+
+from pathlib import Path
+
+from .core import settings, setup_logger
+from .utils import set_commands
+from .middlewares import (
+    DIMiddleware,
+    I18nManager
+)
+from .database import async_session
+from .database.session import engine
+from .cache import redis
+from .handlers.routers import all_routers
+from .commands import build_command_registry
+
+import asyncio
+import logging
+
+
+logger = logging.getLogger(__name__)
+
+
+async def on_startup(bot: Bot) -> None:
+    await set_commands(bot)
+    try:
+        await bot.send_message(
+            chat_id=settings.OWNER_ID,
+            text='<b>Bot started.</b>'
+        )
+    except Exception as e:
+        logger.warning(f'Startup notify failed: {e}')
+    logger.info('Bot started.')
+
+
+async def on_shutdown(bot: Bot) -> None:
+    await bot.session.close()
+    await engine.dispose()
+    await redis.aclose()
+
+
+async def main() -> None:
+    setup_logger()
+    bot = Bot(
+        token=settings.BOT_TOKEN.get_secret_value(),
+        default=DefaultBotProperties(
+            parse_mode=ParseMode.HTML,
+            link_preview_is_disabled=True
+        )
+    )
+    dp = Dispatcher(
+        storage=RedisStorage(redis=redis),
+        command_registry=build_command_registry()
+    )
+    dp.update.outer_middleware(DIMiddleware(async_session))
+    i18n = I18nMiddleware(
+        core=FluentRuntimeCore(
+            path=Path(__file__).parents[0] / 'locales' / '{locale}',
+            default_locale=settings.DEFAULT_LOCALE,
+            locales_map={
+                'ru-RU:': 'ru',
+                'en-US': 'en',
+            }
+        ),
+        manager=I18nManager(),
+    )
+    i18n.setup(dp)
+    dp.include_routers(*all_routers)
+    dp.startup.register(on_startup)
+    dp.shutdown.register(on_shutdown)
+
+    await bot.delete_webhook(drop_pending_updates=True)
+    await dp.start_polling(bot)
+
+
+if __name__ == '__main__':
+    try:
+        asyncio.run(main())
+    except (KeyboardInterrupt, SystemExit):
+        logger.warning('Bot stopped.')

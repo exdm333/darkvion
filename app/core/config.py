@@ -1,0 +1,46 @@
+from pydantic import Secret, PostgresDsn
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pathlib import Path
+
+
+class Config(BaseSettings):
+    # bot
+    BOT_TOKEN: Secret[str]
+    OWNER_ID: int
+
+    # database
+    DATABASE_SCHEME: str
+    DATABASE_USERNAME: Secret[str]
+    DATABASE_PASSWORD: Secret[str]
+    DATABASE_HOST: str
+    DATABASE_PORT: int
+    DATABASE_NAME: str
+
+    # redis
+    REDIS_HOST: str
+    REDIS_PORT: int
+    REDIS_DB: int
+    REDIS_PASSWORD: Secret[str]
+
+    # other
+    DEFAULT_LOCALE: str
+
+    @property
+    def database_url(self) -> str:
+        return str(PostgresDsn.build(
+            scheme=self.DATABASE_SCHEME,
+            username=self.DATABASE_USERNAME.get_secret_value(),
+            password=self.DATABASE_PASSWORD.get_secret_value(),
+            host=self.DATABASE_HOST,
+            port=self.DATABASE_PORT,
+            path=self.DATABASE_NAME
+        ))
+
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).parents[2] / ".env",
+        env_file_encoding="utf-8",
+        extra='ignore'
+    )
+
+
+settings = Config()
