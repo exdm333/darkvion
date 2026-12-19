@@ -15,6 +15,8 @@ from aiogram.utils.web_app import safe_parse_webapp_init_data
 from sqlalchemy import String, case, cast, func, or_, select, update
 
 from ..premium import PLANS
+from ..cache import redis
+from .visits import last_visit, remember_visit
 from .billing import setup_billing
 from .notifications import setup_notifications
 from .localization import web_messages
@@ -406,6 +408,11 @@ async def my_avatar(request: web.Request) -> web.Response:
     return await avatar_response(request, uid)
 
 
+async def user_visit(request: web.Request) -> web.Response:
+    authorize(request.headers.get("X-Telegram-Init-Data", ""))
+    return await last_visit(int(request.match_info["uid"]))
+
+
 async def get_profile(request: web.Request) -> web.Response:
     try:
         return await my_profile(request)
@@ -453,6 +460,7 @@ async def my_profile(request: web.Request) -> web.Response:
             )
     if request.method == "GET":
         result["bot_username"] = await request.app[IDENTITY].get()
+        await remember_visit(request, uid)
     return web.json_response(result, headers={"Cache-Control": "private, no-store"})
 
 
@@ -480,6 +488,7 @@ async def index(request: web.Request) -> web.FileResponse:
 
 
 async def cleanup(app: web.Application) -> None:
+    await redis.aclose()
     await engine.dispose()
 
 
@@ -499,6 +508,7 @@ def create_app() -> web.Application:
     app.router.add_get("/api/me/avatar", my_avatar)
     app.router.add_patch("/api/me", my_profile)
     app.router.add_get("/api/users", users)
+    app.router.add_get("/api/users/{uid:[0-9]{1,19}}/visit", user_visit)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/stats", stats)
     app.router.add_get("/api/settings", project_settings)

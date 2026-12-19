@@ -36,3 +36,4 @@ tmp/
 *.sqlite3
 *.db
 backups/
+geoip/

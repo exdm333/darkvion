@@ -82,6 +82,7 @@ function details(user, name) {
       group.append(field);
     }
     profile.append(group);
+    return group;
   }
   block('Профиль',[
     ['Telegram ID',user.telegram_id],['Имя',user.first_name],['Фамилия',user.last_name],
@@ -97,6 +98,18 @@ function details(user, name) {
   block('Уведомления',[
     ['Изменения',user.notify_on_edit?'Вкл':'Выкл'],['Удаления',user.notify_on_delete?'Вкл':'Выкл']
   ]);
+  const visit=block('Последний вход в WebApp',[['Данные','Загрузка…']]);
+  request('users/'+user.telegram_id+'/visit').then(data=>{
+    if (!data) {
+      visit.lastChild.textContent='Нет данных за последние 30 дней';
+      return;
+    }
+    visit.replaceWith(block('Последний вход в WebApp',[
+      ['Дата входа',dates.format(new Date(data.at))],['IP-адрес',data.ip],
+      ['Примерно по IP',data.location],['Часовой пояс',data.timezone],
+      ['Устройство / ОС',data.device],['Telegram',data.platform]
+    ]));
+  }).catch(()=>{visit.lastChild.textContent='Данные временно недоступны';});
   controls(editor,user,profile);
   const sections = [['user-round','Профиль',profile],['pencil','Правка',editor],['messages-square','Диалоги',chats]];
   for (const [symbol,label,panel] of sections) {

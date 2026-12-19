@@ -62,10 +62,14 @@ async function copy(value) {
   }
 }
 
-async function profileRequest(changes) {
+async function profileRequest(changes,signal) {
   const response=await fetch('/api/me',{
-    method:changes?'PATCH':'GET',
-    headers:{'X-Telegram-Init-Data':tg.initData,'Content-Type':'application/json'},
+    signal,method:changes?'PATCH':'GET',
+    headers:{
+      'X-Telegram-Init-Data':tg.initData,'Content-Type':'application/json',
+      'X-WebApp-Platform':tg.platform || '',
+      'X-WebApp-Timezone':Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+    },
     body:changes ? JSON.stringify(changes) : undefined
   });
   if (!changes && response.status===404) {
@@ -524,7 +528,8 @@ async function finishLaunch() {
   const page=[launch,account,guide,inbox,main].find(element=>!element.hidden);
   const mark=$('.splash-mark');
   const start=mark.getBoundingClientRect();
-  const target=page===main?$('.shield').getBoundingClientRect():null;
+  const destinationMark=page===main?$('.shield'):page===launch?$('.launch-mark'):null;
+  const target=destinationMark?.getBoundingClientRect();
   splash.classList.add('finished');
   splash.setAttribute('aria-hidden','true');
   if (!reduced.matches) {
@@ -535,7 +540,7 @@ async function finishLaunch() {
       const x=target.left-start.left+(target.width-start.width)/2;
       const y=target.top-start.top+(target.height-start.height)/2;
       end='translate('+x+'px,'+y+'px) scale('+target.width/start.width+')';
-      $('.crest').animate([{opacity:0},{opacity:0,offset:.46},{opacity:1}],options);
+      (page===main?$('.crest'):destinationMark).animate([{opacity:0},{opacity:0,offset:.46},{opacity:1}],options);
     }
     mark.animate([{transform:'none'},{transform:end}],options);
     await page.animate([
@@ -548,6 +553,21 @@ async function finishLaunch() {
 }
 
 function launchMessage(title,text,username) {
+  // Reuse the splash geometry, with a separate engraving for each launch state.
+  const shield=$('.splash-mark svg').cloneNode(true);
+  drawIcon(shield.querySelector('[data-icon]'),username?'user-round-plus':'circle-slash');
+  // Keep clip paths and SVG references independent of the hidden splash.
+  for (const def of shield.querySelectorAll('defs [id]')) {
+    const id=def.id;
+    def.id='launch-'+id;
+    for (const use of shield.querySelectorAll('[href="#'+id+'"]')) {
+      use.setAttribute('href','#'+def.id);
+    }
+    for (const group of shield.querySelectorAll('[clip-path="url(#'+id+')"]')) {
+      group.setAttribute('clip-path','url(#'+def.id+')');
+    }
+  }
+  $('.launch-mark').replaceChildren(shield);
   launch.hidden=false;
   $('header').hidden=main.hidden=true;
   back?.hide();
@@ -580,10 +600,14 @@ async function checkRegistration() {
   // The last segment waits for both the opening animation and Telegram authentication.
   const opening=fillProgress(0,.88,1250);
   let data;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
   try {
-    if (tg?.initData) data=await profileRequest();
+    if (tg?.initData) data=await profileRequest(null,controller.signal);
   } catch (error) {
     errorStatus=error.message;
+  } finally {
+    clearTimeout(timeout);
   }
   await opening;
   await fillProgress(.88,1,340);

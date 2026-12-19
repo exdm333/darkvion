@@ -248,7 +248,10 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
             session = sessions.begin.return_value.__aenter__.return_value
             session.scalar.side_effect = [user, None, 17, user, None, user, SimpleNamespace(maintenance_mode=True), user]
             async with TestClient(TestServer(create_app())) as client:
-                data = await (await client.get("/api/me?telegram_id=42", headers=headers)).json()
+                with patch("app.panel.visits.redis.set", new_callable=AsyncMock) as save:
+                    data = await (await client.get("/api/me?telegram_id=42", headers=headers)).json()
+                    self.assertEqual(save.await_args.args[0], "webapp:visit:43")
+                    self.assertEqual(save.await_args.kwargs["ex"], 30 * 86400)
                 self.assertEqual(data["telegram_id"], 43)
                 self.assertEqual(data["message_count"], 17)
                 self.assertNotIn("role", data)
@@ -308,3 +311,39 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                 markup = event.answer.await_args.kwargs["reply_markup"]
                 self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app" + suffix)
             event.answer_rich.assert_not_awaited()
+
+
+class WebAppVisits(unittest.IsolatedAsyncioTestCase):
+    def test_proxy_and_device(self):
+        from aiohttp.test_utils import make_mocked_request
+        from app.panel.visits import public_ip, device_info
+
+        request = make_mocked_request("GET", "/", headers={
+            "X-Forwarded-For": "1.1.1.1, 8.8.8.8"
+        }).clone(remote="172.18.0.1")
+        with patch("app.panel.visits.settings") as config:
+            config.WEBAPP_TRUST_PROXY = False
+            self.assertIsNone(public_ip(request))
+            config.WEBAPP_TRUST_PROXY = True
+            self.assertEqual(public_ip(request), "8.8.8.8")
+            self.assertIsNone(public_ip(request.clone(headers={"X-Forwarded-For": "invalid"})))
+        self.assertEqual(device_info("Mozilla (iPhone; CPU iPhone OS 18_2 like Mac OS X)"), "iPhone · iOS 18.2")
+        self.assertEqual(device_info("Mozilla (Linux; Android 15; Pixel)"), "Android 15")
+
+    @patch("app.panel.__main__.settings", OWNER_ID=42, BOT_TOKEN=Secret("test-token"))
+    async def test_owner_only(self, settings):
+        from unittest.mock import AsyncMock
+        from aiohttp.test_utils import TestClient, TestServer
+        from app.panel.__main__ import create_app
+
+        async with TestClient(TestServer(create_app())) as client:
+            path = "/api/users/43/visit"
+            with patch("app.panel.visits.redis.get", new_callable=AsyncMock) as read:
+                read.return_value = '{"ip":null,"device":"Linux"}'
+                self.assertEqual((await client.get(path)).status, 401)
+                self.assertEqual((await client.get(path, headers={"X-Telegram-Init-Data": signed(43)})).status, 403)
+                read.assert_not_awaited()
+                response = await client.get(path, headers={"X-Telegram-Init-Data": signed()})
+                self.assertEqual((await response.json())["device"], "Linux")
+                self.assertIn("no-store", response.headers["Cache-Control"])
+                read.assert_awaited_once_with("webapp:visit:43")

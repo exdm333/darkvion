@@ -46,3 +46,4 @@ docker-compose*.yml
 *.md
 docs/
 tests/
+geoip/

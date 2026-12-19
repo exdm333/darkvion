@@ -1,7 +1,7 @@
 web-profile = Profile
 web-help = Help
 web-about = About
-web-privacy = The bot stores messages from selected chats. The service owner can read them in the dashboard. Connect chats with the participants’ consent.
+web-privacy = The bot stores messages from selected chats. The service owner can read them in the dashboard. Connect chats with the participants’ consent. The owner can view your last WebApp login time, IP, approximate IP location, time zone, OS and Telegram client for up to 30 days.
 web-copied = Copied
 web-manual = Copy manually
 web-startBot = Open the app with /start in Telegram.

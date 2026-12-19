@@ -291,7 +291,14 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 /* Telegram launch and registration */
 #launch{width:min(100%,440px);margin:auto;padding:24px;overflow:auto;text-align:center}
 .launch-card{padding:30px 20px 20px;background:linear-gradient(155deg,#ff485c14,transparent 55%),var(--panel);border-radius:24px;animation:enter .35s ease}
-.launch-card>svg{width:64px;height:64px;color:var(--red);filter:drop-shadow(0 6px 18px #ff485c55)}
+.launch-mark{width:min(32vw,21vh,136px);margin:0 auto 30px;position:relative}
+.launch-mark .echoes{transform:translate(18px,20px) scale(.82)}
+.launch-mark:before{content:"";position:absolute;inset:-40%;background:radial-gradient(#ff859950 .8px,transparent 1px) center/14px 14px;mask-image:radial-gradient(ellipse,black,transparent 72%)}
+.launch-mark .splash-shield{animation:launchFloat 4s ease-in-out 1.3s infinite}
+@keyframes launchFloat{50%{transform:translateY(-5px)}}
+.launch-card h2,.launch-card p,#launchActions{animation:enter .55s cubic-bezier(.2,.82,.22,1) .32s backwards}
+.launch-card p{animation-delay:.42s}
+#launchActions{animation-delay:.52s}
 .launch-card h2{margin:18px 0 10px;font-size:23px}
 .launch-card p{font-size:15px;line-height:1.55;margin:0;color:#c3bec5}
 #launchActions{display:grid;gap:8px}
