@@ -38,8 +38,8 @@ nav .selected {background:#ff304221;color:#ff6374;font-weight:600}
 h1 {font-size:25px;letter-spacing:-.8px}
 h3 {font-size:15px;letter-spacing:-.25px}
 select,#toolbar button,.actions button,#reset {background:#202025;border:1px solid var(--line);padding:10px 13px;font-size:13px;border-radius:8px}
-#toolbar #export,.actions .primary {background:#e3253c;color:white}
-#toolbar #export:hover,.actions .primary:hover {background:#fa334a}
+.actions .primary {background:#e3253c;color:white}
+.actions .primary:hover {background:#fa334a}
 #metrics,.card,#list,dialog,#filters label,#leaders:not(:empty) {background:var(--panel);border:1px solid var(--line);border-radius:13px}
 #metrics,.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
 .grid {margin-top:16px;gap:16px}
@@ -56,9 +56,10 @@ small {font-size:12px;color:var(--muted)}
 #graph svg {position:absolute;width:100%;height:100%;overflow:visible;color:var(--accent)}
 .curve {stroke-width:2;stroke-dasharray:1;animation:draw 1s ease-out}
 #graph small {position:absolute;right:calc(100% + 9px);transform:translateY(-50%);font-size:11px}
-#graph button {flex:1;z-index:1}
-#graph button:first-of-type,#graph button:last-of-type {flex:.5}
-#graph i {width:10px;height:10px;position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 5px #ff334329;transition:top .15s,left .15s}
+#graph {touch-action:none;user-select:none;cursor:crosshair;-webkit-tap-highlight-color:transparent}
+#graph:focus-visible {outline:1px solid var(--accent);outline-offset:6px}
+#graph:active {cursor:grabbing}
+#graph i {width:10px;height:10px;position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 5px #ff334329;pointer-events:none}
 output {font-size:12px}
 .meter {display:flex;gap:3px;margin:24px 0 15px}
 .meter i {flex:1;height:28px;border-radius:4px;background:#36353c;animation:rise .45s backwards}
@@ -213,12 +214,12 @@ header .brand,header .brand:hover,header .brand:active,header .brand:focus {
 .choices {max-height:48dvh;overflow-y:auto}
 .period-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(284px,calc(100vw - 32px));padding:8px}
 .picker .period-grid button,#toolbar .period-grid button {
-  justify-content:center;padding:11px 2px;background:#ffffff06;white-space:nowrap;font-size:12px;
+  justify-content:center;padding:11px 2px;border:1px solid var(--line);background:#ffffff06;white-space:nowrap;font-size:12px;
 }
 .picker .period-grid button[aria-pressed=true],#toolbar .period-grid button[aria-pressed=true] {
-  background:#d71d39;color:white;box-shadow:0 2px 9px #ed123430
+  background:#ff35461c;color:#ff8290;border-color:#ff485c66
 }
-#sort .choices,footer .choices {left:auto;right:0}
+#filter:not([hidden]) + #sort .choices,footer .choices {left:auto;right:0}
 .tools .picker {min-width:0;max-width:49%}
 .tools .choices {min-width:181px}
 .picker .trigger span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
@@ -231,3 +232,9 @@ footer .picker button {color:#eee}
   #toolbar .trigger {gap:2px}
   #toolbar .trigger svg:first-child {display:none}
 }
+.preview {text-align:left;white-space:pre-line;user-select:text;padding:16px;line-height:1.9;border-radius:12px;background:#ffffff05;border:1px solid var(--line)}
+#toolbar #export svg,#toolbar #share svg,.actions button svg {color:var(--accent)}
+#toolbar #export:hover,.picker .period-grid button:hover,#toolbar .period-grid button:hover {
+  background:#ff485c16;border-color:#ff485c55;color:#ff8492;
+}
+#toolbar #export:active,#toolbar #share:active,.actions button:active {background:#ff35461c;border-color:#ff485c66}

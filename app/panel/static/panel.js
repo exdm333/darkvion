@@ -239,19 +239,59 @@ function plot(data,series) {
   $('#first').textContent = day(0);
   $('#end').textContent = data.minutes ? day(series.length) : 'Сегодня';
   $('#interval').textContent = data.minutes ? 'Интервал '+data.minutes+' мин · UTC' : 'По дням за выбранный период';
-  const buttons = series.map((n,i)=>{
-    const b = node('button');
-    b.title = day(i)+(data.minutes ? '–'+day(i+1) : '')+' · '+fmt(n);
-    b.setAttribute('aria-label',b.title);
-    b.onclick = b.onpointerenter = b.onfocus = () => {
-      dot.style.left = points[i][0]/10+'%';
-      dot.style.top = points[i][1]/2+'%';
-      $('output').textContent = b.title;
-    };
-    return b;
-  });
-  graph.append(...buttons);
-  buttons[series.indexOf(Math.max(...series))].click();
+  const last = series.length - 1;
+  let index;
+  graph.setAttribute('aria-valuemax',last);
+  function place(position) {
+    position = Math.max(0,Math.min(last,position));
+    const left = Math.min(Math.floor(position),last-1);
+    // Invert the horizontal component of the cubic drawn above.
+    // Its two control points are both halfway across the interval.
+    const x = position-left;
+    let low = 0, high = 1;
+    for (let i=0;i<15;i++) {
+      const t = (low+high)/2;
+      if (1.5*t*(1-t)+t**3 < x) low = t;
+      else high = t;
+    }
+    const weight = low*low*(3-2*low);
+    const y = points[left][1]*(1-weight)+points[left+1][1]*weight;
+    dot.style.left = 100*position/last+'%';
+    dot.style.top = y/2+'%';
+
+    // Only the marker is interpolated. Counts always come from a real bucket.
+    const nearest = Math.round(position);
+    if (nearest===index) return;
+    index = nearest;
+    const label = day(index)+(data.minutes ? '–'+day(index+1) : '')+' · '+fmt(series[index]);
+    $('output').textContent = label;
+    graph.setAttribute('aria-valuenow',index);
+    graph.setAttribute('aria-valuetext',label);
+  }
+  function track(event) {
+    const rect = graph.getBoundingClientRect();
+    place(last*(event.clientX-rect.left)/rect.width);
+  }
+  graph.onpointerdown = event => {
+    if (!event.isPrimary || event.button!==0) return;
+    graph.setPointerCapture(event.pointerId);
+    track(event);
+  };
+  graph.onpointermove = event => {
+    if (graph.hasPointerCapture(event.pointerId) ||
+        (event.pointerType==='mouse' && !event.buttons)) track(event);
+  };
+  graph.onpointerup = event => {
+    if (graph.hasPointerCapture(event.pointerId)) track(event);
+  };
+  graph.onkeydown = event => {
+    const next = {ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index+1,ArrowDown:index-1,Home:0,End:last}[event.key];
+    if (typeof next==='number') {
+      event.preventDefault();
+      place(next);
+    }
+  };
+  place(series.indexOf(Math.max(...series)));
 }
 
 function statLine(symbol,label,value) {
@@ -347,16 +387,38 @@ function prepareReport(data) {
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
-  $('#share').onclick = async () => {
+  $('#share').onclick = () => {
     const text = 'Darkvion · '+rows[0][0]+' — '+(data.minutes ? dateAt(data,rows.length)+' UTC' : rows.at(-1)[0])+'\nРегистрации: '+data.users.reduce((a,b)=>a+b)+'\nСохранённые сообщения: '+data.messages.reduce((a,b)=>a+b);
-    try {
-      if (navigator.share) await navigator.share({text});
-      else {
+    const title = node('h2','Сводка');
+    title.id = 'name';
+    const preview = node('div',text,'preview');
+    const actions = node('div','','actions');
+    function action(symbol,label,handler) {
+      const button = node('button');
+      button.append(icon(symbol),label);
+      button.onclick = handler;
+      actions.append(button);
+    }
+    const feedback = node('p');
+    feedback.setAttribute('role','status');
+    action('copy','Копировать',async () => {
+      try {
         await navigator.clipboard.writeText(text);
-        $('#share').lastChild.textContent = 'Готово';
-        setTimeout(() => { $('#share').lastChild.textContent = 'Сводка'; },1800);
+        feedback.textContent = 'Сводка скопирована';
+      } catch {
+        feedback.textContent = 'Выделите текст сводки и скопируйте вручную.';
       }
-    } catch (e) { if (e.name!=='AbortError') statusText.textContent = text; }
+    });
+    if (navigator.share) action('share-2','Поделиться',async () => {
+      try { await navigator.share({text}); }
+      catch (error) {
+        if (error.name!=='AbortError') feedback.textContent = 'Не удалось отправить сводку.';
+      }
+    });
+    action('download','CSV',$('#export').onclick);
+    $('article').replaceChildren(title,preview,actions,feedback);
+    dialog.showModal();
+    tg?.BackButton?.show();
   };
 }
 
@@ -400,7 +462,7 @@ function picker(root, label, onChange, options=periods) {
   for (const [value,text] of options) {
     const option = node('button',text);
     option.value = value;
-    if (options!==periods) option.append(icon('badge-check'));
+    if (options!==periods) option.append(icon('check'));
     option.onclick = () => {
       select(value);
       trigger.focus({preventScroll:true});
