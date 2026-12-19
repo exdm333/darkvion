@@ -1,8 +1,7 @@
-from sqlalchemy import select, update
+from sqlalchemy import select, update, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Setting
-from ...utils.bc_cache import set_maintenance_cache
 
 
 class SettingRepository:
@@ -13,7 +12,9 @@ class SettingRepository:
         return await self.session.scalar(select(Setting))
     
     async def update_maintenance_mode(self, mode: bool) -> None:
-        await self.session.execute(
-                update(Setting).values(maintenance_mode=mode)
-            )
-        await set_maintenance_cache(mode=mode)
+        # Serialize first-time initialization even when the settings table is empty.
+        await self.session.execute(text("LOCK TABLE settings IN SHARE ROW EXCLUSIVE MODE"))
+        if await self.get_settings() is None:
+            self.session.add(Setting(maintenance_mode=mode))
+        else:
+            await self.session.execute(update(Setting).values(maintenance_mode=mode))

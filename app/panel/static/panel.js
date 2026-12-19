@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const tg = window.Telegram?.WebApp;
-const list = $('#list'), search = $('input[type=search]'), dialog = $('dialog');
+const list = $('#list'), search = $('#filters input'), dialog = $('dialog');
 const statusText = $('p'), refresh = $('#refresh'), more = $('#more');
 const roles = { user: 'Пользователь', owner: 'Владелец', admin: 'Администратор' };
 const dates = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
@@ -609,8 +609,7 @@ function controls(article, user, profile) {
 function navigate(next, query='', filter='') {
   if (mobile.matches) setMenu(false);
   tab = next;
-  if (tab==='team') filter='admins';
-  if (tab==='blocked') filter='blocked';
+  openPicker?.close();
   search.value = query;
   filterPicker.select(filter);
   window.scrollTo(0,0);
@@ -627,8 +626,10 @@ function dateAt(data,i) {
   return d.toISOString().slice(0,10);
 }
 
-function plot(data,series) {
-  const graph = $('#graph');
+function plot(graph,data,series) {
+  const card=graph.closest('.chart');
+  card.querySelector('.sum').textContent=fmt(totalOf(series));
+  const fade='fade-'+graph.id;
   const ceiling = Math.ceil(Math.max(1,...series)/4)*4;
   const points = series.map((n,i)=>[1000*i/(series.length-1),200-200*n/ceiling]);
   // Horizontal tangents prevent overshoot between daily samples.
@@ -638,8 +639,8 @@ function plot(data,series) {
     path += ' C'+[mid,py,mid,y,x,y].join(' ');
   });
   graph.innerHTML = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">'+
-    '<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#ff314b" stop-opacity=".36"/><stop offset="1" stop-color="#ff314b" stop-opacity=".02"/></linearGradient></defs>'+
-    '<path fill="url(#fade)" stroke="none" d="'+path+' L1000 200 H0Z"/>'+
+    '<defs><linearGradient id="'+fade+'" x2="0" y2="1"><stop stop-color="#ff314b" stop-opacity=".36"/><stop offset="1" stop-color="#ff314b" stop-opacity=".02"/></linearGradient></defs>'+
+    '<path fill="url(#'+fade+')" stroke="none" d="'+path+' L1000 200 H0Z"/>'+
     '<path class="curve" pathLength="1" vector-effect="non-scaling-stroke" d="'+path+'"/></svg>';
   for (let i=0;i<5;i++) {
     const tick = node('small',fmt(ceiling*(4-i)/4));
@@ -649,9 +650,9 @@ function plot(data,series) {
   const dot = node('i');
   graph.append(dot);
   const day = i=>data.minutes ? dateAt(data,i).slice(11) : new Date(dateAt(data,i)).toLocaleDateString('ru',{month:'short',day:'numeric',timeZone:'UTC'});
-  $('#first').textContent = day(0);
-  $('#end').textContent = data.minutes ? day(series.length) : 'Сегодня';
-  $('#interval').textContent = data.minutes ? 'Интервал '+data.minutes+' мин · UTC' : 'По дням за выбранный период';
+  card.querySelector('.line:last-child small').textContent = day(0);
+  card.querySelector('.line:last-child small:last-child').textContent = data.minutes ? day(series.length) : day(series.length-1);
+  card.querySelector('.interval').textContent = data.minutes ? 'Интервал '+data.minutes+' мин · UTC' : 'По дням · UTC';
   const last = series.length - 1;
   let index;
   graph.setAttribute('aria-valuemax',last);
@@ -677,7 +678,7 @@ function plot(data,series) {
     if (nearest===index) return;
     index = nearest;
     const label = day(index)+(data.minutes ? '–'+day(index+1) : '')+' · '+fmt(series[index]);
-    $('output').textContent = label;
+    card.querySelector('output').textContent = label;
     graph.setAttribute('aria-valuenow',index);
     graph.setAttribute('aria-valuetext',label);
   }
@@ -713,85 +714,114 @@ function statLine(symbol,label,value) {
   return line;
 }
 
+const totalOf = values => values.reduce((a,b)=>a+b,0);
+let selectedKind = '';
+
 function dashboard(data) {
-  const traffic = tab==='traffic';
-  const series = traffic ? data.messages : data.users;
-  const sum = series.reduce((a,b)=>a+b,0);
+  const analytics = tab==='analytics';
   const allowed = data.total-data.blocked;
-  const metrics = traffic ? [
-    ['messages-square','Сообщений',data.stored,'всего в базе'],
-    ['calendar-days','За период',sum,'сохранено'],
-    ['users','Аккаунтов',data.accounts,'за период'],
-    ['layers','Типов',data.types.length,'за период']
-  ] : [
-    ['users','Пользователи',data.total,'всего в базе','people'],
-    ['user-round-plus','Регистрации',sum,'за период','people'],
-    ['messages-square','Сообщения',data.stored,'всего в базе','traffic'],
-    ['ban','Блокировки',data.blocked,'сейчас','blocked']
+  const incoming = totalOf(data.messages);
+  const metrics = [
+    ['users','Пользователи',data.total,'всего в базе',()=>navigate('people')],
+    ['user-round-plus','Регистрации',totalOf(data.users),'за период',()=>$('#registrations').scrollIntoView()],
+    ['messages-square','Входящие',incoming,'за период',()=>$('#incoming').scrollIntoView()],
+    ['activity','Активные',data.accounts,'за период',()=>$('#leaders').scrollIntoView()]
   ];
-  $('#metrics').replaceChildren(...metrics.map(([symbol,title,n,sub,target])=>{
-    const card = node(target?'button':'div','','metric');
+  $('#metrics').replaceChildren(...metrics.map(([symbol,title,n,sub,action])=>{
+    const card = node('button','','metric');
     const label = node('div');
     label.append(icon(symbol),title);
     card.append(label,node('strong',fmt(n)),node('small',sub));
-    if (target) card.onclick = () => navigate(target);
+    card.onclick = action;
     return card;
   }));
-  $('#chartTitle').textContent = traffic ? 'Сохранённые сообщения':'Регистрации';
-  $('#sum').textContent = fmt(sum)+' за период';
-  plot(data,series);
+  plot($('#graph'),data,data.users);
+  const types = Object.entries(data.by_type).map(([key,buckets])=>[key,totalOf(Object.values(buckets))])
+    .sort((a,b)=>b[1]-a[1]);
+  const names = new Map(Object.entries(data.labels));
+  for (const [key] of types) if (!names.has(key)) names.set(key,key);
+  const choices = new Map([['','Все типы'],...[...names].sort((a,b)=>a[1].localeCompare(b[1],'ru'))]);
+  if (!choices.has(selectedKind)) selectedKind='';
+  function drawMessages(kind) {
+    selectedKind=kind;
+    const series = kind ? data.messages.map((_,i)=>data.by_type[kind]?.[i] ?? 0) : data.messages;
+    plot($('#messagesGraph'),data,series);
+    prepareReport(data,series,choices.get(kind));
+  }
+  $('#kind').replaceChildren();
+  const kindPicker = picker($('#kind'),'Тип сообщения',drawMessages,choices);
+  kindPicker.select(selectedKind);
+  drawMessages(selectedKind);
+
+  $('#leaders').replaceChildren(node('h3','Самые активные пользователи'),
+    node('em','Топ-10 за период · входящие и исходящие'));
+  if (!data.leaders.length) $('#leaders').append(node('p','За период нет сообщений.'));
+  data.leaders.forEach((user,index)=>{
+    const link = node('button','','line');
+    const name=[user.first_name,user.last_name].filter(Boolean).join(' ') || user.username || 'ID '+user.telegram_id;
+    const info=node('span','','info');
+    info.append(node('b',name),node('span','','track'));
+    const bar=node('i');
+    bar.style.width=100*user.n/data.leaders[0].n+'%';
+    info.lastChild.append(bar);
+    link.append(node('small',index+1),avatar(user),info,node('b',fmt(user.n)),icon('chevron-right'));
+    link.onclick=()=>navigate('people',String(user.telegram_id));
+    $('#leaders').append(link);
+  });
   const meter = node('div','','meter');
   for (let i=0;i<24;i++) {
     const segment = node('i','',i<Math.round(24*allowed/(data.total||1))?'lit':'');
     segment.style.animationDelay = i*22+'ms';
     meter.append(segment);
   }
+  const blocked=node('button','Заблокированы · '+fmt(data.blocked),'blocked-list');
+  blocked.onclick=()=>navigate('people','','blocked');
   $('#health').replaceChildren(node('h3','Доступ к боту'),node('em','Доля пользователей без блокировки'),meter,
     node('strong',data.total ? (100*allowed/data.total).toFixed(1)+'%' : '—'),
-    statLine('shield-check','Без блокировки',fmt(allowed)),statLine('ban','Заблокированы',fmt(data.blocked)));
-  const peak = Math.max(...series);
-  $('#insights').replaceChildren(node('h3','Сводка за период'),node('em',traffic?'Сохранённые сообщения':'Новые пользователи'),
-    statLine('calendar-days',data.minutes ? 'Последние '+data.minutes+' мин' : 'Сегодня',fmt(series.at(-1))),
-    statLine('activity',data.minutes ? 'В среднем за '+data.minutes+' мин' : 'В среднем за день',(sum/series.length).toLocaleString('ru',{maximumFractionDigits:1})),
-    statLine('chart-no-axes-combined',data.minutes ? 'Максимум за '+data.minutes+' мин' : 'Максимум за день',fmt(peak)));
-  $('#groupTitle').textContent = traffic ? 'Типы за период':'Языки аудитории';
-  const groups = traffic ? data.types : data.languages;
+    statLine('shield-check','Без блокировки',fmt(allowed)),blocked);
+
+  const peak = values=>Math.max(...values) ? dateAt(data,values.indexOf(Math.max(...values)))+' · '+fmt(Math.max(...values)) : '—';
+  $('#insights').replaceChildren(node('h3','Пики активности'),node('em','За выбранный период · UTC'),
+    statLine('user-round-plus','Регистрации',peak(data.users)),
+    statLine('messages-square','Входящие',peak(data.messages)),
+    statLine('layers','Всего сообщений в базе',fmt(data.stored)));
+  $('#groupTitle').textContent = analytics ? 'Типы входящих за период':'Языки аудитории';
+  const groups = analytics ? types : data.languages;
   $('#groups').replaceChildren();
   if (!groups.length) $('#groups').append(node('p','Пока нет данных'));
   for (const [key,n] of groups) {
-    const percent = n*100/(traffic?sum:data.total);
+    const percent = n*100/(analytics?incoming:data.total);
     const line = node('div','','line');
-    line.append(node('b',key.toUpperCase()),node('small',fmt(n)+' · '+percent.toFixed(1)+'%'));
+    line.append(node('b',analytics?names.get(key):key.toUpperCase()),node('small',fmt(n)+' · '+percent.toFixed(1)+'%'));
     const track = node('div','','track');
     const fill = node('i');
     fill.style.width = percent+'%';
     track.append(fill);
     $('#groups').append(line,track);
   }
-  $('#leaders').replaceChildren();
-  if (traffic) {
-    $('#leaders').append(node('h3','По аккаунтам · топ 10'));
-    if (!data.leaders.length) $('#leaders').append(node('p','За период нет сохранённых сообщений.'));
-    for (const [id,n] of data.leaders) {
-      const link = node('button','','line');
-      link.append('ID '+id,node('b',fmt(n)),icon('arrow-up-right'));
-      link.onclick = () => navigate('people',String(id));
-      $('#leaders').append(link);
-    }
+  if (analytics) {
+    $('#metrics').after($('.breakdown'),$('#reports'));
+  } else {
+    $('#leaders').after($('.breakdown'));
   }
+  $('#reports').hidden=!analytics;
+  $('#health').hidden=analytics;
+  $('#leaders').hidden=!analytics && !$('#showLeaders').checked;
+  if ($('#leaders').hidden) $('#metrics').lastChild.onclick=()=>navigate('analytics');
   $('#dashboard').hidden = false;
 }
 
-function prepareReport(data) {
-  const rows = data.users.map((n,i)=>[dateAt(data,i),n,data.messages[i]]);
+function prepareReport(data,series,kind) {
+  const rows = data.users.map((n,i)=>[dateAt(data,i),n,series[i]]);
   const table = node('table');
-  const headings = [data.minutes ? 'Начало интервала (UTC, '+data.minutes+' мин)' : 'Дата','Регистрации','Сообщения'];
+  const headings = [data.minutes ? 'Начало интервала (UTC, '+data.minutes+' мин)' : 'Дата','Регистрации','Входящие · '+kind];
   for (const [i,values] of [headings,...rows.slice().reverse()].entries()) {
     const tr = node('tr');
     tr.append(...values.map(v=>node(i?'td':'th',v)));
     table.append(tr);
   }
-  $('#reports').replaceChildren(table);
+  $('#reports').replaceChildren(node('h3','Динамика за период'),table);
+  $('#reports').scrollTop=0;
   $('#export').onclick = () => {
     const csv = [headings,...rows].map(row=>row.join(';')).join('\r\n');
     const a = node('a');
@@ -801,7 +831,7 @@ function prepareReport(data) {
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   $('#share').onclick = () => {
-    const text = 'Darkvion · '+rows[0][0]+' — '+(data.minutes ? dateAt(data,rows.length)+' UTC' : rows.at(-1)[0])+'\nРегистрации: '+data.users.reduce((a,b)=>a+b)+'\nСохранённые сообщения: '+data.messages.reduce((a,b)=>a+b);
+    const text = 'Darkvion · '+rows[0][0]+' — '+(data.minutes ? dateAt(data,rows.length)+' UTC' : rows.at(-1)[0])+'\nРегистрации: '+data.users.reduce((a,b)=>a+b)+'\nВходящие ('+kind+'): '+totalOf(series);
     const title = node('h2','Сводка');
     title.id = 'name';
     const preview = node('div',text,'preview');
@@ -855,6 +885,20 @@ function picker(root, label, onChange, options=periods) {
     menu.classList.add('period-grid');
     trigger.append(icon('calendar-days'));
   }
+  if (root.id==='kind') {
+    const find=node('input');
+    find.type='text';
+    find.inputMode='search';
+    find.placeholder='Найти тип…';
+    find.setAttribute('aria-label','Найти тип сообщения');
+    find.oninput=()=>{
+      const query=find.value.toLowerCase().trim();
+      for (const button of menu.querySelectorAll('button')) {
+        button.hidden=!(button.textContent+' '+button.value).toLowerCase().includes(query);
+      }
+    };
+    menu.append(find);
+  }
   trigger.append(caption,icon('chevron-right','caret'));
   trigger.setAttribute('aria-controls',root.id+'-choices');
   menu.id = root.id+'-choices';
@@ -869,7 +913,7 @@ function picker(root, label, onChange, options=periods) {
     current = options.has(value) ? value : '7';
     caption.textContent = options.get(current);
     trigger.setAttribute('aria-label',label+': '+caption.textContent);
-    for (const option of menu.children) option.setAttribute('aria-pressed',String(option.value===current));
+    for (const option of menu.querySelectorAll('button')) option.setAttribute('aria-pressed',String(option.value===current));
     close();
   }
   for (const [value,text] of options) {
@@ -888,6 +932,8 @@ function picker(root, label, onChange, options=periods) {
     openPicker?.close();
     openPicker = {root,close};
     menu.hidden = false;
+    const find=menu.querySelector('input');
+    if (find) { find.value=''; find.oninput(); menu.scrollTop=0; }
     trigger.setAttribute('aria-expanded','true');
     const box = root.getBoundingClientRect();
     const bottom = root.closest('dialog')?.getBoundingClientRect().bottom ?? innerHeight;
@@ -906,10 +952,21 @@ function picker(root, label, onChange, options=periods) {
   return {select, get value() { return current; }};
 }
 
-const days = picker($('#days'),'Период',()=>load());
+const dateField=$('#date');
+dateField.max=new Date().toISOString().slice(0,10);
+function resetDate() {
+  dateField.value='';
+  load();
+}
+dateField.onchange=()=>{
+  if (!dateField.validity.valid) { dateField.value=''; }
+  load();
+};
+$('#clearDate').onclick=resetDate;
+const days = picker($('#days'),'Период',resetDate);
 const defaultDays = picker($('#period'),'Период при открытии',applyPreferences);
 const filterPicker = picker($('#filter'),'Фильтр',()=>load(),new Map([
-  ['','Все'],['today','Сегодня'],['admins','Команда'],['allowed','Без блокировки'],['blocked','Блокировка']
+  ['','Все'],['today','Сегодня'],['allowed','Без блокировки'],['blocked','Блокировка']
 ]));
 const sortPicker = picker($('#sort'),'Сортировка',()=>load(),new Map([
   ['','Сначала новые'],['old','Сначала старые'],['activity','По активности'],['name','По имени']
@@ -934,6 +991,7 @@ function preferences(reset=false) {
   }
   $('#motion').checked = prefs.motion!==false;
   $('#compact').checked = !!prefs.compact;
+  $('#showLeaders').checked = prefs.showLeaders!==false;
   defaultDays.select(prefs.period);
   applyPreferences();
 }
@@ -942,7 +1000,7 @@ function applyPreferences() {
   document.body.classList.toggle('still',!motion);
   document.body.classList.toggle('compact',compact);
   days.select(period);
-  try { localStorage.setItem('darkvion',JSON.stringify({motion,compact,period})); }
+  try { localStorage.setItem('darkvion',JSON.stringify({motion,compact,period,showLeaders:$('#showLeaders').checked})); }
   catch { statusText.textContent = 'Сохранение на устройстве недоступно.'; }
 }
 preferences();
@@ -963,23 +1021,72 @@ document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && mobile.matches && !dialog.open) setMenu(false);
 });
 
+const mode=$('#maintenance'), applyMode=$('#applyMode');
+let savingMode=false;
+function displayMode(enabled) {
+  mode.checked=enabled;
+  mode.disabled=savingMode;
+  applyMode.hidden=true;
+  mode.onchange=()=>{
+    applyMode.hidden=mode.checked===enabled;
+    applyMode.textContent=mode.checked?'Включить техработы':'Завершить техработы';
+  };
+}
+applyMode.onclick=async ()=>{
+  savingMode=true;
+  mode.disabled=applyMode.disabled=true;
+  try {
+    await request('settings',{method:'PATCH',headers:{...headers,'Content-Type':'application/json'},
+      body:JSON.stringify({maintenance_mode:mode.checked})});
+    if (tab==='settings') load();
+  } catch (error) {
+    if (tab==='settings') {
+      statusText.textContent=error.message;
+      mode.disabled=false;
+    }
+  } finally {
+    savingMode=false;
+    applyMode.disabled=false;
+  }
+};
+
+// Touch WebViews can keep :hover and restore focus after a dialog closes.
+document.addEventListener('pointerdown',()=>{
+  document.body.classList.remove('keyboard','hovering');
+},true);
+document.addEventListener('pointermove',event=>{
+  if (event.pointerType==='mouse' && !event.buttons) document.body.classList.add('hovering');
+});
+document.addEventListener('keydown',event=>{
+  if (event.key==='Tab' || event.key.startsWith('Arrow')) document.body.classList.add('keyboard');
+},true);
+
 async function load(append=false) {
   clearTimeout(timer);
   controller?.abort();
   controller = new AbortController();
   const {signal} = controller;
-  const people = ['people','team','blocked'].includes(tab);
-  $('#filter').hidden = tab!=='people';
-  $('#settings').hidden = tab!=='settings';
+  const people = ['people','team'].includes(tab);
+  const overview=tab==='home' || tab==='analytics';
+  $('#settings').hidden = tab!=='display';
+  $('#project').hidden = tab!=='settings';
+  $('#calendar').hidden = !overview;
+  $('#clearDate').hidden = !dateField.value;
+  const selectedDate=dateField.value;
+  $('#dateLabel').textContent=selectedDate ? selectedDate.split('-').reverse().join('.') : 'Выбрать дату';
+  $('#days .trigger span').textContent=selectedDate?'Период':periods.get(days.value);
+  for (const option of document.querySelectorAll('#days .choices button')) {
+    option.setAttribute('aria-pressed',String(!selectedDate && option.value===days.value));
+  }
+  $('#days .trigger').setAttribute('aria-label',selectedDate?'Перейти к периоду':'Период: '+periods.get(days.value));
   $('#reports').hidden = true;
-  $('#toolbar').hidden = people || tab==='settings';
+  $('#toolbar').hidden = !overview;
   $('#export').disabled = $('#share').disabled = true;
   $('.crumb b').textContent = labels[tab];
   $('#subtitle').textContent = {
-    home:'Аудитория и активность Telegram-бота',traffic:'Статистика сохранённых сообщений',
-    reports:'Регистрации и сообщения за период · экспорт CSV',people:'Профили, роли и уведомления',
-    team:'Владелец и администраторы бота',blocked:'Ограниченный доступ к командам и кнопкам',
-    settings:'Отображение панели и период статистики'
+    home:'Аудитория и активность Telegram-бота',analytics:'Типы входящих и отчёт по интервалам',
+    people:'Профили, роли и уведомления',team:'Владелец и администраторы бота',
+    settings:'Управление работой бота',display:'Внешний вид панели на этом устройстве'
   }[tab];
   $('h1').textContent = labels[tab];
   document.querySelectorAll('nav button').forEach(button=>{
@@ -995,20 +1102,25 @@ async function load(append=false) {
     list.replaceChildren();
   }
   try {
-    if (tab==='settings') { statusText.textContent=''; return; }
+    if (tab==='display') { statusText.textContent=''; return; }
+    if (tab==='settings') {
+      $('#maintenance').disabled=true;
+      $('#applyMode').hidden=true;
+      const result=await request('settings',{signal});
+      if (signal.aborted) return;
+      displayMode(result.maintenance_mode);
+    }
     const params = new URLSearchParams({q:search.value,offset:list.childElementCount,
-      filter:filterPicker.value,sort:sortPicker.value});
+      scope:tab,filter:filterPicker.value,sort:sortPicker.value});
     const [stats,users] = await Promise.all([
-      people ? null : request('stats?days='+days.value,{signal}),
+      overview ? request('stats?'+new URLSearchParams({days:days.value,date:selectedDate}),{signal}) : null,
       !(people || tab==='home') ? null : request('users?'+params,{signal})
     ]);
     if (signal.aborted) return;
     $('#sync').textContent = 'Обновлено '+new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
     if (stats) {
-      prepareReport(stats);
       $('#export').disabled = $('#share').disabled = false;
-      if (tab==='reports') $('#reports').hidden=false;
-      else dashboard(stats);
+      dashboard(stats);
     }
     if (users) {
       $('#caption').hidden = false;

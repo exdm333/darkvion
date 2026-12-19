@@ -3,7 +3,7 @@ import argparse
 import asyncio
 import re
 from collections import OrderedDict
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic, time
 
@@ -16,6 +16,7 @@ from sqlalchemy import String, case, cast, func, or_, select, update
 from .messages import LABELS, describe, download_file
 from ..core import settings
 from ..database.models import Message, User
+from ..database.repositories.setting_repository import SettingRepository
 from ..database.session import async_session, engine
 
 STATIC = Path(__file__).with_name("static")
@@ -93,54 +94,90 @@ async def avatar(request: web.Request) -> web.Response:
                         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
-# Rolling windows use short, equally sized buckets. Other periods use DB calendar days.
+# Rolling windows use short, equally sized buckets. Other periods use UTC calendar days.
 WINDOWS = {"1h": (12, 5), "3h": (12, 15), "6h": (12, 30), "12h": (12, 60), "1": (24, 60)}
+
+
+def stats_window(days, selected, now):
+    if selected:
+        try:
+            start = datetime.strptime(selected, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            raise web.HTTPBadRequest() from None
+        if start > now or start.year < 2013:
+            raise web.HTTPBadRequest()
+        return start, 24, 60
+    if days in WINDOWS:
+        count, minutes = WINDOWS[days]
+        return now - timedelta(minutes=count * minutes), count, minutes
+    if days not in {"3", "7", "14", "30", "90", "180", "365"}:
+        raise web.HTTPBadRequest()
+    count = int(days)
+    return now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=count-1), count, 0
 
 
 async def stats(request: web.Request) -> web.Response:
     authorize(request.headers.get("X-Telegram-Init-Data", ""))
-    days = request.query.get("days", "7")
-    if days not in WINDOWS and days not in {"3", "7", "14", "30", "90", "180", "365"}:
-        raise web.HTTPBadRequest()
+    now = datetime.now(timezone.utc)
+    start, count, minutes = stats_window(request.query.get("days", "7"), request.query.get("date"), now)
+    step = timedelta(minutes=minutes or 1440)
+    end = min(now, start + count * step)
+    times = [start + i * step for i in range(count)]
+    period = (Message.created_at >= start, Message.created_at < end)
+    incoming = Message.recipient_data["telegram_id"].astext == cast(Message.telegram_id, String)
     async with async_session() as session:
-        now, today = (await session.execute(select(func.now(), func.current_date()))).one()
-        if days in WINDOWS:
-            count, minutes = WINDOWS[days]
-            step = timedelta(minutes=minutes)
-            start = now - count * step
-        else:
-            count, minutes = int(days), 0
-            step = timedelta(days=1)
-            start = today - (count - 1) * step
-        series = []
-        for model in (User, Message):
-            created = model.created_at
-            bucket = func.date_bin(step, created, start) if minutes else func.date(created)
-            result = await session.execute(select(bucket, func.count()).where(
-                created >= start, created < now).group_by(bucket))
-            counts = dict(result.all())
-            series.append([counts.get(start + i * step, 0) for i in range(count)])
+        bucket = func.date_bin(step, User.created_at, start)
+        registrations = dict((await session.execute(select(bucket, func.count()).where(
+            User.created_at >= start, User.created_at < end).group_by(bucket))).all())
+        bucket = func.date_bin(step, Message.created_at, start)
+        rows = await session.execute(select(bucket, Message.content_type, func.count()).where(
+            *period, incoming).group_by(bucket, Message.content_type))
+        by_type = {}
+        messages = [0] * count
+        for instant, kind, n in rows:
+            index = (instant - start) // step
+            by_type.setdefault(kind, {})[index] = n
+            messages[index] += n
 
-        async def groups(column, *criteria):
-            result = await session.execute(select(column, func.count()).where(
-                *criteria).group_by(column).order_by(func.count().desc()))
-            return result.all()
-
-        languages = await groups(User.language_code)
-        types = await groups(Message.content_type, Message.created_at >= start, Message.created_at < now)
+        languages = (await session.execute(select(User.language_code, func.count())
+                     .group_by(User.language_code).order_by(func.count().desc()))).all()
+        activity = select(Message.telegram_id, func.count().label("n")).where(
+            *period).group_by(Message.telegram_id).subquery()
         leaders = (await session.execute(
-            select(Message.telegram_id, func.count(), func.count().over())
-            .where(Message.created_at >= start, Message.created_at < now).group_by(Message.telegram_id)
-            .order_by(func.count().desc(), Message.telegram_id).limit(10)
-        )).all()
+            select(User.telegram_id, User.first_name, User.last_name, User.username,
+                   activity.c.n, func.count().over().label("accounts"))
+            .join(activity, User.telegram_id == activity.c.telegram_id)
+            .order_by(activity.c.n.desc(), User.telegram_id).limit(10)
+        )).mappings().all()
         blocked = await session.scalar(select(func.count()).select_from(User).where(User.is_blocked))
-        messages = await session.scalar(select(func.count()).select_from(Message))
+        stored = await session.scalar(select(func.count()).select_from(Message))
     return web.json_response(dict(
-        start=start.isoformat(), minutes=minutes, users=series[0], messages=series[1], blocked=blocked,
-        total=sum(n for _, n in languages), stored=messages, accounts=leaders[0][2] if leaders else 0,
-        languages=[list(r) for r in languages], types=[list(r) for r in types],
-        leaders=[[uid, n] for uid, n, _ in leaders],
+        start=start.isoformat() if minutes else start.date().isoformat(), minutes=minutes,
+        users=[registrations.get(t, 0) for t in times], messages=messages, blocked=blocked,
+        total=sum(n for _, n in languages), stored=stored, accounts=leaders[0]["accounts"] if leaders else 0,
+        languages=[list(r) for r in languages], by_type=by_type, labels=LABELS,
+        leaders=[dict(row) for row in leaders],
     ), headers={"Cache-Control": "no-store"})
+
+
+async def project_settings(request: web.Request) -> web.Response:
+    authorize(request.headers.get("X-Telegram-Init-Data", ""))
+    async with async_session.begin() as session:
+        repo = SettingRepository(session)
+        if request.method == "PATCH":
+            try:
+                payload = await request.json()
+            except ValueError:
+                raise web.HTTPBadRequest() from None
+            if (not isinstance(payload, dict) or set(payload) != {"maintenance_mode"}
+                    or type(payload["maintenance_mode"]) is not bool):
+                raise web.HTTPBadRequest()
+            mode = payload["maintenance_mode"]
+            await repo.update_maintenance_mode(mode)
+        else:
+            current = await repo.get_settings()
+            mode = bool(current and current.maintenance_mode)
+    return web.json_response({"maintenance_mode": mode}, headers={"Cache-Control": "no-store"})
 
 
 def profile_id(request: web.Request) -> int:
@@ -285,9 +322,12 @@ async def users(request: web.Request) -> web.Response:
             User.username.icontains(query, autoescape=True),
             cast(User.telegram_id, String).startswith(query, autoescape=True),
         ))
+    admins = or_(User.role.in_(["owner", "admin"]), User.telegram_id == settings.OWNER_ID)
+    if request.query.get("scope") == "team":
+        stmt = stmt.where(admins)
     filters = {
         "blocked": User.is_blocked, "allowed": ~User.is_blocked,
-        "admins": User.role.in_(["owner", "admin"]), "today": User.created_at >= func.current_date(),
+        "admins": admins, "today": User.created_at >= func.current_date(),
     }
     group = request.query.get("filter")
     if group in filters:
@@ -323,6 +363,8 @@ def create_app() -> web.Application:
     app.router.add_get("/api/users", users)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/stats", stats)
+    app.router.add_get("/api/settings", project_settings)
+    app.router.add_patch("/api/settings", project_settings)
     chats = "/api/users/{uid:[0-9]{1,19}}/chats"
     app.router.add_get(chats, conversations)
     app.router.add_get(chats + "/{peer:-?[0-9]{1,19}}", conversations)

@@ -1,7 +1,7 @@
 from aiogram import BaseMiddleware
 from sqlalchemy import update, func, select
 
-from ..database.models import User
+from ..database.models import User, Setting
 from ..core import settings
 from aiogram.types import TelegramObject
 
@@ -28,11 +28,21 @@ class DIMiddleware(BaseMiddleware):
     ) -> Any:
         async with self.session_pool() as session:
             actor = data.get("event_from_user")
-            if actor and (event.message or event.callback_query):
-                blocked = await session.scalar(select(User.is_blocked).where(User.telegram_id == actor.id))
-                if blocked and actor.id != settings.OWNER_ID:
+            if actor and actor.id != settings.OWNER_ID and (event.message or event.callback_query):
+                blocked, maintenance = (await session.execute(select(
+                    select(User.is_blocked).where(User.telegram_id == actor.id).scalar_subquery(),
+                    select(Setting.maintenance_mode).limit(1).scalar_subquery(),
+                ))).one()
+                if blocked:
                     if event.callback_query:
                         await event.callback_query.answer("Доступ ограничен")
+                    return
+                if maintenance:
+                    notice = "Идут технические работы. Попробуйте позже."
+                    if event.callback_query:
+                        await event.callback_query.answer(notice, show_alert=True)
+                    elif event.message.chat.type == "private":
+                        await event.message.answer(notice)
                     return
             data['session'] = session
             data['user_repo'] = UserRepository(session)

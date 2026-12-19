@@ -51,6 +51,12 @@ class PanelRoutes(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.get("/api/stats?days=0", headers=owner)).status, 400)
             self.assertEqual((await client.get("/api/users/43/avatar")).status, 401)
             self.assertEqual((await client.get("/api/users/43/avatar", headers=other)).status, 403)
+            self.assertEqual((await client.get("/api/stats?date=2026-02-31", headers=owner)).status, 400)
+            self.assertEqual((await client.get("/api/settings")).status, 401)
+            self.assertEqual((await client.patch("/api/settings", headers=other)).status, 403)
+            for payload in [{}, {"maintenance_mode": 1}, {"maintenance_mode": False, "extra": 0}]:
+                response = await client.patch("/api/settings", json=payload, headers=owner)
+                self.assertEqual(response.status, 400)
             file_path = "/api/users/43/chats/44/1/file"
             self.assertEqual((await client.get(file_path)).status, 401)
             self.assertEqual((await client.get(file_path, headers=other)).status, 403)
@@ -137,3 +143,44 @@ class SavedMessages(unittest.TestCase):
         self.assertEqual(data["formatting"], [entity])
         self.assertEqual(data["sent_at"], "1970-01-01T03:25:45+00:00")
         self.assertEqual(extract(photo=[photo], caption="🌙тест", caption_entities=[entity])["formatting"], [entity])
+
+
+class StatsWindowTests(unittest.TestCase):
+    def test_calendar_and_rolling_windows(self):
+        from datetime import datetime, timezone, timedelta
+        from app.panel.__main__ import stats_window
+
+        now = datetime(2026, 3, 5, 11, 30, tzinfo=timezone.utc)
+        self.assertEqual(stats_window("7", "2024-02-29", now),
+                         (datetime(2024, 2, 29, tzinfo=timezone.utc), 24, 60))
+        self.assertEqual(stats_window("3h", None, now), (now - timedelta(hours=3), 12, 15))
+        self.assertEqual(stats_window("7", None, now),
+                         (datetime(2026, 2, 27, tzinfo=timezone.utc), 7, 0))
+        with self.assertRaises(web.HTTPBadRequest):
+            stats_window("7", "2026-03-06", now)
+
+
+class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_owner_bypass_and_private_notice(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock
+        from app.middlewares.di import DIMiddleware, settings
+
+        pool = MagicMock()
+        session = pool.return_value.__aenter__.return_value
+        session.execute = AsyncMock(return_value=MagicMock())
+        session.execute.return_value.one.return_value = (None, True)
+        handler = AsyncMock()
+        message = SimpleNamespace(chat=SimpleNamespace(type="private"), answer=AsyncMock())
+        event = SimpleNamespace(message=message, callback_query=None)
+        middleware = DIMiddleware(pool)
+        user = {"event_from_user": SimpleNamespace(id=settings.OWNER_ID + 1)}
+        await middleware(handler, event, user)
+        message.answer.assert_awaited_once()
+        handler.assert_not_awaited()
+        event.callback_query = SimpleNamespace(answer=AsyncMock())
+        await middleware(handler, event, user)
+        event.callback_query.answer.assert_awaited_once()
+        handler.assert_not_awaited()
+        await middleware(handler, event, {"event_from_user": SimpleNamespace(id=settings.OWNER_ID)})
+        handler.assert_awaited_once()
