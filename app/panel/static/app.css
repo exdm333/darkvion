@@ -32,7 +32,6 @@ main{width:min(100%,1120px);display:flex;align-items:center;justify-content:spac
 .crest{width:46%;position:relative;display:grid;place-items:center;animation:float 5s ease-in-out infinite -1.5s;filter:drop-shadow(0 18px 23px #fa002b36)}
 .shield{width:100%;height:auto;stroke:none}
 .shine{animation:sweep 6s ease infinite}
-.emblem{position:absolute;width:46%;height:46%;color:white;top:24%;stroke-width:1.6;filter:drop-shadow(0 3px 4px #82071e66)}
 section{width:46%;height:470px;min-width:0;min-height:0;display:flex;flex-direction:column;max-height:100%}
 #copy{margin-block:auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 footer,nav{flex:none}

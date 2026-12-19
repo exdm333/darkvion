@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=4">
+  <link rel="stylesheet" href="/static/app.css?v=5">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
-  <script defer src="/static/app.js?v=4"></script>
+  <script defer src="/static/app.js?v=5"></script>
 </head>
 <body>
   <template id="icons"><!-- lucide --></template>
@@ -33,6 +33,11 @@
               <stop stop-color="#fff"/><stop offset=".37" stop-color="#fa5b6b"/>
               <stop offset=".65" stop-color="#87031a"/><stop offset="1" stop-color="#ff7885"/>
             </linearGradient>
+            <g id="engraving"></g>
+            <linearGradient id="groove" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="18" y2="22">
+              <stop stop-color="#ae142c"/><stop offset=".48" stop-color="#71071c"/>
+              <stop offset="1" stop-color="#440514"/>
+            </linearGradient>
             <path id="shape" d="M100 6 Q105 6 112 10 Q144 30 180 34 Q192 36 192 49 L192 99 Q192 176 108 217 Q100 221 92 217 Q8 176 8 99 L8 49 Q8 36 20 34 Q56 30 88 10 Q95 6 100 6Z"/>
             <clipPath id="cut"><use href="#shape"/></clipPath>
           </defs>
@@ -42,11 +47,15 @@
             <path d="M0 26L100 6L100 99L0 164Z" fill="#fff" opacity=".085"/>
             <path d="M100 99L200 35L200 184L100 221Z" fill="#ff1940" opacity=".42"/>
             <path d="M0 27L100 99L0 161Z" fill="#ff8b95" opacity=".18"/>
+            <g class="emblem" transform="translate(52 58) scale(4)" stroke-width="1.85">
+              <use href="#engraving" y=".46" stroke="#ffaba8" opacity=".85"/>
+              <use href="#engraving" stroke="#480312"/>
+              <use href="#engraving" y=".22" stroke="url(#groove)" stroke-width="1.35"/>
+            </g>
             <path class="shine" d="M-70 0H-15L-105 230H-160Z" fill="white" opacity=".13"/>
           </g>
           <use href="#shape" transform="translate(10 11) scale(.9)" stroke="#ffacb7" opacity=".43" stroke-width="1.5"/>
         </svg>
-        <svg class="emblem"></svg>
       </div>
     </div>
     <section>

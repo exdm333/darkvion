@@ -25,7 +25,7 @@ function node(tag,text='',cls='') {
 const symbols = $('#icons').content;
 function drawIcon(svg,name) {
   const symbol=symbols.getElementById(name);
-  svg.setAttribute('viewBox',symbol.getAttribute('viewBox'));
+  if (svg.localName==='svg') svg.setAttribute('viewBox',symbol.getAttribute('viewBox'));
   svg.replaceChildren(...Array.from(symbol.children,child=>child.cloneNode(true)));
 }
 document.querySelectorAll('[data-icon]').forEach(svg=>drawIcon(svg,svg.dataset.icon));
@@ -364,7 +364,9 @@ function render(direction=0) {
     ['crown',t('Возможности','Features'),'Darkvion',' Premium']
   ];
   const [symbol,label,title,suffix]=slides[step];
-  drawIcon($('.emblem'),symbol);
+  const engraving=$('#engraving');
+  drawIcon(engraving,symbol);
+  for (const stroke of engraving.children) stroke.setAttribute('pathLength','1');
   const content=$('#copy');
   const kicker=node('div',label,'kicker');
   kicker.prepend(node('span','0'+(step+1)+' / 04'));
@@ -406,7 +408,11 @@ function render(direction=0) {
   if (!reduced.matches && direction) {
     const options={duration:390,easing:'cubic-bezier(.2,.8,.2,1)'};
     content.animate([{opacity:0,transform:'translateX('+direction*35+'px)'},{opacity:1,transform:'none'}],options);
-    $('.emblem').animate([{opacity:0,transform:'scale(.55) rotate(-18deg)'},{opacity:1,transform:'none'}],options);
+    $('.emblem').animate([
+      {strokeDasharray:'0 2',opacity:0},
+      {strokeDasharray:'.12 2',opacity:1,offset:.12},
+      {strokeDasharray:'1 2',opacity:1}
+    ],{duration:560,easing:'ease-in-out'});
   }
 }
 
