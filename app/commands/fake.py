@@ -8,7 +8,6 @@ from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramAPIError
 
 from .base import BaseCommand, CommandContext, CommandError
-from .flag import TO_BOT
 
 
 logger = logging.getLogger(__name__)
@@ -49,6 +48,7 @@ def parse_action(args: str) -> tuple[ChatAction, int]:
 
 class FakeCommand(BaseCommand):
     name = 'fake'
+    private_status = True
     usage = 'fake [type] [1-300]'
     description = 'cmd-fake-desc'
 
@@ -62,7 +62,7 @@ class FakeCommand(BaseCommand):
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def execute(self, ctx: CommandContext) -> str | None:
+    async def execute(self, ctx: CommandContext) -> str:
         key = (ctx.event.business_connection_id, ctx.event.chat.id)
         stop = ctx.args.strip().lower() == 'stop'
         if not stop:
@@ -75,7 +75,7 @@ class FakeCommand(BaseCommand):
                 previous.cancel()
                 await asyncio.gather(previous, return_exceptions=True)
             if stop:
-                return ctx.i18n('cmd-fake-stopped') if TO_BOT in ctx.flags else None
+                return ctx.i18n('cmd-fake-stopped')
 
             try:
                 await self._send(ctx.bot, key, action)
@@ -86,9 +86,7 @@ class FakeCommand(BaseCommand):
                 self.tasks[key] = task
                 task.add_done_callback(lambda done: self._finished(key, done))
 
-        if TO_BOT in ctx.flags:
-            return ctx.i18n('cmd-fake-started', action=action.value, seconds=str(seconds))
-        return None
+        return ctx.i18n('cmd-fake-started', action=action.value, seconds=str(seconds))
 
     def _finished(self, key: ChatKey, task: asyncio.Task) -> None:
         if self.tasks.get(key) is task:

@@ -37,6 +37,7 @@ class CalculatorTests(unittest.TestCase):
 class BusinessCommands(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.bot = Bot('123456:test')
+        self.bot.delete_business_messages = AsyncMock(return_value=True)
         self.bot.send_chat_action = AsyncMock(return_value=True)
         self.bot.send_message = AsyncMock()
         self.bot.send_rich_message = AsyncMock()
@@ -46,7 +47,8 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         self.messages = AsyncMock()
         self.dp = Dispatcher(
             command_registry=build_command_registry(),
-            user_repo=SimpleNamespace(get_user=AsyncMock(return_value=self.user)),
+            user_repo=SimpleNamespace(get_user=AsyncMock(return_value=self.user),
+                                      toggle_text_mode=AsyncMock(return_value=True), session=AsyncMock()),
             setting_repo=SimpleNamespace(get_settings=AsyncMock(return_value=self.settings)),
             message_repo=self.messages
         )
@@ -144,7 +146,8 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
                 self.bot.send_chat_action.assert_awaited_with(
                     business_connection_id='connection', chat_id=200, action=action)
         self.bot.edit_message_text.assert_not_awaited()
-        self.bot.send_message.assert_not_awaited()
+        self.assertEqual(self.bot.delete_business_messages.await_count, 9)
+        self.assertIn('успешно', self.bot.send_message.await_args.kwargs['text'])
 
     async def test_fake_replace_stop_and_private_feedback(self):
         command = self.dp['command_registry'].get('fake')
@@ -179,3 +182,78 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         await self.dispatch('.fake photo')
         self.assertEqual(self.bot.send_message.await_args.kwargs['chat_id'], 100)
         self.assertFalse(self.dp['command_registry'].get('fake').tasks)
+
+    async def test_private_cleanup(self):
+        await self.dispatch('.calc 3+5 -tb')
+        self.bot.delete_business_messages.assert_awaited_once_with(
+            business_connection_id='connection', message_ids=[15])
+        self.assertIn('успешно', self.bot.send_message.await_args_list[0].kwargs['text'])
+        self.assertEqual(self.bot.send_message.await_args.kwargs['text'], '8')
+        self.messages.save_message.assert_not_awaited()
+
+    async def test_failed_cleanup_and_bad_input(self):
+        self.bot.delete_business_messages.side_effect = TelegramBadRequest(method=None, message='denied')
+        await self.dispatch('.calc 1/0')
+        answers = ' '.join(call.kwargs['text'] for call in self.bot.send_message.await_args_list)
+        self.assertNotIn('успешно', answers)
+        self.assertIn('удалить', answers)
+        self.messages.save_message.assert_awaited_once()
+
+    async def test_modes(self):
+        for name in ('bold', 'italic', 'underline', 'monospace', 'kawaii', 'tsundere', 'yandere', 'leet'):
+            await self.dispatch('.' + name)
+            self.assertIn(name, self.bot.send_message.await_args.kwargs['text'])
+        self.dp['user_repo'].toggle_text_mode.assert_awaited_with(100, 'leet', set())
+        self.bot.edit_message_text.assert_not_awaited()
+        self.assertEqual(self.bot.delete_business_messages.await_count, 8)
+
+    async def test_switch(self):
+        reply = dict(message_id=7, date=12300, text='Ghbdtn!', chat={'id': 200, 'type': 'private'},
+                     from_user={'id': 100, 'first_name': 'Test', 'is_bot': False})
+        await self.dispatch('.switch', reply_to_message=reply)
+        edit = self.bot.edit_message_text.await_args.kwargs
+        self.assertEqual((edit['message_id'], edit['text']), (7, 'Привет!'))
+        self.assertEqual(self.bot.delete_business_messages.await_args.kwargs['message_ids'], [15])
+        reply['from_user']['id'] = 200
+        await self.dispatch('.switch', reply_to_message=reply)
+        self.bot.edit_message_text.assert_awaited_once()
+        self.assertEqual(self.bot.send_message.await_args.kwargs['text'], 'Привет!')
+
+    async def test_type(self):
+        with patch('app.commands.text.asyncio.sleep', new_callable=AsyncMock):
+            await self.dispatch('.type тест')
+        self.assertEqual([c.kwargs['text'] for c in self.bot.edit_message_text.await_args_list],
+                         ['т', 'те', 'тес', 'тест'])
+        self.bot.delete_business_messages.assert_not_awaited()
+
+    async def test_formatting(self):
+        from app.commands.text import transform, switch_layout
+        from aiogram.types import MessageEntity
+
+        self.assertEqual(switch_layout('Руддщ'), 'Hello')
+        event = SimpleNamespace(text='😀 Test @Test', entities=[
+            MessageEntity(type='mention', offset=8, length=5)])
+        text, entities = transform(event, {'bold', 'leet', 'underline'}, self.core)
+        self.assertEqual(text, '😀 7357 @Test')
+        self.assertEqual(entities[0].length, 13)
+        self.assertEqual({e.type for e in entities}, {'bold', 'underline', 'mention'})
+        for style in ('kawaii', 'tsundere', 'yandere'):
+            text, _ = transform(event, {style}, lambda key: self.core.get(key, 'ru'))
+            self.assertGreater(len(text), len(event.text))
+
+    async def test_auto_modes_only_owner(self):
+        from app.handlers.bc_events.new_messages import cmd_new_message
+        self.user.text_modes = ['bold']
+        owner = {'id': 100, 'first_name': 'Test', 'last_name': None, 'username': None}
+        with patch('app.handlers.bc_events.new_messages.get_bc_owner', AsyncMock(return_value=owner)):
+            for actor in (100, 200):
+                event = Message.model_validate(dict(
+                    message_id=15, date=12345, business_connection_id='connection', text='Hello',
+                    chat={'id': 200, 'type': 'private'},
+                    from_user={'id': actor, 'first_name': 'Test', 'is_bot': False}
+                ))
+                await cmd_new_message(event, self.bot, AsyncMock(), self.dp['user_repo'],
+                                      self.dp['setting_repo'], self.core, self.messages)
+        self.bot.edit_message_text.assert_awaited_once()
+        self.assertEqual(self.bot.edit_message_text.await_args.kwargs['entities'][0].type, 'bold')
+        self.assertEqual(self.messages.save_message.await_count, 2)

@@ -104,6 +104,22 @@ class UserRepository:
         query = query.limit(1)
         return await self.session.scalar(query)
 
+    async def toggle_text_mode(self, telegram_id: int, mode: str, conflicts: set[str]) -> bool:
+        # Read under lock so concurrent toggles cannot overwrite one another.
+        user = await self.session.scalar(select(User).where(
+            User.telegram_id == telegram_id
+        ).with_for_update().execution_options(populate_existing=True))
+        modes = set(user.text_modes)
+        enabled = mode not in modes
+        if enabled:
+            modes.difference_update(conflicts)
+            modes.add(mode)
+        else:
+            modes.remove(mode)
+        user.text_modes = sorted(modes)
+        await self.session.commit()
+        return enabled
+
     async def update_user(
         self,
         telegram_id: int,

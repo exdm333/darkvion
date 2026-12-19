@@ -5,6 +5,7 @@ from .flag import TO_BOT
 from .parser import ParsedCommand, UnknownFlagError, valid_prefix
 from .registry import CommandRegistry
 from .result import send_result
+from .text import MODES, ModeCommand, SwitchCommand, TypeCommand
 from .simple import HelpCommand, RandomCommand, TextCommand
 
 
@@ -15,4 +16,7 @@ def build_command_registry() -> CommandRegistry:
         FakeCommand(),
         RandomCommand(),
         TextCommand(),
+        *(ModeCommand(mode) for mode in MODES),
+        SwitchCommand(),
+        TypeCommand(),
     ])

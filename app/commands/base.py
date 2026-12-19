@@ -9,6 +9,7 @@ from .flag import Flag
 
 if TYPE_CHECKING:
     from .registry import CommandRegistry
+    from ..database.repositories import UserRepository
 
 
 class CommandError(Exception):
@@ -24,6 +25,7 @@ class CommandContext:
     bot: Bot
     i18n: I18nContext
     owner: dict
+    user_repo: 'UserRepository'
     registry: 'CommandRegistry'
     name: str
     prefix: str
@@ -36,6 +38,7 @@ class BaseCommand:
     description: str
     usage: str = ''
     args_required: bool = False
+    private_status: bool = False
     flags: tuple[Flag, ...] = ()
 
     async def execute(self, ctx: CommandContext) -> str | InputRichMessage | None:

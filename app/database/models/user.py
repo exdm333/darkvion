@@ -1,3 +1,4 @@
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import (
     BigInteger, String, Boolean, DateTime,
     Enum, text, true, false, UniqueConstraint, Index
@@ -37,6 +38,9 @@ class User(Base):
         default='ru',
         server_default=text("'ru'"),
         nullable=False
+    )
+    text_modes: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False
     )
     command_prefix: Mapped[str | None] = mapped_column(
         String(1),
