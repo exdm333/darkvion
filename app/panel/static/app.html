@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Darkvion</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header>
+    <button id="home"><svg><use href="/static/icons.svg#shield-half"/></svg>Darkvion</button>
+    <button id="help"><svg><use href="/static/icons.svg#circle-help"/></svg><span></span></button>
+    <button id="profile"><svg><use href="/static/icons.svg#user-round"/></svg><span></span></button>
+  </header>
+  <main>
+    <div class="scene" aria-hidden="true">
+      <div class="orbit"><i></i><i></i></div>
+      <div class="orbit outer"><i></i><i></i></div>
+      <div class="tile"><svg><use href="/static/icons.svg#message-circle"/></svg></div>
+      <div class="tile"><svg><use href="/static/icons.svg#bell-ring"/></svg></div>
+      <div class="tile"><svg><use href="/static/icons.svg#pencil"/></svg></div>
+      <div class="crest">
+        <svg class="shield" viewBox="0 0 200 226" fill="none">
+          <defs>
+            <linearGradient id="glass" x2=".8" y2="1">
+              <stop stop-color="#ffbac1"/><stop offset=".18" stop-color="#ff4357"/>
+              <stop offset=".52" stop-color="#ea1536"/><stop offset=".85" stop-color="#8f0019"/><stop offset="1" stop-color="#ff3750"/>
+            </linearGradient>
+            <linearGradient id="edge" x2=".6" y2="1">
+              <stop stop-color="#fff"/><stop offset=".37" stop-color="#fa5b6b"/>
+              <stop offset=".65" stop-color="#87031a"/><stop offset="1" stop-color="#ff7885"/>
+            </linearGradient>
+            <path id="shape" d="M100 6 Q105 6 112 10 Q144 30 180 34 Q192 36 192 49 L192 99 Q192 176 108 217 Q100 221 92 217 Q8 176 8 99 L8 49 Q8 36 20 34 Q56 30 88 10 Q95 6 100 6Z"/>
+            <clipPath id="cut"><use href="#shape"/></clipPath>
+          </defs>
+          <use href="#shape" fill="url(#glass)" stroke="url(#edge)" stroke-width="4"/>
+          <g clip-path="url(#cut)">
+            <path d="M100 4V222L180 156L208 18Z" fill="#6c001c" opacity=".23"/>
+            <path d="M0 26L100 6L100 99L0 164Z" fill="#fff" opacity=".085"/>
+            <path d="M100 99L200 35L200 184L100 221Z" fill="#ff1940" opacity=".42"/>
+            <path d="M0 27L100 99L0 161Z" fill="#ff8b95" opacity=".18"/>
+            <path class="shine" d="M-70 0H-15L-105 230H-160Z" fill="white" opacity=".13"/>
+          </g>
+          <use href="#shape" transform="translate(10 11) scale(.9)" stroke="#ffacb7" opacity=".43" stroke-width="1.5"/>
+        </svg>
+        <svg class="emblem"><use/></svg>
+      </div>
+    </div>
+    <section>
+      <div id="copy" aria-live="polite"></div>
+      <nav aria-label="Страницы"></nav>
+      <footer>
+        <button id="prev"><svg><use href="/static/icons.svg#arrow-left"/></svg></button>
+        <button id="next"><span></span><svg><use href="/static/icons.svg#arrow-right"/></svg></button>
+      </footer>
+    </section>
+  </main>
+  <dialog aria-labelledby="modalTitle">
+    <div class="bar"><h2 id="modalTitle"></h2><button id="close"><svg><use href="/static/icons.svg#x"/></svg></button></div>
+    <div id="body"></div>
+  </dialog>
+  <div id="notice" role="status"></div>
+</body>
+</html>

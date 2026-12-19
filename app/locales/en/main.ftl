@@ -1,3 +1,7 @@
+start-btn-app = Open Darkvion
+start-title = <b>WELCOME!</b>
+start-description = <i>Your personal assistant, ready to help when you least expect it.</i>
+start-next = Tap below to learn how to connect DARKVION.
 start-text = 
     <b>👋 Welcome!</b>
 

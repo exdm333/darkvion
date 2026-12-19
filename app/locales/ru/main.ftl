@@ -1,3 +1,4 @@
+start-btn-app = Открыть Darkvion
 -PROJECT_NAME = DARKVION
 
 start-title = <b>ДОБРО ПОЖАЛОВАТЬ!</b>

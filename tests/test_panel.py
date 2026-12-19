@@ -184,3 +184,73 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
         handler.assert_not_awaited()
         await middleware(handler, event, {"event_from_user": SimpleNamespace(id=settings.OWNER_ID)})
         handler.assert_awaited_once()
+
+
+@patch("app.panel.__main__.settings", OWNER_ID=42, BOT_TOKEN=Secret("test-token"))
+class UserAppTests(unittest.IsolatedAsyncioTestCase):
+    async def test_launch_and_access(self, settings):
+        from aiohttp.test_utils import TestClient, TestServer
+        from app.panel.__main__ import create_app
+
+        async with TestClient(TestServer(create_app())) as client:
+            for path, script in (("/app", "app.js"), ("/app/", "app.js"), ("/admin", "panel.js"), ("/", "panel.js")):
+                self.assertIn("/static/" + script, await (await client.get(path)).text())
+            for token in ("", signed(43, 1900), signed(43) + "x"):
+                headers = {"X-Telegram-Init-Data": token}
+                self.assertEqual((await client.get("/api/me", headers=headers)).status, 401)
+                self.assertEqual((await client.patch("/api/me", headers=headers)).status, 401)
+            headers = {"X-Telegram-Init-Data": signed(43)}
+            for payload in ({"role": "admin"}, {"telegram_id": 42}, {"is_blocked": False},
+                            {"language_code": "other"}, {"notify_on_edit": 1}, {}):
+                self.assertEqual((await client.patch("/api/me", headers=headers, json=payload)).status, 400)
+
+    async def test_own_preferences(self, settings):
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from aiohttp.test_utils import TestClient, TestServer
+        from app.panel.__main__ import BotIdentity, create_app
+
+        user = SimpleNamespace(telegram_id=43, first_name="A", last_name=None, username=None,
+                               language_code="ru", created_at=datetime.now(timezone.utc), role="user",
+                               is_blocked=False, notify_on_delete=True, notify_on_edit=True)
+        headers = {"X-Telegram-Init-Data": signed(43)}
+        with patch("app.panel.__main__.async_session") as sessions, \
+                patch.object(BotIdentity, "get", AsyncMock(return_value="test_bot")):
+            session = sessions.begin.return_value.__aenter__.return_value
+            session.scalar.side_effect = [user, None, user, None, user, SimpleNamespace(maintenance_mode=True), user]
+            async with TestClient(TestServer(create_app())) as client:
+                data = await (await client.get("/api/me?telegram_id=42", headers=headers)).json()
+                self.assertEqual(data["telegram_id"], 43)
+                self.assertNotIn("role", data)
+                self.assertEqual(data["bot_username"], "test_bot")
+                changes = {"notify_on_edit": False, "language_code": "en"}
+                response = await client.patch("/api/me", headers=headers, json=changes)
+                self.assertEqual(response.status, 200)
+                self.assertFalse(user.notify_on_edit)
+                self.assertTrue(user.notify_on_delete)
+                self.assertEqual(user.language_code, "en")
+                self.assertEqual((await client.get("/api/me", headers=headers)).status, 503)
+                user.is_blocked = True
+                self.assertEqual((await client.get("/api/me", headers=headers)).status, 403)
+
+    async def test_private_launch_buttons(self, settings):
+        from unittest.mock import AsyncMock, MagicMock
+        from aiogram.types import Message
+        from app.handlers.user.start import cmd_start
+
+        event = MagicMock(spec=Message)
+        event.chat = MagicMock(type="private")
+        event.from_user = MagicMock(id=43)
+        event.bot.me = AsyncMock()
+        event.bot.me.return_value.full_name = "Darkvion"
+        event.answer_rich = AsyncMock()
+        event.answer = AsyncMock()
+        repo = AsyncMock()
+        repo.exists_user.return_value = True
+        with patch("app.handlers.user.start.settings", ADMIN_WEBAPP_URL="https://example.org/admin"):
+            for command, method in (("/start", event.answer_rich), ("/app", event.answer)):
+                event.text = command
+                await cmd_start(event, lambda key, **kwargs: key, repo, AsyncMock())
+                markup = method.await_args.kwargs["reply_markup"]
+                self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app")

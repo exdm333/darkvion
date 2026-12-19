@@ -23,7 +23,7 @@ STATIC = Path(__file__).with_name("static")
 PAGE_SIZE = 30
 
 
-def authorize(raw: str) -> None:
+def telegram_user_id(raw: str) -> int:
     token = settings.BOT_TOKEN.get_secret_value()
     if not token or not raw:
         raise web.HTTPUnauthorized()
@@ -33,7 +33,13 @@ def authorize(raw: str) -> None:
         raise web.HTTPUnauthorized() from None
     if not -30 <= time() - data.auth_date.timestamp() <= 1800:
         raise web.HTTPUnauthorized()
-    if not data.user or data.user.id != settings.OWNER_ID:
+    if not data.user:
+        raise web.HTTPUnauthorized()
+    return data.user.id
+
+
+def authorize(raw: str) -> None:
+    if telegram_user_id(raw) != settings.OWNER_ID:
         raise web.HTTPForbidden()
 
 
@@ -347,6 +353,72 @@ async def users(request: web.Request) -> web.Response:
     )
 
 
+class BotIdentity:
+    """Resolve the public bot handle server-side, independently of launch URL parameters."""
+
+    def __init__(self):
+        self.lock = asyncio.Lock()
+        self.username = None
+        self.expires = 0
+
+    async def get(self):
+        async with self.lock:
+            if monotonic() >= self.expires:
+                try:
+                    async with asyncio.timeout(4), Bot(settings.BOT_TOKEN.get_secret_value()) as bot:
+                        self.username = (await bot.me()).username
+                    self.expires = monotonic() + 900
+                except (TimeoutError, TelegramAPIError, ClientError, ValueError):
+                    self.expires = monotonic() + 30
+            return self.username
+
+
+IDENTITY = web.AppKey("identity", BotIdentity)
+
+
+async def my_profile(request: web.Request) -> web.Response:
+    uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
+    changes = {}
+    if request.method == "PATCH":
+        try:
+            changes = await request.json()
+        except ValueError:
+            raise web.HTTPBadRequest() from None
+        if not isinstance(changes, dict) or not changes:
+            raise web.HTTPBadRequest()
+        for key, value in changes.items():
+            if key == "language_code" and value in ("ru", "en"):
+                continue
+            if key in ("notify_on_delete", "notify_on_edit") and type(value) is bool:
+                continue
+            raise web.HTTPBadRequest()
+
+    async with async_session.begin() as session:
+        user = await session.scalar(select(User).where(User.telegram_id == uid))
+        if not user:
+            raise web.HTTPNotFound()
+        if uid != settings.OWNER_ID:
+            if user.is_blocked:
+                raise web.HTTPForbidden()
+            current = await SettingRepository(session).get_settings()
+            if current and current.maintenance_mode:
+                raise web.HTTPServiceUnavailable()
+        for field, value in changes.items():
+            setattr(user, field, value)
+        result = {key: getattr(user, key) for key in (
+            "telegram_id", "first_name", "last_name", "username", "language_code",
+            "notify_on_delete", "notify_on_edit",
+        )}
+        result["created_at"] = user.created_at.isoformat()
+    if request.method == "GET":
+        result["bot_username"] = await request.app[IDENTITY].get()
+    return web.json_response(result, headers={"Cache-Control": "private, no-store"})
+
+
+async def user_app(request: web.Request) -> web.FileResponse:
+    return web.FileResponse(STATIC / "app.html", headers={"Cache-Control": "no-cache"})
+
+
 async def index(request: web.Request) -> web.FileResponse:
     return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
@@ -359,7 +431,13 @@ def create_app() -> web.Application:
     app = web.Application()
     app[AVATARS] = AvatarCache()
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
+    app[IDENTITY] = BotIdentity()
     app.router.add_get("/", index)
+    app.router.add_get("/admin", index)
+    app.router.add_get("/app", user_app)
+    app.router.add_get("/app/", user_app)
+    app.router.add_get("/api/me", my_profile)
+    app.router.add_patch("/api/me", my_profile)
     app.router.add_get("/api/users", users)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/stats", stats)
