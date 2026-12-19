@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Darkvion · Пользователи</title>
+  <title>Darkvion · Управление</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script defer src="/static/panel.js"></script>
@@ -11,20 +11,69 @@
 <body>
 <main>
   <header>
-    <span class="logo"><svg><use href="/static/icons.svg#layers"/></svg></span>
-    Darkvion <small>ADMIN</small>
+    <div class="brand"><svg><use href="/static/icons.svg#layers"/></svg>Darkvion</div>
+    <button id="menu" aria-label="Меню"><svg><use href="/static/icons.svg#panel-left"/></svg></button>
+    <div class="crumb">Управление <svg><use href="/static/icons.svg#chevron-right"/></svg><b></b></div>
+    <span id="sync"></span>
     <button id="refresh" aria-label="Обновить"><svg><use href="/static/icons.svg#refresh-cw"/></svg></button>
+    <button id="gear" aria-label="Настройки"><svg><use href="/static/icons.svg#settings"/></svg></button>
   </header>
-  <section class="hero">
-    <svg id="wave" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div><svg><use href="/static/icons.svg#users"/></svg> Всего пользователей</div>
-    <strong id="total">—</strong>
-    <div class="today"><svg><use href="/static/icons.svg#user-round-plus"/></svg><span id="today">Сегодня</span></div>
+  <div id="shade"></div>
+  <nav>
+    <small>Статистика</small>
+    <button data-tab="home"><svg><use href="/static/icons.svg#layout-dashboard"/></svg>Обзор</button>
+    <button data-tab="traffic"><svg><use href="/static/icons.svg#activity"/></svg>Сообщения</button>
+    <button data-tab="reports"><svg><use href="/static/icons.svg#files"/></svg>Отчёты</button>
+    <small>Аудитория</small>
+    <button data-tab="people"><svg><use href="/static/icons.svg#users"/></svg>Пользователи</button>
+    <button data-tab="team"><svg><use href="/static/icons.svg#shield-check"/></svg>Команда</button>
+    <button data-tab="blocked"><svg><use href="/static/icons.svg#ban"/></svg>Блокировки</button>
+    <small>Система</small>
+    <button data-tab="settings"><svg><use href="/static/icons.svg#settings"/></svg>Настройки</button>
+    <div class="profile"><svg><use href="/static/icons.svg#badge-check"/></svg>Владелец</div>
+  </nav>
+  <div class="heading">
+    <div><h1>Обзор</h1><em id="subtitle"></em></div>
+    <div id="toolbar">
+      <select id="days" aria-label="Период"><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select>
+      <button id="share"><svg><use href="/static/icons.svg#share-2"/></svg>Сводка</button>
+      <button id="export"><svg><use href="/static/icons.svg#download"/></svg>Экспорт</button>
+    </div>
+  </div>
+  <section class="card" id="settings" hidden>
+    <h3>Параметры на этом устройстве</h3>
+    <label>Период при открытии<select id="period"><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></label>
+    <label>Анимации<input type="checkbox" id="motion" checked></label>
+    <label>Компактный список<input type="checkbox" id="compact"></label>
+    <button id="reset">Восстановить настройки</button>
   </section>
-  <h1>Пользователи</h1>
+  <section class="card" id="reports" hidden></section>
+  <div id="dashboard" hidden>
+    <section id="metrics"></section>
+    <div class="grid charts">
+      <section class="card">
+        <div class="line"><h3 id="chartTitle"></h3><span id="sum"></span></div>
+        <em>По дням за выбранный период</em>
+        <div id="graph"></div>
+        <div class="line"><small id="first"></small><output></output><small>Сегодня</small></div>
+      </section>
+      <section class="card" id="health"></section>
+    </div>
+    <div class="grid breakdown">
+      <section class="card" id="insights"></section>
+      <section class="card"><h3 id="groupTitle"></h3><div id="groups"></div></section>
+    </div>
+    <div id="leaders"></div>
+  </div>
+  <div id="filters" hidden>
   <label><svg><use href="/static/icons.svg#search"/></svg>
     <input type="search" placeholder="Имя, @username или ID" aria-label="Поиск пользователей" maxlength="128">
   </label>
+  <div class="line tools">
+    <select id="filter" aria-label="Фильтр"><option value="">Все</option><option value="today">Сегодня</option><option value="admins">Команда</option><option value="allowed">Без блокировки</option><option value="blocked">Блокировка</option></select>
+    <select id="sort" aria-label="Сортировка"><option value="">Сначала новые</option><option value="old">Сначала старые</option><option value="activity">По активности</option><option value="name">По имени</option></select>
+  </div></div>
+  <div class="line" id="caption"><h3></h3><button id="all">Все пользователи →</button></div>
   <div id="list"></div>
   <p role="status"></p>
   <button id="more" hidden>Показать ещё <svg><use href="/static/icons.svg#arrow-down"/></svg></button>
