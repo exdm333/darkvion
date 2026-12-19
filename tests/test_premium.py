@@ -11,7 +11,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from pydantic import Secret
 
-from app.handlers.user.payments import checkout, paid, refunded
+from app.services.telegram_stars_pay import checkout, paid, refunded
 from app.panel.__main__ import create_app
 from app.panel.billing import login_id
 from app.premium import order
@@ -26,9 +26,9 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         query = SimpleNamespace(invoice_payload=item.reference, currency="XTR", total_amount=199,
                                 from_user=SimpleNamespace(id=32), answer=AsyncMock())
         session.scalar.side_effect = [item, False, False, item, item, 123, None, item, item]
-        await checkout(query, session)
+        await checkout(query, session, str)
         query.answer.assert_awaited_once_with(ok=True)
-        await checkout(query, session)
+        await checkout(query, session, str)
         self.assertFalse(query.answer.await_args.kwargs["ok"])
         query.telegram_payment_charge_id = "test"
         message = SimpleNamespace(successful_payment=query, refunded_payment=query,
@@ -48,7 +48,7 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         for uid, currency, amount in [(41, "XTR", 99), (42, "USDT", 99), (42, "XTR", 1)]:
             query = SimpleNamespace(invoice_payload=item.reference, currency=currency, total_amount=amount,
                                     from_user=SimpleNamespace(id=uid), answer=AsyncMock())
-            await checkout(query, session)
+            await checkout(query, session, str)
             self.assertFalse(query.answer.await_args.kwargs["ok"])
         self.assertIsNone(item.reserved_at)
 
@@ -61,8 +61,8 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(web.HTTPUnauthorized):
             login_id(dict(data, id=1))
 
-    @patch("app.panel.billing.settings", CRYPTO_PAY_TOKEN=Secret("test"))
-    @patch("app.panel.billing.async_session")
+    @patch("app.services.crypto_bot_pay.settings", CRYPTO_PAY_TOKEN=Secret("test"))
+    @patch("app.services.crypto_bot_pay.async_session")
     async def test_crypto_webhook(self, pool, settings):
         item = order(32, "Ultra", "USDT")
         item.invoice_id = 88
@@ -88,3 +88,23 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await post("7.00"), 200)
             self.assertEqual(item.starts_at, later)
             self.assertEqual(item.ends_at, later + timedelta(days=30))
+
+
+class WebAppLocaleTests(unittest.TestCase):
+    def test_public_fluent_keys_and_prices(self):
+        import re
+        from app.panel.__main__ import USER_PAGE, WEB_MESSAGES, STATIC
+        from app.premium import PLANS
+
+        messages = json.loads(WEB_MESSAGES)
+        self.assertEqual(messages["ru"].keys(), messages["en"].keys())
+        self.assertEqual(messages["ru"]["settings"], "Настройки")
+        self.assertEqual(messages["en"]["settings"], "Settings")
+        for filename in ("app.js", "premium.js", "store.js"):
+            source = (STATIC / filename).read_text(encoding="utf-8")
+            self.assertLessEqual(set(re.findall(r"\bui\.(\w+)", source)), messages["ru"].keys())
+        for name, plan in PLANS.items():
+            for locale in messages.values():
+                self.assertIn(str(plan["days"]), locale["history"][name])
+            self.assertIn(f'"rub": {plan["rub"]}', USER_PAGE)
+            self.assertEqual(order(42, name, "XTR").amount, plan["stars"])

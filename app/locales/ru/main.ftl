@@ -272,3 +272,7 @@ cmd-result-too-long = Результат слишком длинный. Сокр
 prefix-label = Префикс команд
 prefix-help = Укажите один символ, например <code>/prefix #</code>. Вернуть точку и восклицательный знак — <code>/prefix default</code>.
 prefix-saved = Префикс команд: <code>{ $prefix }</code>
+
+
+payment-unavailable = Счёт недоступен. Создайте новый в Darkvion.
+payment-support = <a href="tg://user?id={ $owner }">Связаться с администратором по оплате. Укажите дату и тариф.</a>

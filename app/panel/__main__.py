@@ -16,6 +16,7 @@ from sqlalchemy import String, case, cast, func, or_, select, update
 
 from ..premium import PLANS
 from .billing import setup_billing
+from .localization import web_messages
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
 from ..core import settings
@@ -443,10 +444,12 @@ async def my_profile(request: web.Request) -> web.Response:
 
 
 # Keep the sprite in the document so Telegram WebViews need no external SVG references.
+WEB_MESSAGES = web_messages()
+STORE_PAGE = (STATIC / "store.html").read_text(encoding="utf-8").replace("<!-- messages -->", WEB_MESSAGES)
 USER_PAGE = (STATIC / "app.html").read_text(encoding="utf-8").replace(
     "<!-- lucide -->", (STATIC / "icons.svg").read_text(encoding="utf-8")
-).replace("<!-- plans -->", json.dumps({
-    name: {"stars": plan["stars"], "days": plan["days"]} for name, plan in PLANS.items()
+).replace("<!-- messages -->", WEB_MESSAGES).replace("<!-- plans -->", json.dumps({
+    name: {"stars": plan["stars"], "days": plan["days"], "rub": plan["rub"]} for name, plan in PLANS.items()
 }))
 
 
@@ -454,8 +457,9 @@ async def user_app(request: web.Request) -> web.Response:
     return web.Response(text=USER_PAGE, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
-async def store_page(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(STATIC / "store.html", headers={"X-Frame-Options": "DENY"})
+async def store_page(request: web.Request) -> web.Response:
+    return web.Response(text=STORE_PAGE, content_type="text/html",
+                        headers={"X-Frame-Options": "DENY", "Cache-Control": "no-cache"})
 
 
 async def index(request: web.Request) -> web.FileResponse:

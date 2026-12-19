@@ -327,3 +327,7 @@ cmd-result-too-long = Result too long. Use shorter text.
 prefix-label = Command prefix
 prefix-help = Use one character, e.g. <code>/prefix #</code>. Restore both defaults with <code>/prefix default</code>.
 prefix-saved = Command prefix: <code>{ $prefix }</code>
+
+
+payment-unavailable = Invoice unavailable. Create another one in Darkvion.
+payment-support = <a href="tg://user?id={ $owner }">Contact payment support. Include your payment date and plan.</a>

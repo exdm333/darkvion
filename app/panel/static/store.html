@@ -3,31 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion Premium</title>
-  <link rel="stylesheet" href="/static/app.css?v=6">
+  <link rel="stylesheet" href="/static/app.css?v=7">
   <style>
     body{overflow:auto;padding:6vh 5%;display:block}
     article{max-width:440px;margin:auto}
     h1{font-size:clamp(28px,7vw,40px)}
     p{margin:16px 0;font-size:14px}
-    .tier{grid-template-columns:1fr auto;width:100%;margin-bottom:10px}
-    .tier[aria-pressed=true]{background:linear-gradient(105deg,#af1b36,#541221)}
+    .store-plan{width:100%;justify-content:space-between;text-align:left;padding:15px;margin-bottom:9px;background:#ffffff08;border-radius:13px}
+    .store-plan small{display:block;color:var(--muted);margin-top:5px;font-size:12px}
+    .store-plan[aria-pressed=true]{background:#ff485c20;color:#ff8796}
     #login{margin:16px 0}
     a{color:#ff8796}
   </style>
-  <script defer src="/static/store.js"></script>
+  <script defer src="/static/store.js?v=2"></script>
 </head>
 <body>
   <article>
     <div class="kicker">CryptoBot · USDT</div>
     <h1>Darkvion <span>Premium</span></h1>
-    <p>30 дней без автопродления. Новый период начнётся после оплаты или по окончании уже оплаченного срока.</p>
+    <p data-key="storeTerm"></p>
     <div id="options"></div>
     <div id="login"></div>
-    <p id="status" role="status">Загружаем тарифы…</p>
-    <button class="buy" hidden>Создать счёт CryptoBot</button>
-    <a id="invoice" class="buy" hidden style="color:white">Открыть счёт в CryptoBot</a>
-    <p class="fine">После подтверждения платежа отчёт появится в профиле Darkvion. По вопросам оплаты отправьте /paysupport боту.</p>
+    <p id="status" role="status" data-key="loading"></p>
+    <button class="buy" hidden></button>
+    <a id="invoice" class="buy" hidden data-key="openInvoice"></a>
+    <p class="fine" data-key="storeHint"></p>
   </article>
 </body>
 </html>

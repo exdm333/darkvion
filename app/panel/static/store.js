@@ -1,34 +1,37 @@
+document.documentElement.lang=navigator.language.startsWith('en')?'en':'ru';
+const ui=JSON.parse(document.querySelector('#messages').textContent)[document.documentElement.lang];
+document.querySelectorAll('[data-key]').forEach(el=>el.textContent=ui[el.dataset.key]);
 const statusLine=document.querySelector('#status');
 const submit=document.querySelector('.buy');
 const invoice=document.querySelector('#invoice');
 let login,selected;
 function signedIn(user) {
   login=user;
-  statusLine.textContent='Подписка для '+user.first_name+' · Telegram ID '+user.id;
+  statusLine.textContent=ui.subscriber+' '+user.first_name+' · Telegram ID '+user.id;
   submit.hidden=false;
 }
 async function loadStore() {
   const response=await fetch('/api/store');
   if (!response.ok) throw new Error();
   const {username,plans}=await response.json();
-  statusLine.textContent='Войдите через Telegram с аккаунтом, который уже запускал бота.';
+  statusLine.textContent=ui.storeLogin;
   for (const [name,plan] of Object.entries(plans)) {
     const card=document.createElement('button');
-    card.className='tier '+name;
+    card.className='store-plan '+name;
     const label=document.createElement('span');
     label.textContent=name;
     const info=document.createElement('small');
-    info.textContent='Статистика за '+plan.days+' дней'+(name==='Plus'?'':name==='Pro'?' · CSV':' · CSV по часам');
+    info.textContent=ui.history[name]+(name==='Plus'?'':' · CSV');
     label.append(info);
     const price=document.createElement('strong');
     price.textContent=plan.usdt+' USDT';
     card.append(label,price);
     card.onclick=()=>{
-      document.querySelectorAll('.tier').forEach(el=>el.ariaPressed=String(el===card));
+      document.querySelectorAll('.store-plan').forEach(el=>el.ariaPressed=String(el===card));
       selected=name;
       invoice.hidden=true;
       submit.hidden=!login;
-      submit.textContent='Создать счёт · '+name+' · '+price.textContent;
+      submit.textContent=ui.issue+' · '+name+' · '+price.textContent;
     };
     document.querySelector('#options').append(card);
     if (!selected) card.click();
@@ -52,10 +55,10 @@ submit.onclick=async()=>{
     invoice.href=data.url;
     invoice.hidden=false;
     submit.hidden=true;
-    statusLine.textContent=name+' · ID '+login.id+' · Счёт действителен 15 минут.';
+    statusLine.textContent=name+' · ID '+login.id+' · '+ui.expires;
   } catch (error) {
-    statusLine.textContent=error.message==='404'?'Запустите бота через /start.':
-      error.message==='401'?'Обновите страницу и войдите повторно.':'Не удалось создать счёт. Попробуйте позже.';
+    statusLine.textContent=error.message==='404'?ui.startBot:
+      error.message==='401'?ui.retryLogin:ui.invoiceError;
   } finally {submit.disabled=false;}
 };
-loadStore().catch(()=>statusLine.textContent='Оплата через CryptoBot пока недоступна.');
+loadStore().catch(()=>statusLine.textContent=ui.storeUnavailable);

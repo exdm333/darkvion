@@ -7,9 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .database.models import Payment, User
 
 PLANS = {
-    "Plus": {"stars": 99, "usdt": 2, "days": 7},
-    "Pro": {"stars": 199, "usdt": 4, "days": 30},
-    "Ultra": {"stars": 349, "usdt": 7, "days": 90},
+    "Plus": {"stars": 99, "rub": 199, "usdt": 2, "days": 7},
+    "Pro": {"stars": 199, "rub": 399, "usdt": 4, "days": 30},
+    "Ultra": {"stars": 349, "rub": 699, "usdt": 7, "days": 90},
 }
 PERIOD = timedelta(days=30)
 

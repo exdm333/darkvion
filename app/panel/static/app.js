@@ -6,14 +6,12 @@ const notice = $('#notice');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let me, step=0, toastTimer, pending=false;
 let en = tg?.initDataUnsafe?.user?.language_code?.startsWith('en') || false;
-const t = (ru,english) => en ? english : ru;
-const profileTitle = () => t('Профиль','Profile');
-const helpTitle = () => t('Помощь','Help');
-const aboutTitle = () => t('О нас','About');
-const privacy = () => t(
-  'Бот сохраняет сообщения выбранных чатов. Владелец сервиса может читать их в панели. Подключайте чаты с согласия участников.',
-  'The bot stores messages from selected chats. The service owner can read them in the dashboard. Connect chats with the participants’ consent.'
-);
+const messages=JSON.parse($('#messages').textContent);
+let ui=messages[en?'en':'ru'];
+const profileTitle = () => ui.profile;
+const helpTitle = () => ui.help;
+const aboutTitle = () => ui.about;
+const privacy = () => ui.privacy;
 
 function node(tag,text='',cls='') {
   const item=document.createElement(tag);
@@ -54,9 +52,13 @@ function toast(text) {
 async function copy(value) {
   try {
     await navigator.clipboard.writeText(value);
-    toast(t('Скопировано','Copied'));
+    toast(ui.copied);
   } catch {
-    window.prompt(t('Скопируйте вручную','Copy manually'),value);
+    const field=node('input','','manual-copy');
+    field.readOnly=true;
+    field.value=value;
+    sheet(ui.manual,field);
+    field.select();
   }
 }
 
@@ -71,11 +73,11 @@ async function profileRequest(changes) {
 }
 
 function problem(status) {
-  if (status==='401' || status==='404') return t('Откройте приложение через /start в Telegram.','Open the app with /start in Telegram.');
-  if (status==='429') return t('Слишком много счетов. Подождите минуту.','Too many invoices. Wait a minute.');
-  if (status==='403') return t('Доступ ограничен.','Access restricted.');
-  if (status==='503') return t('Идут технические работы. Попробуйте позже.','Maintenance in progress. Try again later.');
-  return t('Не удалось связаться с сервером.','Could not reach the server.');
+  if (status==='401' || status==='404') return ui.startBot;
+  if (status==='429') return ui.rateLimit;
+  if (status==='403') return ui.restricted;
+  if (status==='503') return ui.maintenance;
+  return ui.offline;
 }
 
 function syncBack() {
@@ -92,19 +94,17 @@ function sheet(title,...items) {
 }
 
 function about() {
-  sheet(aboutTitle(),node('p',t('Darkvion подключается к чатам Telegram и уведомляет вас об изменениях и удалениях сообщений.',
-    'Darkvion connects to Telegram chats and notifies you about edited and deleted messages.')),
-    node('p',privacy()),button(t('Как подключить','How to connect'),()=>go(1),'link-2'));
+  sheet(aboutTitle(),node('p',ui.aboutText),
+    node('p',privacy()),button(ui.connectHelp,()=>go(1),'link-2'));
 }
 
 function help() {
   sheet(helpTitle(),
-    button(t('Подключение бота','Connect the bot'),()=>go(1),'link-2'),
-    button(t('Закрепление чата','Pin the chat'),()=>go(2),'pin'),
+    button(ui.connectBot,()=>go(1),'link-2'),
+    button(ui.pinChat,()=>go(2),'pin'),
     button(profileTitle(),()=>{modal.close();profile();},'user-round'),
     button(aboutTitle(),about,'info'),
-    node('p',t('Вернуться в приложение можно командой /app в личном чате с ботом.',
-      'Send /app in the private chat with the bot to reopen this app.'),'fine'));
+    node('p',ui.reopen,'fine'));
 }
 
 async function save(key,value) {
@@ -127,7 +127,7 @@ async function save(key,value) {
       if (toggle) toggle.setAttribute('aria-checked',me[key]);
       else if (key==='command_prefix') {
         body.querySelector('.commands').replaceWith(commandSettings());
-        toast(t('Префикс сохранён','Prefix saved'));
+        toast(ui.prefixSaved);
       } else {
         const draft=body.querySelector('.commands input').value;
         const scroll=modal.scrollTop;
@@ -148,7 +148,7 @@ async function save(key,value) {
 
 function commandSettings() {
   const block=node('div','','commands');
-  const label=t('Префикс команд','Command prefix');
+  const label=ui.prefix;
   const form=node('form','','field');
   const input=node('input');
   input.setAttribute('aria-label',label);
@@ -159,8 +159,8 @@ function commandSettings() {
     input.value=Array.from(input.value)[0] || '';
     update();
   };
-  const submit=node('button',t('Сохранить','Save'));
-  const reset=button(t('Сбросить','Reset'),()=>save('command_prefix',null),null,'');
+  const submit=node('button',ui.save);
+  const reset=button(ui.reset,()=>save('command_prefix',null),null,'');
   reset.type='button';
   reset.hidden=!me.command_prefix;
   const example=node('p','','fine');
@@ -175,16 +175,13 @@ function commandSettings() {
   };
   update();
   form.append(input,reset,submit);
-  block.append(node('h3',label),form,example,node('p',t(
-    'Один символ. По умолчанию работают . и !. Флаг -tb отправляет только ответ в чат с ботом. Команда остаётся видна собеседнику.',
-    'One character. Defaults are . and !. With -tb only the result goes to the bot chat. The original command stays visible.'
-  ),'fine'));
+  block.append(node('h3',label),form,example,node('p',ui.prefixHint,'fine'));
   return block;
 }
 
 let errorStatus='401';
 const account=$('#account');
-const settingsTitle=()=>t('Настройки','Settings');
+const settingsTitle=()=>ui.settings;
 let avatarImage;
 
 async function loadAvatar(placeholder) {
@@ -207,9 +204,9 @@ async function loadAvatar(placeholder) {
 function profileCard() {
   const root=$('#accountContent');
   $('#accountTitle').textContent=profileTitle();
-  $('#leaveAccount').ariaLabel=t('Назад','Back');
+  $('#leaveAccount').ariaLabel=ui.back;
   if (!me) {
-    root.replaceChildren(node('p',pending?t('Загрузка…','Loading…'):problem(errorStatus),'empty'));
+    root.replaceChildren(node('p',pending?ui.loading:problem(errorStatus),'empty'));
     return;
   }
   const names=[me.first_name,me.last_name].filter(Boolean);
@@ -224,41 +221,25 @@ function profileCard() {
   if (me.username) {
     const handle='@'+me.username;
     identity.append(button(handle,()=>copy(handle),'copy','handle'));
-  } else identity.append(node('p',t('Имя пользователя не задано','No username set')));
+  } else identity.append(node('p',ui.noUsername));
 
   const info=node('div','','account-data');
-  function detail(symbol,label,value,action,endIcon="copy") {
+  function detail(symbol,label,value,action) {
     const item=node(action?'button':'div','','datum');
     item.append(icon(symbol),node('span',label),node('b',value));
     if (action) {
       item.onclick=action;
-      item.lastChild.append(icon(endIcon));
+      item.lastChild.append(icon('copy'));
     }
     info.append(item);
   }
   const id=String(me.telegram_id);
   const locale=en?'en-GB':'ru';
   const date=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'});
-  const time=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'});
   detail('hash','Telegram ID',id,()=>copy(id));
-  detail('calendar-days',t('Регистрация','Joined'),date.format(new Date(me.created_at)));
-  detail('clock-3',t('Активность в боте','Last activity'),time.format(new Date(me.last_activity)));
-  detail('messages-square',t('Сохранено сообщений','Saved messages'),me.message_count.toLocaleString(locale));
-
-  detail("crown","Premium",activePlan()?.plan || t("Тарифы","Plans"),()=>go(3),"chevron-right");
-  const preferences=node('div','','account-summary');
-  const notifications=Number(me.notify_on_edit)+Number(me.notify_on_delete);
-  for (const [symbol,label,value] of [
-    ['globe',t('Язык','Language'),en?'English':'Русский'],
-    ['bell-ring',t('Уведомления','Notifications'),notifications+' / 2'],
-    ['hash',t('Префикс','Prefix'),me.command_prefix || '.  !']
-  ]) {
-    const item=node('div');
-    item.append(icon(symbol),node('b',value),node('small',label));
-    preferences.append(item);
-  }
+  detail('calendar-days',ui.joined,date.format(new Date(me.created_at)));
   const open=button(settingsTitle(),openSettings,'settings','open-settings');
-  root.replaceChildren(identity,info,preferences,open);
+  root.replaceChildren(identity,info,open);
 }
 
 function showPage() {
@@ -298,10 +279,10 @@ function openSettings() {
     return item;
   }
   const controls=node('div','','preferences');
-  controls.append(node('h3',t('Язык бота','Bot language')),languages,
-    node('h3',t('Уведомления','Notifications')),
-    toggle(t('Удаление сообщений','Deleted messages'),'notify_on_delete'),
-    toggle(t('Изменение сообщений','Edited messages'),'notify_on_edit'),
+  controls.append(node('h3',ui.language),languages,
+    node('h3',ui.notifications),
+    toggle(ui.deleted,'notify_on_delete'),
+    toggle(ui.edited,'notify_on_edit'),
     commandSettings());
   sheet(settingsTitle(),controls);
 }
@@ -314,22 +295,13 @@ function row(symbol,text) {
 
 function connectionGuide() {
   const items=[
-    row('copy',t('Скопируйте имя бота в приложении или в его профиле Telegram.',
-      'Copy the bot username here or from its Telegram profile.')),
-    row('settings',t('Откройте настройки профиля Telegram и выберите «Изменить».',
-      'Open your Telegram profile settings and choose Edit.')),
-    row('link-2',t('В «Автоматизации чатов» вставьте имя бота и нажмите «Добавить».',
-      'In Chat Automation, paste the username and tap Add.')),
-    row('messages-square',t('Выберите чаты и разрешите управление сообщениями.',
-      'Choose chats and enable Manage Messages.')),
+    row('copy',ui.copyBot),
+    row('settings',ui.editTelegram),
+    row('link-2',ui.automation),
+    row('messages-square',ui.chooseChats),
     node('p',privacy(),'fine')
   ];
-  if (tg?.openTelegramLink) {
-    items.push(button(t('Открыть через Telegram','Open via Telegram'),()=>{
-      tg.openTelegramLink('https://t.me/settings/edit');
-    },'arrow-up-right'));
-  }
-  sheet(t('Как подключить','How to connect'),...items);
+  sheet(ui.connectHelp,...items);
 }
 
 function connect(content) {
@@ -338,32 +310,21 @@ function connect(content) {
   if (handle) actions.append(button(handle,()=>copy(handle),'copy'));
   const settings=node('a','','action');
   settings.href='tg://settings/edit';
-  settings.append(icon('settings'),t('Настройки','Settings'));
-  // Keep the Mini App open when the client delegates tg:// to the system.
-  settings.target='_blank';
-  settings.rel='noopener noreferrer';
-  settings.onclick=()=>{
-    const cancel=()=>clearTimeout(fallback);
-    const fallback=setTimeout(()=>{
-      document.removeEventListener('visibilitychange',cancel);
-      if (!document.hidden && settings.isConnected && !modal.open) connectionGuide();
-    },1500);
-    document.addEventListener('visibilitychange',cancel,{once:true});
-  };
+  settings.append(icon('settings'),ui.settings);
   actions.append(settings);
-  content.append(node('p',t('Добавьте бота в «Автоматизацию чатов». С согласия участников выберите чаты для сохранения сообщений.',
-    'Add the bot in Chat Automation. Select chats for message storage with the participants’ consent.')),actions,
-    button(t('Инструкция и доступ к данным','Instructions and data access'),connectionGuide,'info','details'));
+  content.append(node('p',ui.connectionText),actions,
+    button(ui.instructions,connectionGuide,'info','details'));
 }
 
 function render(direction=0) {
   document.documentElement.lang=en?'en':'ru';
+  ui=messages[document.documentElement.lang];
   document.body.dataset.step=step;
   const slides=[
-    ['send',t('Знакомство','Introduction'),t('Добро пожаловать','Welcome'),' '+t('в ','to ')],
-    ['link-2',t('Подключение','Connection'),t('Подключите','Connect'),' '],
-    ['pin',t('Быстрый доступ','Quick access'),t('Закрепите чат','Pin the chat')],
-    ['crown',t('Возможности','Features'),'Darkvion',' Premium']
+    ['send',ui.intro,ui.welcome,' '+ui.to+' '],
+    ['link-2',ui.connection,ui.connect,' '],
+    ['pin',ui.quick,ui.pinChat],
+    ['crown',ui.features,'Darkvion',' Premium']
   ];
   const [symbol,label,title,suffix]=slides[step];
   const engraving=$('#engraving');
@@ -380,17 +341,15 @@ function render(direction=0) {
   if (step===0) {
     const aboutButton=button(aboutTitle(),about,'info','');
     aboutButton.id='about';
-    content.append(node('p',t('Узнавайте, когда собеседник изменяет или удаляет сообщения в Telegram.',
-      'Get notified when someone edits or deletes a message in Telegram.')),aboutButton);
+    content.append(node('p',ui.introText),aboutButton);
   } else if (step===1) connect(content);
   else if (step===2) {
-    content.append(node('p',t('Закрепите Darkvion, чтобы быстрее находить уведомления и настройки.',
-      'Pin Darkvion to find notifications and settings quickly.')),
-      row('pin',t('В меню чата с ботом выберите «Закрепить».','Choose Pin from the bot chat menu.')));
+    content.append(node('p',ui.pinText),
+      row('pin',ui.pinHint));
   } else {
     showPlans(content);
   }
-  $('nav').ariaLabel=t('Страницы','Pages');
+  $('nav').ariaLabel=ui.pages;
   $('nav').replaceChildren(...slides.map((slide,i)=>{
     const dot=button('',()=>go(i),null,'');
     dot.ariaLabel=slide[1];
@@ -399,10 +358,10 @@ function render(direction=0) {
   }));
   $('#help span').textContent=$('#help').ariaLabel=helpTitle();
   $('#profile span').textContent=$('#profile').ariaLabel=profileTitle();
-  $('#close').ariaLabel=t('Закрыть','Close');
+  $('#close').ariaLabel=ui.close;
   $('#prev').hidden=!step;
-  $('#prev').ariaLabel=t('Назад','Back');
-  $('#next span').textContent=step===3?t('В начало','Start over'):step?t('Далее','Next'):t('Как подключить','How to connect');
+  $('#prev').ariaLabel=ui.back;
+  $('#next span').textContent=step===3?ui.restart:step?ui.next:ui.connectHelp;
   syncBack();
   if (!reduced.matches && direction) {
     const options={duration:390,easing:'cubic-bezier(.2,.8,.2,1)'};

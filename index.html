@@ -299,7 +299,7 @@ curl -i https://bot.example.com/api/me</code></pre></figure>
 <tr><td>app/database/</td><td>base.py содержит общие поля, session.py создаёт пул, models описывают таблицы, repositories выполняют повторяющиеся запросы.</td></tr>
 <tr><td>app/panel/__main__.py</td><td>aiohttp, проверка Telegram, HTTP-маршруты, статистика, настройки и профили. Ищи create_app().</td></tr>
 <tr><td>app/panel/static/</td><td>Обычные HTML, CSS и JavaScript без этапа npm build. Здесь два интерфейса Telegram и магазин.</td></tr>
-<tr><td>app/premium.py и app/panel/billing.py</td><td>Цены, сроки, активация, счета, проверка внешней оплаты и отчёты.</td></tr>
+<tr><td>app/premium.py и app/panel/billing.py</td><td>Цены, сроки, активация, HTTP-маршруты и отчёты. Сервисы оплаты находятся в app/services/.</td></tr>
 <tr><td>migrations/versions/ и tests/</td><td>История схемы PostgreSQL и проверки поведения.</td></tr>
 </tbody></table></div>
 <h3>Как читать незнакомую функцию</h3>
@@ -320,43 +320,43 @@ git grep -n &quot;create_invoice_link&quot; -- app</code></pre></figure>
 </tbody></table></div>
 <p>Все файлы первых четырёх строк лежат в app/panel/static/. Открывай пользовательскую страницу через /app. Сервер при импорте собирает USER_PAGE, заменяет комментарии lucide и plans на символы и JSON тарифов. Если открыть app.html напрямую, эта подстановка не произойдёт.</p>
 <h3>Первая правка за пять минут</h3>
-<p>В app.js найди функцию render() и внутри неё текст «Добро пожаловать». Замени обе версии в t(). Первое значение русское, второе английское. Сохрани файл в UTF-8. Для изменения только заголовка первого слайда добавь в конец app.css правило ниже. Нумерация step начинается с нуля.</p>
+<p>В app.js найди render() и ссылку ui.welcome. Поменяй значение web-welcome в app/locales/ru/web.ftl и app/locales/en/web.ftl. Панель собирает тексты Fluent в app/panel/localization.py и встраивает JSON в HTML. При смене языка render() выбирает нужный словарь. Для нового текста добавляй одинаковый ключ web-имя в оба файла, затем обращайся к ui.имя в JS. Например, для ui.tip добавь web-tip = Подсказка и web-tip = Tip в соответствующих языках. Во всех примерах ниже добавляй новые ключи таким же способом. Сохрани файл в UTF-8. Для изменения только заголовка первого слайда добавь в конец app.css правило ниже. Нумерация step начинается с нуля.</p>
 <figure><figcaption>app.css<button type="button">Копировать</button></figcaption><pre><code>body[data-step=&quot;0&quot;] h1 span {
   color: #ff6578;
   letter-spacing: -.04em;
 }</code></pre></figure>
-<p>В app.html увеличь ?v= у изменённых внешних файлов, например app.js?v=6 → app.js?v=7. Если меняешь общий app.css, проверь также store.html. Выполни пересборку и заново открой Mini App.</p>
+<p>В app.html увеличь ?v= у изменённых внешних файлов, например app.js?v=7 → app.js?v=8. Если меняешь общий app.css, проверь также store.html. Выполни пересборку и заново открой Mini App.</p>
 <figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose up -d --build panel
 curl.exe -I http://127.0.0.1:8080/app</code></pre></figure>
 <h3>Кнопки, иконки и анимация</h3>
 <p>В app.js функция node(tag,text,cls) создаёт DOM-элемент и записывает текст через textContent. button(label,action,symbol,cls) связывает кнопку с функцией. sheet(title,...items) открывает общий dialog. toast(text) выводит короткое подтверждение. Вставь пример в ветку step===0 после заполнения content.</p>
-<figure><figcaption>app.js · внутри render()<button type="button">Копировать</button></figcaption><pre><code>content.append(button(t(&#x27;Подсказка&#x27;,&#x27;Tip&#x27;), () =&gt; {
-  sheet(t(&#x27;Управление&#x27;,&#x27;Controls&#x27;),
-    node(&#x27;p&#x27;,t(&#x27;Листайте влево, чтобы продолжить.&#x27;,&#x27;Swipe left to continue.&#x27;)));
+<figure><figcaption>app.js · внутри render()<button type="button">Копировать</button></figcaption><pre><code>content.append(button(ui.tip, () =&gt; {
+  sheet(ui.controls,
+    node(&#x27;p&#x27;,ui.swipeTip));
 }, &#x27;info&#x27;, &#x27;details&#x27;));</code></pre></figure>
 <p>Иконки находятся в icons.svg. Возьми геометрию Lucide из SVG, оберни внутренние path в symbol с уникальным id и viewBox=&quot;0 0 24 24&quot;. Сохрани лицензию. Пользовательский drawIcon копирует элементы из шаблона, админский icon использует ссылку /static/icons.svg#id.</p>
 <p>Щит находится в app.html. Один #engraving рисуется несколько раз с разными смещениями и цветами для эффекта гравировки. app.js задаёт pathLength и анимирует strokeDasharray. В app.css ищи .crest, .shine, .orbit и @keyframes. Для плавности меняй transform и opacity. Сохраняй prefers-reduced-motion и проверяй высоту на узких экранах.</p>
 </section>
 <section id="pages"><h2><a href="#pages"><em>08</em>Новые страницы</a></h2>
 <h3>Вариант A · пятый слайд</h3>
-<p>Добавим «Помощь» после Premium. Порядок важен. У Premium сохранится индекс 3, поэтому go(3) из профиля и проверки step===3 в premium.js продолжат работать. Все правки в этом примере относятся к app/panel/static/app.js.</p>
+<p>Добавим «Помощь» после Premium. Порядок важен. У Premium сохранится индекс 3, поэтому проверки step===3 в premium.js продолжат работать. Все правки в этом примере относятся к app/panel/static/app.js.</p>
 <p>1. В render() в массиве slides поставь запятую после строки crown и допиши последнюю строку перед закрывающей скобкой массива. circle-help уже есть в icons.svg.</p>
-<figure><figcaption>JavaScript · элемент массива<button type="button">Копировать</button></figcaption><pre><code>[&#x27;circle-help&#x27;,t(&#x27;Помощь&#x27;,&#x27;Help&#x27;),t(&#x27;Остались вопросы?&#x27;,&#x27;Questions?&#x27;)]</code></pre></figure>
+<figure><figcaption>JavaScript · элемент массива<button type="button">Копировать</button></figcaption><pre><code>[&#x27;circle-help&#x27;,ui.help,ui.questions]</code></pre></figure>
 <p>2. Найди последнюю ветку с showPlans(content). Замени её целиком, начиная с закрывающей скобки предыдущей ветки. Убедись, что код построения nav идёт сразу после фрагмента.</p>
 <figure><figcaption>JavaScript · конец выбора содержимого<button type="button">Копировать</button></figcaption><pre><code>} else if (step===3) {
   showPlans(content);
 } else {
   content.append(
-    node(&#x27;p&#x27;,t(&#x27;Откройте справку по подключению.&#x27;,&#x27;Get connection help.&#x27;)),
-    button(t(&#x27;Справка&#x27;,&#x27;Help&#x27;),help,&#x27;circle-help&#x27;,&#x27;details&#x27;)
+    node(&#x27;p&#x27;,ui.helpIntro),
+    button(ui.help,help,&#x27;circle-help&#x27;,&#x27;details&#x27;)
   );
 }</code></pre></figure>
 <p>3. В render() замени строку kicker.prepend и строку с текстом кнопки #next следующими выражениями на их прежних местах. Оставь специальную обработку заголовка Premium в step===3.</p>
 <figure><figcaption>JavaScript · номер и подпись<button type="button">Копировать</button></figcaption><pre><code>kicker.prepend(node(&#x27;span&#x27;,String(step+1).padStart(2,&#x27;0&#x27;)+&#x27; / &#x27;+String(slides.length).padStart(2,&#x27;0&#x27;)));
 
 $(&#x27;#next span&#x27;).textContent=step===slides.length-1
-  ? t(&#x27;В начало&#x27;,&#x27;Start over&#x27;)
-  : step ? t(&#x27;Далее&#x27;,&#x27;Next&#x27;) : t(&#x27;Как подключить&#x27;,&#x27;How to connect&#x27;);</code></pre></figure>
+  ? ui.restart
+  : step ? ui.next : ui.connectHelp;</code></pre></figure>
 <p>4. В go(index) замени первые две проверки index===4 и index&gt;3. После render() количество точек всегда равно количеству слайдов.</p>
 <figure><figcaption>JavaScript · начало go<button type="button">Копировать</button></figcaption><pre><code>const count=$(&#x27;nav&#x27;).childElementCount;
 if (index===count) index=0;
@@ -413,10 +413,10 @@ if (index&lt;0 || index&gt;=count) return;</code></pre></figure>
 <h3>Практика · добавить поле без миграции</h3>
 <p>Например, вывести дату изменения записи. Поле updated_at уже есть в app/database/base.py. В my_profile() после result[&quot;last_activity&quot;] добавь строку ниже. Новая информация попадёт и в GET, и в PATCH.</p>
 <figure><figcaption>Python · внутри блока сессии<button type="button">Копировать</button></figcaption><pre><code>result[&quot;updated_at&quot;] = user.updated_at.isoformat()</code></pre></figure>
-<p>В profileCard() ниже строки с last_activity, где уже определены time и detail, добавь отображение. Это дата любого обновления строки, включая активность. Для отдельной даты изменения настроек понадобится собственная колонка.</p>
+<p>В profileCard() после вывода даты регистрации, где уже определены date и detail, добавь отображение. Это дата любого обновления строки, включая активность. Для отдельной даты изменения настроек понадобится собственная колонка.</p>
 <figure><figcaption>app.js<button type="button">Копировать</button></figcaption><pre><code>if (me.updated_at) {
-  detail(&#x27;clock-3&#x27;,t(&#x27;Запись обновлена&#x27;,&#x27;Record updated&#x27;),
-         time.format(new Date(me.updated_at)));
+  detail(&#x27;clock-3&#x27;,ui.recordUpdated,
+         date.format(new Date(me.updated_at)));
 }</code></pre></figure>
 <p>При изменении формы ответа поправь тестовые объекты пользователя в tests/test_panel.py. Добавь updated_at с датой и проверку результата. Для новых редактируемых значений дополнительно опиши проверку типа и диапазона в PATCH. Одна лишь кнопка ничего в БД не запишет.</p>
 <h3>Практика · свой защищённый GET</h3>
@@ -431,7 +431,7 @@ if (index&lt;0 || index&gt;=count) return;</code></pre></figure>
             )
         )
     return web.json_response({&quot;count&quot;: count}, headers={&quot;Cache-Control&quot;: &quot;no-store&quot;})</code></pre></figure>
-<p>Зарегистрируй <code>app.router.add_get(&quot;/api/me/photos&quot;, my_photos)</code> внутри create_app(). В app.js добавь функцию ниже, а в profileCard() после создания info вставь <code>info.append(button(t(&#x27;Фото&#x27;,&#x27;Photos&#x27;),showPhotos,&#x27;files&#x27;))</code>. Если запрос не удался, функция покажет сообщение через существующий problem().</p>
+<p>Зарегистрируй <code>app.router.add_get(&quot;/api/me/photos&quot;, my_photos)</code> внутри create_app(). В app.js добавь функцию ниже, а в profileCard() после создания info вставь <code>info.append(button(ui.photos,showPhotos,&#x27;files&#x27;))</code>. Если запрос не удался, функция покажет сообщение через существующий problem().</p>
 <figure><figcaption>JavaScript<button type="button">Копировать</button></figcaption><pre><code>async function showPhotos() {
   try {
     const response = await fetch(&#x27;/api/me/photos&#x27;, {
@@ -439,7 +439,7 @@ if (index&lt;0 || index&gt;=count) return;</code></pre></figure>
     });
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
-    toast(t(&#x27;Фотографий&#x27;,&#x27;Photos&#x27;) + &#x27; · &#x27; + data.count);
+    toast(ui.photos + &#x27; · &#x27; + data.count);
   } catch (error) {
     toast(problem(error.message));
   }
@@ -561,10 +561,10 @@ docker compose exec -T database psql -U darkvion -d darkvion_restore -c &quot;SE
 <tr><td>Ultra</td><td>349 / 7</td><td>90 дней, CSV и суммарная активность по часам UTC</td></tr>
 </tbody></table></div>
 <p>Чтобы поменять цену Pro на 249 Stars, измени только значение stars в словаре Pro, обнови ожидаемую сумму в tests/test_premium.py и цены в README. Затем make deploy. Не меняй сумму уже созданных записей. Счёт проверяется по цене, зафиксированной при его создании. В текущей модели цены целые. Дробные USDT требуют изменения хранения и проверки суммы.</p>
-<p>При добавлении тарифа проверь showPlans(), benefit(), checkoutSheet(), showReport() в premium.js, внешнюю карточку в store.js, report() в billing.py и старые покупки. Иконки сейчас выбираются по индексу из трёх значений. Не удаляй ключ действующего тарифа из PLANS без миграции исторических данных. Экспорт CSV формируется в браузере из полученного отчёта. Скрытая кнопка не запрещает человеку сохранить доступные ему данные самостоятельно.</p>
+<p>При добавлении тарифа проверь showPlans(), benefits(), checkoutSheet(), showReport() в premium.js, внешнюю карточку в store.js, report() в billing.py и старые покупки. Рублёвый ориентир задаётся полем rub, сумма списания в Stars — полем stars. Не удаляй ключ действующего тарифа из PLANS без миграции исторических данных. Экспорт CSV формируется в браузере из полученного отчёта. Скрытая кнопка не запрещает человеку сохранить доступные ему данные самостоятельно.</p>
 <h3>Telegram Stars внутри Mini App</h3>
 <p>1. Кнопка вызывает buy() в premium.js. POST /api/me/premium/Plus передаёт серверу выбор плана. Пользователь берётся из подписанного initData. Сервер сохраняет заказ и создаёт ссылку через create_invoice_link с валютой XTR и пустым provider_token.</p>
-<p>2. Telegram открывает openInvoice. В app/handlers/user/payments.py обработчик checkout() проверяет владельца, сумму, валюту, блокировки, техработы и возраст заказа. Счёт принимается один раз в пределах 15 минут. У Telegram короткий срок ответа на pre_checkout_query, поэтому bot должен работать постоянно.</p>
+<p>2. Telegram открывает openInvoice. Роутер app/handlers/user/payments.py вызывает функции из app/services/telegram_stars_pay.py. Обработчик checkout() проверяет владельца, сумму, валюту, блокировки, техработы и возраст заказа. Счёт принимается один раз в пределах 15 минут. У Telegram короткий срок ответа на pre_checkout_query, поэтому bot должен работать постоянно.</p>
 <p>3. Только successful_payment даёт основание активировать период. paid() сверяет квитанцию и вызывает activate(). Запись блокируется на время обработки, а доступ продлевается от конца последнего оплаченного периода. Повторное событие не должно начислить второй срок.</p>
 <p>4. После paid или pending клиент опрашивает /api/me/premium. Это проверка серверного результата. Отмена окна ничего не начисляет. Если проверка на экране закончилась раньше зачисления, открой профиль заново.</p>
 <div class="warning"><b>Важно</b>Для цифровых услуг внутри Mini App используются Stars. Для теста пользуйся имитациями в tests/test_premium.py или отдельным тестовым окружением Telegram. Обычный бот с боевым токеном создаёт настоящие счета. Возврат денег и изменение строки БД — разные операции.</div>
@@ -573,7 +573,7 @@ docker compose exec -T database psql -U darkvion -d darkvion_restore -c &quot;SE
 <p>2. В @BotFather через /setdomain привяжи к тому же боту домен сайта без пути. В Crypto Pay включи webhook на https://bot.example.com/api/crypto/webhook, заменив домен. Прокси должен сохранить исходные байты POST и заголовок crypto-pay-api-signature.</p>
 <p>3. После make setup проверь /api/store. В ответе должны быть username и планы. Пользователь сначала запускает /start, затем в обычном браузере на /premium входит через Telegram Login Widget. login_id() проверяет подпись и свежесть до 15 минут. В Mini App используется другой механизм авторизации.</p>
 <p>4. POST /api/store/Pro создаёт счёт USDT на 900 секунд. В браузер возвращается ссылка bot_invoice_url. Храни её как персональную. При включённой защите разрешено до шести новых заказов за минуту на пользователя суммарно по двум способам.</p>
-<p>5. crypto_webhook() проверяет подпись исходного тела, тип события invoice_paid, payload, invoice_id, статус paid, актив и сумму. После activate() пользователь видит доступ в том же профиле. Уведомления Crypto Pay не зависят от Telegram polling.</p>
+<p>5. В app/services/crypto_bot_pay.py обработчик crypto_webhook() проверяет подпись исходного тела, тип события invoice_paid, payload, invoice_id, статус paid, актив и сумму. После activate() пользователь видит доступ в том же профиле. Уведомления Crypto Pay не зависят от Telegram polling.</p>
 <h3>Деньги списались, доступа нет</h3>
 <p>Сначала запиши ID пользователя, провайдера, время, валюту и сумму. Не проси секретные ключи. Посмотри логи обоих сервисов и выполненный запрос только для нужного пользователя. В psql замени 123456789 на его Telegram ID.</p>
 <figure><figcaption>psql · только чтение<button type="button">Копировать</button></figcaption><pre><code>SELECT id, plan, currency, amount, invoice_id, created_at, reserved_at,
@@ -655,7 +655,7 @@ git log -1 --oneline</code></pre></figure>
 </tbody></table></div>
 <div class="check"><b>Проверка</b>Финальная проверка после выпуска. Вижу правильный коммит, применённую ревизию, четыре работающих сервиса и ответ на /start. Профиль показывает мой ID, обычный пользователь не может открыть данные владельца, а боевые платежи не использовались для отладки.</div>
 </section>
-<footer>Сверено с кодом <a href="https://github.com/exdm333/darkvion/tree/cb0fe2b">cb0fe2b</a> · <a href="#top">В начало ↑</a><p>Первоисточники · <a href="https://core.telegram.org/bots/webapps">Mini Apps</a> · <a href="https://core.telegram.org/bots/payments-stars">Telegram Stars</a> · <a href="https://help.crypt.bot/crypto-pay-api">Crypto Pay</a> · <a href="https://docs.docker.com/compose/">Docker Compose</a> · <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">Alembic</a></p></footer>
+<footer><a href="https://github.com/exdm333/darkvion">Darkvion на GitHub</a> · <a href="#top">В начало ↑</a><p>Первоисточники · <a href="https://core.telegram.org/bots/webapps">Mini Apps</a> · <a href="https://core.telegram.org/bots/payments-stars">Telegram Stars</a> · <a href="https://help.crypt.bot/crypto-pay-api">Crypto Pay</a> · <a href="https://docs.docker.com/compose/">Docker Compose</a> · <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">Alembic</a></p></footer>
 </article></main>
 <script>
 const $=s=>document.querySelector(s);

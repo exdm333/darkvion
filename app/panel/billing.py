@@ -1,21 +1,17 @@
-import hashlib
-import hmac
-import json
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
 from time import time
 
-from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import LabeledPrice
 from aiogram.utils.auth_widget import check_integrity
-from aiohttp import ClientError, ClientSession, ClientTimeout, web
+from aiohttp import ClientError, web
 from sqlalchemy import func, select
 
 from ..core import settings
 from ..database.models import Message, Payment, User
 from ..database.session import async_session
-from ..premium import PLANS, activate, find_order, order, subscriptions
+from ..premium import PLANS, find_order, order, subscriptions
+from ..services.crypto_bot_pay import crypto_invoice, crypto_webhook
+from ..services.telegram_stars_pay import stars_invoice
 
 
 def login_id(data: dict) -> int:
@@ -26,63 +22,6 @@ def login_id(data: dict) -> int:
             or not check_integrity(settings.BOT_TOKEN.get_secret_value(), data)):
         raise web.HTTPUnauthorized()
     return data["id"]
-
-
-async def crypto_invoice(payment: Payment) -> str:
-    headers = {"Crypto-Pay-API-Token": settings.CRYPTO_PAY_TOKEN.get_secret_value()}
-    body = {"asset": "USDT", "amount": str(payment.amount), "payload": payment.reference,
-            "description": f"Darkvion {payment.plan} · 30 days", "expires_in": 900}
-    async with ClientSession(timeout=ClientTimeout(total=10)) as client:
-        async with client.post("https://pay.crypt.bot/api/createInvoice", json=body,
-                               headers=headers, allow_redirects=False) as response:
-            data = await response.json()
-    if not data.get("ok"):
-        raise web.HTTPBadGateway()
-    result = data["result"]
-    payment.invoice_id = int(result["invoice_id"])
-    url = result["bot_invoice_url"]
-    if not url.lower().startswith("https://t.me/"):
-        raise web.HTTPBadGateway()
-    return url
-
-
-async def stars_invoice(payment: Payment) -> str:
-    title = f"Darkvion {payment.plan}"
-    async with Bot(settings.BOT_TOKEN.get_secret_value()) as bot:
-        return await bot.create_invoice_link(
-            title=title, description="Premium · 30 дней / 30 days",
-            payload=payment.reference, currency="XTR", provider_token="",
-            prices=[LabeledPrice(label=title, amount=payment.amount)],
-        )
-
-
-async def crypto_webhook(request: web.Request) -> web.Response:
-    if not settings.CRYPTO_PAY_TOKEN:
-        raise web.HTTPNotFound()
-    raw = await request.read()
-    key = hashlib.sha256(settings.CRYPTO_PAY_TOKEN.get_secret_value().encode()).digest()
-    signature = hmac.new(key, raw, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature, request.headers.get("crypto-pay-api-signature", "")):
-        raise web.HTTPForbidden()
-    try:
-        update = json.loads(raw)
-        if update["update_type"] != "invoice_paid":
-            return web.Response()
-        invoice = update["payload"]
-        amount = Decimal(str(invoice["amount"]))
-        reference = invoice["payload"]
-    except (ValueError, KeyError, TypeError, InvalidOperation):
-        raise web.HTTPBadRequest() from None
-    async with async_session.begin() as session:
-        payment = await find_order(session, reference)
-        if (not payment or payment.currency != "USDT" or not payment.invoice_id
-                or payment.invoice_id != invoice.get("invoice_id")
-                or invoice.get("asset") != "USDT" or invoice.get("status") != "paid"
-                or amount != payment.amount):
-            raise web.HTTPBadRequest()
-        if not payment.charge:
-            await activate(session, payment, f"crypto:{payment.invoice_id}")
-    return web.Response()
 
 
 async def report(session, uid: int, plan: str) -> dict:
