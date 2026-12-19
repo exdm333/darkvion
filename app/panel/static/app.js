@@ -336,7 +336,13 @@ function render(direction=0) {
   const heading=node('h1',title);
   if (step===3) heading.append(node('span',suffix));
   else if (suffix) heading.append(suffix,node('span','Darkvion'));
-  content.replaceChildren(kicker,heading);
+  // Let the shield scroll with long plan cards while navigation stays in view.
+  const scene=$('.scene');
+  if (step===3) content.replaceChildren(scene,kicker,heading);
+  else {
+    if (scene.parentElement===content) main.prepend(scene);
+    content.replaceChildren(kicker,heading);
+  }
   content.scrollTop=0;
   if (step===0) {
     const aboutButton=button(aboutTitle(),about,'info','');
