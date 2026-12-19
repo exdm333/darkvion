@@ -296,8 +296,11 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 #launchActions .action{background:var(--field);color:#dad7dc}
 
 /* Paint before the Telegram SDK and account request complete. */
-#splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(ellipse at 50% 43%,#34121e 0,transparent 55%),#0f0f12;transition:opacity .32s ease,visibility .32s}
-#splash.finished{opacity:0;visibility:hidden;pointer-events:none}
+#splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(ellipse at 50% 43%,#34121e 0,transparent 55%),#0f0f12;transition:opacity .5s ease,visibility .5s}
+#splash.finished{opacity:0;visibility:hidden}
+#splash .splash-mark,#splash strong,.splash-track{transition:transform .5s cubic-bezier(.22,.75,.22,1),opacity .38s ease}
+#splash.finished .splash-mark{transform:translateY(-12px) scale(1.18);opacity:0}
+#splash.finished strong,#splash.finished .splash-track{transform:translateY(12px);opacity:0}
 .splash-mark{width:min(52vw,42vh,210px);aspect-ratio:1;position:relative;display:grid;place-items:center;isolation:isolate}
 .splash-mark:before{content:"";position:absolute;inset:-25%;background:radial-gradient(closest-side,#ff1a4244,transparent);animation:breathe 2.4s ease-in-out infinite alternate}
 .splash-mark i{position:absolute;inset:9%;border-radius:50%;background:conic-gradient(transparent 25%,#ff415880 94%,#ffd1d7 100%);mask:radial-gradient(closest-side,transparent calc(100% - 2px),black calc(100% - 1px));animation:rotate 2.5s linear infinite}
@@ -305,13 +308,12 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 .splash-mark svg{width:44%;height:auto;filter:drop-shadow(0 10px 16px #fa002b55);animation:breathe 1.5s ease-in-out infinite alternate}
 .tracer{stroke:#ffdee3;stroke-dasharray:30 70;stroke-width:2.5;animation:trace 2.4s linear infinite}
 #splash strong{margin:24px 0 20px;font-size:30px;letter-spacing:-1.3px}
-.splash-track{width:132px;height:3px;background:#ffffff0e;border-radius:4px;overflow:hidden}
-.splash-track:after{content:"";display:block;width:60%;height:100%;margin:auto;background:linear-gradient(90deg,transparent,#ff4863,#ffb2bd,#ff4863,transparent);animation:loadSweep 1.55s ease-in-out infinite}
+.splash-track{width:160px;height:4px;background:#ffffff12;border-radius:4px;overflow:hidden}
+.splash-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c50c35,#ff455f 65%,#ffadb7);transform:scaleX(0);transform-origin:left}
 @keyframes breathe{to{transform:scale(1.06)}}
 @keyframes trace{to{stroke-dashoffset:-100}}
-@keyframes loadSweep{from{transform:translateX(-140%)}to{transform:translateX(140%)}}
-#splash.finished *,#splash.finished .splash-mark:before,#splash.finished .splash-track:after{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){.splash-track:after,.splash-mark:before{animation:none}}
+#splash.finished *,#splash.finished .splash-mark:before{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.splash-mark:before{animation:none}}
 
 #events>.event-heading{display:grid;grid-template-columns:minmax(0,1fr);background:linear-gradient(150deg,#ff485c13,transparent 58%),var(--panel)}
 .event-row .event-heading,.author-identity{display:flex;align-items:center;gap:12px}

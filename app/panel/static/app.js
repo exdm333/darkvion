@@ -432,7 +432,7 @@ $('#close').onclick=()=>modal.close();
 modal.onclose=()=>{notice.textContent='';syncBack();};
 back?.onClick(previous);
 document.onkeydown=event=>{
-  if (!launch.hidden || modal.open) return;
+  if (pending || !launch.hidden || modal.open) return;
   if (main.hidden) {
     if (event.key==='Escape') previous();
     return;
@@ -495,14 +495,32 @@ tg?.ready();
 tg?.expand();
 if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor('#0f0f12');
 const splash=$('#splash');
-function finishLaunch() {
+const progress=$('.splash-track i');
+
+async function fillProgress(from,to,duration) {
+  progress.style.transform='scaleX('+to+')';
+  if (reduced.matches) return;
+  await progress.animate([
+    {transform:'scaleX('+from+')'},
+    {transform:progress.style.transform}
+  ],{duration,easing:'cubic-bezier(.25,.65,.38,1)'}).finished;
+}
+
+async function finishLaunch() {
   splash.classList.add('finished');
   splash.setAttribute('aria-hidden','true');
+  if (!reduced.matches) {
+    const page=[launch,account,guide,inbox,main].find(element=>!element.hidden);
+    await page.animate([
+      {opacity:0,transform:'translateY(14px) scale(.98)'},
+      {opacity:1,transform:'none'}
+    ],{duration:540,easing:'cubic-bezier(.22,.8,.24,1)'}).finished;
+  }
   $('header').inert=main.inert=launch.inert=false;
+  pending=false;
 }
 
 function launchMessage(title,text,username) {
-  finishLaunch();
   launch.hidden=false;
   $('header').hidden=main.hidden=true;
   back?.hide();
@@ -521,7 +539,8 @@ function launchMessage(title,text,username) {
     };
     actions.append(link);
   }
-  if (!pending) actions.append(button(ui.recheck,checkRegistration,'refresh-cw'));
+  actions.append(button(ui.recheck,checkRegistration,'refresh-cw'));
+  return finishLaunch();
 }
 
 async function checkRegistration() {
@@ -530,13 +549,21 @@ async function checkRegistration() {
   splash.classList.remove('finished');
   splash.ariaLabel=ui.loading;
   splash.removeAttribute('aria-hidden');
+  // The last segment waits for both the opening animation and Telegram authentication.
+  const opening=fillProgress(0,.88,1250);
   let data;
   try {
-    data=await profileRequest();
+    if (tg?.initData) data=await profileRequest();
   } catch (error) {
     errorStatus=error.message;
-  } finally {
-    pending=false;
+  }
+  await opening;
+  await fillProgress(.88,1,340);
+  if (!reduced.matches) await new Promise(resolve=>setTimeout(resolve,130));
+  if (!tg?.initData) {
+    if (startParam==='commands') return launchMessage('Darkvion',ui.startBot);
+    showPage();
+    return finishLaunch();
   }
   if (!data) return launchMessage('Darkvion',problem(errorStatus));
   if (data.registration_required) {
@@ -549,11 +576,9 @@ async function checkRegistration() {
   $('header').hidden=false;
   render();
   showPage();
-  finishLaunch();
+  await finishLaunch();
   if (destination==='settings' && !account.hidden) openSettings();
   refreshPremium();
 }
 
-if (tg?.initData) checkRegistration();
-else if (startParam==='commands') launchMessage('Darkvion',ui.startBot);
-else {showPage();finishLaunch();}
+checkRegistration();
