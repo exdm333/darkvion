@@ -194,7 +194,13 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
 
         async with TestClient(TestServer(create_app())) as client:
             for path, script in (("/app", "app.js"), ("/app/", "app.js"), ("/admin", "panel.js"), ("/", "panel.js")):
-                self.assertIn("/static/" + script, await (await client.get(path)).text())
+                page = await (await client.get(path)).text()
+                self.assertIn("/static/" + script, page)
+                if path.startswith("/app"):
+                    self.assertIn("user-scalable=no", page)
+                    self.assertNotIn("/static/icons.svg#", page)
+                    for name in ("message-circle", "bell-ring", "pencil", "send", "link-2", "pin", "crown"):
+                        self.assertIn(f'<symbol id="{name}"', page)
             for token in ("", signed(43, 1900), signed(43) + "x"):
                 headers = {"X-Telegram-Init-Data": token}
                 self.assertEqual((await client.get("/api/me", headers=headers)).status, 401)

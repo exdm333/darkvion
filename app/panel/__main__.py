@@ -415,8 +415,14 @@ async def my_profile(request: web.Request) -> web.Response:
     return web.json_response(result, headers={"Cache-Control": "private, no-store"})
 
 
-async def user_app(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(STATIC / "app.html", headers={"Cache-Control": "no-cache"})
+# Keep the sprite in the document so Telegram WebViews need no external SVG references.
+USER_PAGE = (STATIC / "app.html").read_text(encoding="utf-8").replace(
+    "<!-- lucide -->", (STATIC / "icons.svg").read_text(encoding="utf-8")
+)
+
+
+async def user_app(request: web.Request) -> web.Response:
+    return web.Response(text=USER_PAGE, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 async def index(request: web.Request) -> web.FileResponse:

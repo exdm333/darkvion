@@ -22,11 +22,17 @@ function node(tag,text='',cls='') {
   return item;
 }
 
+const symbols = $('#icons').content;
+function drawIcon(svg,name) {
+  const symbol=symbols.getElementById(name);
+  svg.setAttribute('viewBox',symbol.getAttribute('viewBox'));
+  svg.replaceChildren(...Array.from(symbol.children,child=>child.cloneNode(true)));
+}
+document.querySelectorAll('[data-icon]').forEach(svg=>drawIcon(svg,svg.dataset.icon));
+
 function icon(name) {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  const use=document.createElementNS(svg.namespaceURI,'use');
-  use.setAttribute('href','/static/icons.svg#'+name);
-  svg.append(use);
+  drawIcon(svg,name);
   return svg;
 }
 
@@ -162,6 +168,26 @@ function row(symbol,text) {
   return item;
 }
 
+function connectionGuide() {
+  const items=[
+    row('copy',t('Скопируйте имя бота в приложении или в его профиле Telegram.',
+      'Copy the bot username here or from its Telegram profile.')),
+    row('settings',t('Откройте настройки профиля Telegram и выберите «Изменить».',
+      'Open your Telegram profile settings and choose Edit.')),
+    row('link-2',t('В «Автоматизации чатов» вставьте имя бота и нажмите «Добавить».',
+      'In Chat Automation, paste the username and tap Add.')),
+    row('messages-square',t('Выберите чаты и разрешите управление сообщениями.',
+      'Choose chats and enable Manage Messages.')),
+    node('p',privacy(),'fine')
+  ];
+  if (tg?.openTelegramLink) {
+    items.push(button(t('Открыть через Telegram','Open via Telegram'),()=>{
+      tg.openTelegramLink('https://t.me/settings/edit');
+    },'arrow-up-right'));
+  }
+  sheet(t('Как подключить','How to connect'),...items);
+}
+
 function connect(content) {
   const handle=me?.bot_username?'@'+me.bot_username:null;
   const actions=node('div','','actions');
@@ -169,15 +195,21 @@ function connect(content) {
   const settings=node('a','','action');
   settings.href='tg://settings/edit';
   settings.append(icon('settings'),t('Настройки','Settings'));
+  // Keep the Mini App open when the client delegates tg:// to the system.
+  settings.target='_blank';
+  settings.rel='noopener noreferrer';
+  settings.onclick=()=>{
+    const cancel=()=>clearTimeout(fallback);
+    const fallback=setTimeout(()=>{
+      document.removeEventListener('visibilitychange',cancel);
+      if (!document.hidden && settings.isConnected && !modal.open) connectionGuide();
+    },1500);
+    document.addEventListener('visibilitychange',cancel,{once:true});
+  };
   actions.append(settings);
-  content.append(node('p',t('Скопируйте имя бота и откройте настройки профиля Telegram.',
-    'Copy the bot username and open your Telegram profile settings.')),actions);
-  if (!handle) content.append(node('p',t('Имя бота можно скопировать в его профиле Telegram.',
-    'You can copy the bot username from its Telegram profile.'),'fine'));
-  content.append(row('link-2',t('В «Автоматизации чатов» вставьте имя бота и нажмите «Добавить».',
-    'In Chat Automation, paste the username and tap Add.')),
-    row('messages-square',t('Выберите чаты и разрешите управление сообщениями.',
-      'Choose chats and enable Manage Messages.')),node('p',privacy(),'fine'));
+  content.append(node('p',t('Добавьте бота в «Автоматизацию чатов». С согласия участников выберите чаты для сохранения сообщений.',
+    'Add the bot in Chat Automation. Select chats for message storage with the participants’ consent.')),actions,
+    button(t('Инструкция и доступ к данным','Instructions and data access'),connectionGuide,'info','details'));
 }
 
 function render(direction=0) {
@@ -190,7 +222,7 @@ function render(direction=0) {
     ['crown',t('Возможности','Features'),'Darkvion',' Premium']
   ];
   const [symbol,label,title,suffix]=slides[step];
-  $('.emblem use').setAttribute('href','/static/icons.svg#'+symbol);
+  drawIcon($('.emblem'),symbol);
   const content=$('#copy');
   const kicker=node('div',label,'kicker');
   kicker.prepend(node('span','0'+(step+1)+' / 04'));
@@ -198,6 +230,7 @@ function render(direction=0) {
   if (step===3) heading.append(node('span',suffix));
   else if (suffix) heading.append(suffix,node('span','Darkvion'));
   content.replaceChildren(kicker,heading);
+  content.scrollTop=0;
   if (step===0) {
     const aboutButton=button(aboutTitle(),about,'info','');
     aboutButton.id='about';
@@ -205,11 +238,11 @@ function render(direction=0) {
       'Get notified when someone edits or deletes a message in Telegram.')),aboutButton);
   } else if (step===1) connect(content);
   else if (step===2) {
-    content.append(node('p',t('Закрепите Darkvion в списке чатов Telegram, чтобы быстро находить уведомления и возвращаться к настройкам.',
-      'Pin Darkvion in your Telegram chat list to find notifications and return to settings quickly.')),
+    content.append(node('p',t('Закрепите Darkvion, чтобы быстрее находить уведомления и настройки.',
+      'Pin Darkvion to find notifications and settings quickly.')),
       row('pin',t('В меню чата с ботом выберите «Закрепить».','Choose Pin from the bot chat menu.')));
   } else {
-    content.append(node('p',t('Возможности подписки','Premium highlights')),
+    content.append(
       row('sparkles',t('Эксклюзивные функции','Exclusive features')),
       row('settings',t('Дополнительные настройки','More customization')),
       row('activity',t('Ранний доступ к новинкам','Priority access to new features')));
@@ -226,7 +259,7 @@ function render(direction=0) {
   $('#close').ariaLabel=t('Закрыть','Close');
   $('#prev').hidden=!step;
   $('#prev').ariaLabel=t('Назад','Back');
-  $('#next span').textContent=step===3?profileTitle():step?t('Далее','Next'):t('Как подключить','How to connect');
+  $('#next span').textContent=step===3?t('В начало','Start over'):step?t('Далее','Next'):t('Как подключить','How to connect');
   syncBack();
   if (!reduced.matches && direction) {
     const options={duration:390,easing:'cubic-bezier(.2,.8,.2,1)'};
@@ -236,6 +269,7 @@ function render(direction=0) {
 }
 
 function go(index) {
+  if (index===4) index=0;
   if (index<0 || index>3) return;
   if (modal.open) modal.close();
   const direction=Math.sign(index-step);
@@ -250,7 +284,7 @@ function previous() {
 }
 
 $('#home').onclick=()=>go(0);
-$('#next').onclick=()=>step===3?profile():go(step+1);
+$('#next').onclick=()=>go(step+1);
 $('#prev').onclick=previous;
 $('#help').onclick=help;
 $('#profile').onclick=profile;
@@ -262,7 +296,30 @@ document.onkeydown=event=>{
   if (event.key==='ArrowRight') go(step+1);
   if (event.key==='ArrowLeft') previous();
 };
+function fitViewport() {
+  if (tg?.viewportHeight>0) {
+    document.documentElement.style.setProperty('--app-height',tg.viewportHeight+'px');
+  }
+}
+fitViewport();
+tg?.onEvent?.('viewportChanged',fitViewport);
+window.addEventListener('resize',fitViewport);
+
 let start;
+function blockPinch(event) {
+  if (event.touches.length>1) {
+    start=null;
+    event.preventDefault();
+  }
+}
+document.addEventListener('touchstart',blockPinch,{passive:false});
+document.addEventListener('touchmove',blockPinch,{passive:false});
+document.addEventListener('gesturestart',event=>event.preventDefault(),{passive:false});
+document.addEventListener('dblclick',event=>event.preventDefault());
+document.addEventListener('wheel',event=>{
+  if (event.ctrlKey) event.preventDefault();
+},{passive:false});
+
 const main=$('main');
 main.onpointerdown=event=>{
   if (event.isPrimary && event.button===0 && !event.target.closest('button,a')) {

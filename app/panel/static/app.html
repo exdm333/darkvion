@@ -2,25 +2,26 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css?v=2">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
-  <script defer src="/static/app.js"></script>
+  <script defer src="/static/app.js?v=2"></script>
 </head>
 <body>
+  <template id="icons"><!-- lucide --></template>
   <header>
-    <button id="home"><svg><use href="/static/icons.svg#shield-half"/></svg>Darkvion</button>
-    <button id="help"><svg><use href="/static/icons.svg#circle-help"/></svg><span></span></button>
-    <button id="profile"><svg><use href="/static/icons.svg#user-round"/></svg><span></span></button>
+    <button id="home"><svg data-icon="shield-half"></svg>Darkvion</button>
+    <button id="help"><svg data-icon="circle-help"></svg><span></span></button>
+    <button id="profile"><svg data-icon="user-round"></svg><span></span></button>
   </header>
   <main>
     <div class="scene" aria-hidden="true">
       <div class="orbit"><i></i><i></i></div>
       <div class="orbit outer"><i></i><i></i></div>
-      <div class="tile"><svg><use href="/static/icons.svg#message-circle"/></svg></div>
-      <div class="tile"><svg><use href="/static/icons.svg#bell-ring"/></svg></div>
-      <div class="tile"><svg><use href="/static/icons.svg#pencil"/></svg></div>
+      <div class="tile"><svg data-icon="message-circle"></svg></div>
+      <div class="tile"><svg data-icon="bell-ring"></svg></div>
+      <div class="tile"><svg data-icon="pencil"></svg></div>
       <div class="crest">
         <svg class="shield" viewBox="0 0 200 226" fill="none">
           <defs>
@@ -45,20 +46,20 @@
           </g>
           <use href="#shape" transform="translate(10 11) scale(.9)" stroke="#ffacb7" opacity=".43" stroke-width="1.5"/>
         </svg>
-        <svg class="emblem"><use/></svg>
+        <svg class="emblem"></svg>
       </div>
     </div>
     <section>
       <div id="copy" aria-live="polite"></div>
       <nav aria-label="Страницы"></nav>
       <footer>
-        <button id="prev"><svg><use href="/static/icons.svg#arrow-left"/></svg></button>
-        <button id="next"><span></span><svg><use href="/static/icons.svg#arrow-right"/></svg></button>
+        <button id="prev"><svg data-icon="arrow-left"></svg></button>
+        <button id="next"><span></span><svg data-icon="arrow-right"></svg></button>
       </footer>
     </section>
   </main>
   <dialog aria-labelledby="modalTitle">
-    <div class="bar"><h2 id="modalTitle"></h2><button id="close"><svg><use href="/static/icons.svg#x"/></svg></button></div>
+    <div class="bar"><h2 id="modalTitle"></h2><button id="close"><svg data-icon="x"></svg></button></div>
     <div id="body"></div>
   </dialog>
   <div id="notice" role="status"></div>
