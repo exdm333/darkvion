@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiogram.types import Message as TgMessage
 
 from ..models import Message, User
+from ..message_details import service_text
 
 from typing import Any
 
@@ -124,14 +125,14 @@ class MessageRepository:
             case 'photo':
                 metadata.update({
                     'file_ids': [p.file_id for p in message.photo],
-                    'caption': self._truncate_caption(message.caption),
+                    'caption': message.caption,
                 })
                 
             case 'video':
                 video = message.video
                 metadata.update({
                     'file_id': video.file_id,
-                    'caption': self._truncate_caption(message.caption),
+                    'caption': message.caption,
                     'duration': video.duration,
                     'width': video.width,
                     'height': video.height
@@ -159,7 +160,7 @@ class MessageRepository:
                     'file_name': document.file_name,
                     'mime_type': document.mime_type,
                     'file_size': document.file_size,
-                    'caption': self._truncate_caption(message.caption)
+                    'caption': message.caption
                 })
                 
             case 'audio':
@@ -185,7 +186,7 @@ class MessageRepository:
                 animation = message.animation
                 metadata.update({
                     'file_id': animation.file_id,
-                    'caption': self._truncate_caption(message.caption),
+                    'caption': message.caption,
                     'duration': animation.duration,
                     'width': animation.width,
                     'height': animation.height
@@ -240,18 +241,25 @@ class MessageRepository:
                 if poll.type == 'quiz' and poll.correct_option_id is not None:
                     metadata['correct_option_id'] = poll.correct_option_id
                     
+            case 'new_chat_photo':
+                metadata['file_ids'] = [p.file_id for p in message.new_chat_photo]
+            case 'live_photo':
+                metadata['file_id'] = message.live_photo.file_id
             case _:
-                raw = message.model_dump_json()
-                metadata['raw_data'] = raw[:4096] if len(raw) > 4096 else raw
-        
-        data['message_data'] = metadata
+                kind = str(message.content_type.value)
+                value = message.model_dump(mode="json", include={kind}, exclude_none=True).get(kind)
+                metadata["details"] = service_text(kind, value)
+
+        if message.caption:
+            metadata["caption"] = message.caption
+        if message.has_protected_content:
+            metadata["protected"] = True
+        if message.reply_to_message:
+            metadata["reply_to"] = message.reply_to_message.message_id
+        attachment = getattr(message, message.content_type.value, None)
+        for field in ("file_size", "file_name", "mime_type", "duration"):
+            value = getattr(attachment, field, None)
+            if value is not None:
+                metadata[field] = value
+        data["message_data"] = metadata
         return data
-                
-    def _truncate_caption(
-        self,
-        caption: str | None,
-        max_length: int = 512
-    ) -> str | None:
-        if not caption:
-            return None
-        return caption[:max_length] if len(caption) > max_length else caption

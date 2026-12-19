@@ -13,6 +13,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 from sqlalchemy import String, case, cast, func, or_, select, update
 
+from .messages import LABELS, describe, download_file
 from ..core import settings
 from ..database.models import Message, User
 from ..database.session import async_session, engine
@@ -150,6 +151,27 @@ def profile_id(request: web.Request) -> int:
     return uid
 
 
+def participants(uid):
+    outgoing = Message.sender_data["telegram_id"].astext == str(uid)
+    peer = case((outgoing, Message.recipient_data), else_=Message.sender_data)
+    return outgoing, peer, peer["telegram_id"].astext
+
+
+async def attachment(request: web.Request) -> web.Response:
+    uid = profile_id(request)
+    mid = int(request.match_info["mid"])
+    if not 0 < mid < 2**31:
+        raise web.HTTPNotFound()
+    _, _, peer_id = participants(uid)
+    async with async_session() as session:
+        record = (await session.execute(select(Message.content_type, Message.message_data).where(
+            Message.telegram_id == uid, Message.id == mid, peer_id == request.match_info["peer"]
+        ))).one_or_none()
+    if not record:
+        raise web.HTTPNotFound()
+    return await download_file(*record, request.query.get("preview") == "1")
+
+
 async def conversations(request: web.Request) -> web.Response:
     uid = profile_id(request)
     try:
@@ -159,9 +181,7 @@ async def conversations(request: web.Request) -> web.Response:
     if before is not None and not 0 < before < 2**31:
         raise web.HTTPBadRequest()
 
-    outgoing = Message.sender_data["telegram_id"].astext == str(uid)
-    peer = case((outgoing, Message.recipient_data), else_=Message.sender_data)
-    peer_id = peer["telegram_id"].astext
+    outgoing, peer, peer_id = participants(uid)
     selected = request.match_info.get("peer")
     base = select(Message).where(Message.telegram_id == uid, peer_id.is_not(None))
     if selected is None:
@@ -177,8 +197,7 @@ async def conversations(request: web.Request) -> web.Response:
         stmt = base.with_only_columns(
             Message.id, Message.created_at, outgoing.label("outgoing"),
             Message.content_type, Message.message_text,
-            Message.message_data["caption"].astext.label("caption"),
-            Message.message_data["file_name"].astext.label("file_name"),
+            Message.message_data, Message.telegram_message_id,
         ).where(peer_id == selected, Message.id < before if before else True).order_by(Message.id.desc())
 
     async with async_session() as session:
@@ -193,7 +212,10 @@ async def conversations(request: web.Request) -> web.Response:
                         count=row["count"])
         else:
             item.update(outgoing=row.outgoing, type=row.content_type,
-                        text=row.message_text or row.caption, filename=row.file_name)
+                        label=LABELS.get(row.content_type, row.content_type),
+                        number=row.telegram_message_id,
+                        text=row.message_text or row.message_data.get("caption"),
+                        meta=describe(row.content_type, row.message_data))
         items.append(item)
     return web.json_response({"items": items, "more": len(rows) > PAGE_SIZE},
                              headers={"Cache-Control": "private, no-store"})
@@ -303,6 +325,7 @@ def create_app() -> web.Application:
     chats = "/api/users/{uid:[0-9]{1,19}}/chats"
     app.router.add_get(chats, conversations)
     app.router.add_get(chats + "/{peer:-?[0-9]{1,19}}", conversations)
+    app.router.add_get(chats + "/{peer:-?[0-9]{1,19}}/{mid:[0-9]{1,10}}/file", attachment)
     app.router.add_patch("/api/users/{uid}", edit_user)
     app.on_cleanup.append(cleanup)
     return app

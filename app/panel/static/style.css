@@ -285,3 +285,18 @@ article section {animation:enter .24s ease}
  .group {padding:12px}
  .group footer {font-size:12px}
 }
+
+.bubble {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;padding-bottom:5px}
+.bubble b {white-space:normal}
+.bubble img {display:block;width:min(210px,52vw);height:140px;object-fit:contain;background:#1112;border-radius:10px;margin:6px 0}
+.bubble-foot {display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.bubble-foot time {margin:0}
+.bubble-foot button {padding:4px 7px;border-radius:8px;color:#fffc}
+#message-actions {max-width:400px;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+#message-actions h3 {margin:0 6px 14px}
+#message-actions p {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin:14px auto 0}
+.message-options {display:grid;gap:4px}
+.message-options button {padding:13px;border-radius:10px;background:#ffffff06;text-align:left}
+.message-options svg {color:var(--accent)}
+.message-options button:hover {background:#ff35461c}
+.viewer {display:block;width:100%;max-height:46dvh;object-fit:contain;border-radius:12px;margin-bottom:12px}

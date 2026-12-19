@@ -123,8 +123,171 @@ function details(user, name) {
   tg?.BackButton?.show();
 }
 
-const mediaNames = {photo:'Фото',video:'Видео',voice:'Голосовое сообщение',video_note:'Видеосообщение',
-  document:'Документ',sticker:'Стикер',audio:'Аудио',animation:'Анимация',location:'Геопозиция'};
+const sheet = $('#message-actions');
+const extensions = {'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','video/mp4':'mp4',
+  'video/webm':'webm','audio/mpeg':'mp3','audio/ogg':'ogg','audio/mp4':'m4a','audio/wav':'wav',
+  'application/x-tgsticker':'tgs'};
+function messageBubble(item, path, signal, previews) {
+  const m = item.meta;
+  const el = node('div','',item.outgoing?'bubble sent':'bubble received');
+  const message = [];
+  const file = '/api/'+path+'/'+item.id+'/file';
+  const picture = m.mime?.startsWith('image/');
+  const playable = /^(audio|video)\//.test(m.mime);
+  const filename = m.file_name || item.type+'-'+item.number+'.'+(extensions[m.mime] || 'bin');
+  const coords = m.latitude!=null && m.longitude!=null ? m.latitude+', '+m.longitude : '';
+  const content = value => {
+    if (value==null || value==='') return;
+    message.push(String(value));
+    el.append(node('div',value));
+  };
+  if (m.reply_to) el.append(node('small','Ответ на №'+m.reply_to));
+  if (item.type!=='text') el.append(node('b',item.label));
+  if (picture) {
+    const img = node('img');
+    img.alt = item.label;
+    img.draggable = false;
+    img.dataset.url = file+(m.preview?'?preview=1':'');
+    el.append(img);
+    previews.observe(img);
+  }
+  if (m.phone_number) content([m.first_name,m.last_name].filter(Boolean).join(' '));
+  for (const value of [m.phone_number,m.title,m.performer,m.address,coords,m.file_name,m.details]) content(value);
+  if (m.emoji) content([m.emoji,m.value,m.set_name].filter(v=>v!=null).join(' · '));
+  if (m.question) {
+    content(m.question);
+    for (const option of m.options || []) content('• '+option);
+    content('Голосов: '+m.total_voter_count+(m.is_closed?' · Завершён':''));
+  }
+  if (m.duration || m.file_size) content([m.duration && m.duration+' с',m.file_size && Math.ceil(m.file_size/1024)+' КБ'].filter(Boolean).join(' · '));
+  content(item.text);
+  const bottom = node('div','','bubble-foot');
+  const more = node('button');
+  more.setAttribute('aria-label','Действия с сообщением');
+  more.append(icon('ellipsis'));
+  bottom.append(node('time',dates.format(new Date(item.date))),more);
+  el.append(bottom);
+
+  function open() {
+    if (sheet.open || signal.aborted) return;
+    const title = node('h3',item.label);
+    const feedback = node('p');
+    feedback.setAttribute('role','status');
+    const actions = node('div','','message-options');
+    sheet.replaceChildren(title,actions,feedback);
+    const session = new AbortController();
+    const urls = [];
+    sheet.onclose = () => {
+      session.abort();
+      urls.forEach(url=>URL.revokeObjectURL(url));
+      sheet.replaceChildren();
+    };
+    function action(symbol,label,handler) {
+      const button = node('button');
+      button.append(icon(symbol),label);
+      button.onclick = async () => {
+        feedback.textContent = '';
+        button.disabled = true;
+        try { await handler(); }
+        catch (e) { feedback.textContent = e.message || 'Действие недоступно'; }
+        finally { button.disabled=false; }
+      };
+      actions.append(button);
+    }
+    function copy(label,value) {
+      action('copy',label,async ()=>{
+        try { await navigator.clipboard.writeText(value); feedback.textContent='Скопировано'; }
+        catch { feedback.textContent='Скопируйте вручную:\n'+value; }
+      });
+    }
+    let pending;
+    const blob = () => pending ||= fetchMedia(file,session.signal).catch(error=>{
+      pending=null;
+      throw error;
+    });
+    if (item.text) copy(item.type==='text'?'Скопировать текст':'Скопировать подпись',item.text);
+    if (m.phone_number) copy('Скопировать номер',m.phone_number);
+    if (coords) copy('Скопировать координаты',coords);
+    if (m.file_name) copy('Скопировать имя файла',m.file_name);
+    if (message.length && item.type!=='text' && message.join('\n')!==item.text) {
+      copy(item.type==='poll'?'Скопировать опрос':'Скопировать данные',message.join('\n'));
+    }
+    if (picture || playable) action(picture?'expand':'play',picture?'Открыть фото':'Воспроизвести',async ()=>{
+      feedback.textContent='Загрузка…';
+      const data = await blob();
+      if (session.signal.aborted) return;
+      feedback.textContent='';
+      const media = node(picture?'img':m.mime.split('/')[0]);
+      const url = URL.createObjectURL(data);
+      urls.push(url);
+      media.controls=true;
+      media.playsInline=true;
+      media.src=url;
+      media.onerror=()=>{ feedback.textContent='Просмотр недоступен. Скачайте файл.'; };
+      sheet.querySelector('.viewer')?.remove();
+      media.className='viewer';
+      title.after(media);
+      if (playable) media.play().catch(()=>{});
+    });
+    if (m.mime) action('download','Скачать',async ()=>{
+      feedback.textContent='Загрузка…';
+      const data = await blob();
+      if (session.signal.aborted) return;
+      const link = node('a');
+      link.href=URL.createObjectURL(data);
+      link.download=filename;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      feedback.textContent='';
+    });
+    action('info','Информация',()=>{
+      feedback.textContent = item.label+' · №'+item.number+'\n'+dates.format(new Date(item.date))+
+        (item.outgoing?' · Исходящее':' · Входящее');
+    });
+    action('x','Закрыть',()=>sheet.close());
+    sheet.showModal();
+  }
+  let timer, start;
+  function cancel() { clearTimeout(timer); }
+  el.onpointerdown = event => {
+    if (!event.isPrimary || event.button!==0) return;
+    start = [event.clientX,event.clientY];
+    cancel();
+    timer = setTimeout(open,480);
+  };
+  el.onpointermove = event => {
+    if (start && Math.hypot(event.clientX-start[0],event.clientY-start[1])>9) cancel();
+  };
+  el.onpointerleave = el.onpointercancel = el.onpointerup = cancel;
+  el.oncontextmenu = event => { event.preventDefault(); cancel(); open(); };
+  more.onclick = open;
+  return el;
+}
+
+async function fetchMedia(url,signal) {
+  const response = await fetch(url,{headers,signal});
+  if (response.status===401) throw Error('Откройте панель заново через /admin.');
+  if (response.status===413) throw Error('Файл превышает лимит Telegram Bot API.');
+  if (!response.ok) throw Error('Файл недоступен в Telegram.');
+  return response.blob();
+}
+
+function previewObserver(feed,signal) {
+  const observer = new IntersectionObserver(entries=>{
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      observer.unobserve(target);
+      fetchMedia(target.dataset.url,signal).then(data=>{
+        if (signal.aborted) return;
+        const url = URL.createObjectURL(data);
+        target.onload = target.onerror = () => URL.revokeObjectURL(url);
+        target.src=url;
+      }).catch(()=>{target.alt='Превью недоступно';});
+    }
+  },{root:feed});
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+  return observer;
+}
 
 function conversation(root,user,peer=null) {
   chatRequest?.abort();
@@ -158,14 +321,8 @@ function conversation(root,user,peer=null) {
     return link;
   }
 
-  function bubble(item) {
-    const el = node('div','',item.outgoing?'bubble sent':'bubble received');
-    if (item.type!=='text') el.append(node('b',mediaNames[item.type] || item.type));
-    if (item.filename) el.append(node('span',item.filename));
-    if (item.text) el.append(node('div',item.text));
-    el.append(node('time',dates.format(new Date(item.date))));
-    return el;
-  }
+  const previews = previewObserver(feed,signal);
+  const bubble = item => messageBubble(item,path,signal,previews);
 
   async function page() {
     button.disabled = true;
@@ -758,5 +915,9 @@ dialog.onclose = () => {
   openPicker?.close();
   tg?.BackButton?.hide();
 };
-tg?.BackButton?.onClick(() => chatBack ? chatBack() : dialog.close());
+tg?.BackButton?.onClick(() => {
+  if (sheet.open) sheet.close();
+  else if (chatBack) chatBack();
+  else dialog.close();
+});
 load();
