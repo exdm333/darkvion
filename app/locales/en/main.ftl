@@ -96,3 +96,4 @@ app-view = View
 app-deleted = Message deleted
 app-edited = Message edited
 app-saved = Disappearing media saved
+app-edit-count = Message edited · Edits: { $count }

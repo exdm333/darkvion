@@ -5,42 +5,71 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=15">
+  <link rel="stylesheet" href="/static/app.css?v=16">
   <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/premium.js?v=2"></script>
   <script defer src="/static/guide.js?v=2"></script>
-  <script defer src="/static/inbox.js?v=2"></script>
-  <script defer src="/static/app.js?v=13"></script>
+  <script defer src="/static/inbox.js?v=3"></script>
+  <script defer src="/static/app.js?v=14"></script>
 </head>
 <body>
   <div id="splash" role="status">
     <div class="splash-mark" aria-hidden="true">
-      <i></i><i></i>
-      <svg viewBox="0 0 100 112">
+      <svg class="splash-shield" viewBox="0 0 200 226">
         <defs>
-          <linearGradient id="ruby" x2=".8" y2="1">
-            <stop stop-color="#ffabb6"/><stop offset=".35" stop-color="#ff3a52"/>
-            <stop offset="1" stop-color="#84001e"/>
+          <linearGradient id="ruby" x2=".7" y2="1">
+            <stop stop-color="#ffabb9"/><stop offset=".23" stop-color="#ff4156"/>
+            <stop offset=".61" stop-color="#d90d32"/><stop offset="1" stop-color="#72001c"/>
           </linearGradient>
-          <linearGradient id="splash-groove" x2=".6" y2="1">
+          <linearGradient id="ruby-edge" x2=".3" y2="1">
+            <stop stop-color="#fff1ef"/><stop offset=".36" stop-color="#ff8390"/>
+            <stop offset=".74" stop-color="#a30029"/><stop offset="1" stop-color="#ff5068"/>
+          </linearGradient>
+          <linearGradient id="splash-groove" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="18" y2="22">
             <stop stop-color="#ae142c"/><stop offset=".48" stop-color="#71071c"/>
             <stop offset="1" stop-color="#440514"/>
           </linearGradient>
           <g id="splash-engraving" data-icon="send"></g>
+          <path id="ruby-shape" pathLength="1" d="M100 6 Q105 6 112 10 Q144 30 180 34 Q192 36 192 49 L192 99 Q192 176 108 217 Q100 221 92 217 Q8 176 8 99 L8 49 Q8 36 20 34 Q56 30 88 10 Q95 6 100 6Z"/>
+          <clipPath id="ruby-cut"><use href="#ruby-shape"/></clipPath>
         </defs>
-        <path d="M50 4Q68 16 93 20V50Q93 86 50 108Q7 86 7 50V20Q32 16 50 4Z" fill="url(#ruby)" stroke="#ff8090"/>
-        <path d="M50 5V107Q92 85 92 50V21Q68 17 50 5" fill="#720017" opacity=".34" stroke="none"/>
-        <g transform="translate(29 30) scale(1.75)" stroke-width="1.85">
-          <use href="#splash-engraving" y=".46" stroke="#ffaba8" opacity=".85"/>
-          <use href="#splash-engraving" stroke="#480312"/>
-          <use href="#splash-engraving" y=".22" stroke="url(#splash-groove)" stroke-width="1.35"/>
+        <g class="echoes" stroke="#ff526c">
+          <use href="#ruby-shape"/><use href="#ruby-shape"/><use href="#ruby-shape"/>
         </g>
-        <path d="M50 16Q65 25 82 28V50Q82 78 50 95Q18 78 18 50V28Q35 25 50 16Z" pathLength="100" class="tracer"/>
+        <g class="facets">
+          <path d="M100 6 Q95 6 88 10 Q56 30 20 34 Q8 36 8 49 L100 105Z" fill="#ff6379"/>
+          <path d="M100 6 Q105 6 112 10 Q144 30 180 34 Q192 36 192 49 L100 105Z" fill="#e52b47"/>
+          <path d="M8 49V99Q8 135 28 163L100 105Z" fill="#ff334e"/>
+          <path d="M192 49V99Q192 135 172 163L100 105Z" fill="#b80529"/>
+          <path d="M28 163Q49 196 92 217Q96 219 100 219V105Z" fill="#d71035"/>
+          <path d="M172 163Q151 196 108 217Q104 219 100 219V105Z" fill="#88001d"/>
+        </g>
+        <use class="ruby-face" href="#ruby-shape" fill="url(#ruby)" stroke="url(#ruby-edge)" stroke-width="4"/>
+        <g clip-path="url(#ruby-cut)">
+          <g class="ruby-polish">
+            <path d="M100 4V222L180 156L208 18Z" fill="#6c001c" opacity=".23"/>
+            <path d="M0 26L100 6L100 99L0 164Z" fill="#fff" opacity=".085"/>
+            <path d="M100 99L200 35L200 184L100 221Z" fill="#ff1940" opacity=".42"/>
+            <path d="M0 27L100 99L0 161Z" fill="#ff8b95" opacity=".18"/>
+          </g>
+          <g class="ruby-stamp">
+            <g transform="translate(52 58) scale(4)" stroke-width="1.85">
+              <use href="#splash-engraving" y=".46" stroke="#ffaba8" opacity=".85"/>
+              <use href="#splash-engraving" stroke="#480312"/>
+              <use href="#splash-engraving" y=".22" stroke="url(#splash-groove)" stroke-width="1.35"/>
+            </g>
+          </g>
+          <path class="ruby-shine" d="M-65 0H-5L-105 230H-165Z" fill="white"/>
+        </g>
+        <use href="#ruby-shape" class="ruby-line" stroke="#ffced5" stroke-width="2.5"/>
       </svg>
     </div>
-    <strong>Darkvion</strong>
-    <div class="splash-track" aria-hidden="true"><i></i></div>
+    <div class="splash-caption">
+      <strong>Darkvion</strong>
+      <div class="splash-track" aria-hidden="true"><i></i></div>
+      <div class="splash-meta" aria-hidden="true"><span></span><b>0%</b></div>
+    </div>
   </div>
   <template id="icons"><!-- lucide --></template>
   <article id="launch" hidden aria-live="polite">
@@ -123,6 +152,7 @@
     <div class="page-head">
       <button id="leaveInbox"><svg data-icon="arrow-left"></svg></button>
       <h2 id="inboxTitle"></h2>
+      <button id="refreshInbox"><svg data-icon="refresh-cw"></svg></button>
     </div>
     <div id="events" aria-live="polite"></div>
   </article>

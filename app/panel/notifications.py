@@ -1,5 +1,5 @@
 from aiohttp import web
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import undefer
 
 from ..database.models import Notification
@@ -9,11 +9,14 @@ from .messages import FORMATS, describe, download_file
 PRIVATE = {'Cache-Control': 'private, no-store'}
 
 
-def public_event(event: Notification, detail: bool = False) -> dict:
+def public_event(event: Notification, detail: bool = False, version_count: int = 0) -> dict:
     item = {
         'id': event.id, 'kind': event.kind, 'sender': event.sender,
         'created_at': event.created_at.isoformat(),
     }
+    if event.kind == 'edited':
+        item['edit_count'] = (len(event.versions) if detail else version_count) - 1
+        item['updated_at'] = event.updated_at.isoformat()
     if detail:
         versions = []
         for version in event.versions:
@@ -23,7 +26,7 @@ def public_event(event: Notification, detail: bool = False) -> dict:
                 info['mime'] = FORMATS[kind]
             versions.append({
                 'type': kind, 'text': version['text'] or data.get('caption'),
-                'sent_at': data.get('sent_at'), 'info': info,
+                'sent_at': data.get('sent_at'), 'edited_at': version.get('edited_at'), 'info': info,
             })
         item['versions'] = versions
     return item
@@ -47,7 +50,6 @@ def setup_notifications(app, telegram_user_id, profile_user, avatar_response):
             return web.Response(status=204, headers=PRIVATE)
         return await avatar_response(request, author_id)
 
-
     async def notifications(request: web.Request) -> web.Response:
         uid = telegram_user_id(request.headers.get('X-Telegram-Init-Data', ''))
         event_id = request.match_info.get('event')
@@ -60,10 +62,17 @@ def setup_notifications(app, telegram_user_id, profile_user, avatar_response):
                 if before is not None:
                     if not before.isdecimal() or len(before) > 10 or int(before) > 2147483647:
                         raise web.HTTPBadRequest()
-                    stmt = stmt.where(Notification.id < int(before))
-                rows = list(await session.scalars(stmt.order_by(Notification.id.desc()).limit(21)))
-                return web.json_response({'items': [public_event(row) for row in rows[:20]],
-                                          'more': len(rows) > 20}, headers=PRIVATE)
+                    timestamp = select(Notification.updated_at).where(
+                        Notification.telegram_id == uid, Notification.id == int(before)
+                    ).correlate(None).scalar_subquery()
+                    stmt = stmt.where(tuple_(Notification.updated_at, Notification.id) <
+                                      tuple_(timestamp, int(before)))
+                stmt = stmt.add_columns(func.jsonb_array_length(Notification.versions)).order_by(
+                    Notification.updated_at.desc(), Notification.id.desc()
+                ).limit(21)
+                rows = (await session.execute(stmt)).all()
+                items = [public_event(row, version_count=count) for row, count in rows[:20]]
+                return web.json_response({'items': items, 'more': len(rows) > 20}, headers=PRIVATE)
             if int(event_id) > 2147483647:
                 raise web.HTTPNotFound()
             stmt = stmt.where(Notification.id == int(event_id)).options(undefer(Notification.versions))
@@ -91,4 +100,4 @@ def setup_notifications(app, telegram_user_id, profile_user, avatar_response):
     app.router.add_get(root, notifications)
     app.router.add_get(detail, notifications)
     app.router.add_get(detail + '/avatar', author_avatar)
-    app.router.add_get(detail + '/file/{part:[01]}', notifications)
+    app.router.add_get(detail + '/file/{part:[0-9]{1,10}}', notifications)

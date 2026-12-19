@@ -537,7 +537,7 @@ flag-words-desc = Считать слова</code></pre></figure>
 <tr><th>Таблица</th><th>Что в ней лежит</th></tr>
 </thead><tbody>
 <tr><td>users</td><td>id — внутренний ключ. telegram_id — уникальный ID Telegram. Имя, язык, role, настройки уведомлений, command_prefix, is_blocked, last_activity.</td></tr>
-<tr><td>notifications</td><td>Миграция 2bde35f818ff. Журнал новых событий, версии сообщений и сохранённые фото и видео до 20 МБ. Автоочистки нет. В профиле открой «Уведомления». Файл интерфейса — app/panel/static/inbox.js, запросы к /api/me/notifications обрабатывает app/panel/notifications.py.</td></tr>
+<tr><td>notifications</td><td>Миграция 2bde35f818ff создаёт журнал. Миграция 23cad8b6a51e связывает новые правки одного сообщения с одной карточкой и оповещением в Telegram. В таблице хранятся события, версии сообщений и сохранённые фото и видео до 20 МБ. Автоочистки нет. В профиле открой «Уведомления». Файл интерфейса — app/panel/static/inbox.js, запросы к /api/me/notifications обрабатывает app/panel/notifications.py.</td></tr>
 <tr><td>messages</td><td>telegram_id указывает владельца подключения. Внутренний id отличается от telegram_message_id. sender_data, recipient_data и message_data содержат JSONB.</td></tr>
 <tr><td>settings</td><td>Глобальный флаг maintenance_mode.</td></tr>
 <tr><td>payments</td><td>reference, владелец, тариф, валюта и сумма в целых единицах, invoice_id, charge, reserved_at, starts_at, ends_at, refunded_at.</td></tr>

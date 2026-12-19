@@ -26,18 +26,21 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
                 events.append(row)
 
         session.add_all.side_effect = insert
-        stored = StoredMessage(sender_data={'telegram_id': 200}, content_type='text',
+        session.add.side_effect = lambda row: insert([row])
+        session.scalar = AsyncMock(side_effect=lambda stmt: events[0] if events else None)
+        stored = StoredMessage(id=101, sender_data={'telegram_id': 200}, content_type='text',
                                message_text='original', message_data={})
         repo = MessageRepository(session)
         repo.incoming = AsyncMock(return_value=[stored])
         user = SimpleNamespace(notify_on_edit=True, notify_on_delete=True, is_blocked=False)
         users = SimpleNamespace(get_user=AsyncMock(return_value=user))
         bot = AsyncMock()
+        bot.send_message.return_value.message_id = 81
         owner = AsyncMock(return_value={'id': 100})
-        args = (bot, users, repo, str)
+        args = (bot, users, repo, lambda key, **values: key + values.get('count', ''))
         with patch('app.handlers.bc_events.edited_messages.get_bc_owner', owner), \
                 patch('app.handlers.bc_events.deleted_messages.get_bc_owner', owner):
-            for text in ['first', 'second']:
+            for text in ['first', 'first', 'second']:
                 message = Message.model_validate(dict(
                     message_id=15, date=12345, business_connection_id='conn', text=text,
                     chat={'id': 200, 'type': 'private'},
@@ -50,13 +53,20 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
             await cmd_deleted_messages(deletion, *args)
         repo.incoming.assert_awaited_with(100, 200, [15])
         self.assertEqual([[v['text'] for v in event.versions] for event in events],
-                         [['original', 'first'], ['first', 'second'], ['second']])
-        self.assertEqual(bot.send_message.await_count, 3)
+                         [['original', 'first', 'second'], ['second']])
+        self.assertEqual(events[0].edited_message_id, stored.id)
+        self.assertEqual(bot.send_message.await_count, 2)
+        bot.edit_message_text.assert_awaited_once()
+        edit = bot.edit_message_text.await_args.kwargs
+        self.assertEqual(edit['chat_id'], 100)
+        self.assertEqual(edit['message_id'], 81)
+        self.assertEqual(edit['text'], 'app-edit-count2')
+        self.assertEqual(edit['reply_markup'], bot.send_message.await_args_list[0].kwargs['reply_markup'])
         delivery = bot.send_message.await_args.kwargs
         self.assertEqual(delivery['chat_id'], 100)
         self.assertNotIn('second', delivery['text'])
         self.assertEqual(delivery['reply_markup'].inline_keyboard[0][0].web_app.url,
-                         'https://test.example/app?view=notifications%2F3')
+                         'https://test.example/app?view=notifications%2F2')
 
     def test_metadata_hides_telegram_file_ids(self):
         event = Notification(id=1, telegram_id=100, sender={}, kind='deleted', created_at=datetime.now(timezone.utc),

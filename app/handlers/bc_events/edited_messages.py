@@ -1,3 +1,7 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import undefer
 from aiogram import Bot, Router
 from aiogram.types import Message
 from aiogram_i18n import I18nContext
@@ -5,7 +9,7 @@ from aiogram_i18n import I18nContext
 from ...database.models import Notification
 from ...database.repositories import UserRepository, MessageRepository
 from ...utils.bc_cache import get_bc_owner
-from .notifications import publish, snapshot
+from .notifications import publish_edit, snapshot
 
 edited_messages_router = Router(name='edited_messages_router')
 
@@ -34,7 +38,22 @@ async def cmd_edited_messages(
     message.message_data = current['message_data']
     message.content_type = current['content_type']
     after = snapshot(message)
-    if user.notify_on_edit and before != after:
-        await publish(message_repo.session, bot, i18n, [
-            Notification(telegram_id=uid, kind='edited', sender=message.sender_data, versions=[before, after])
-        ])
+    if not user.notify_on_edit or before == after:
+        return
+
+    # incoming() locked the source row FOR UPDATE, including on the first edit.
+    session = message_repo.session
+    history = await session.scalar(select(Notification).where(
+        Notification.telegram_id == uid, Notification.edited_message_id == message.id
+    ).options(undefer(Notification.versions)))
+    after['edited_at'] = (event.edit_date or datetime.now(timezone.utc)).isoformat()
+    if history is None:
+        history = Notification(
+            telegram_id=uid, kind='edited', edited_message_id=message.id,
+            sender=message.sender_data, versions=[before, after]
+        )
+        session.add(history)
+    else:
+        history.sender = message.sender_data
+        history.versions = [*history.versions, after]
+    await publish_edit(session, bot, i18n, history)

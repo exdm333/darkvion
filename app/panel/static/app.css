@@ -47,10 +47,11 @@ p{color:var(--muted);font-size:16px;line-height:1.55;text-wrap:pretty}
 #about{margin-top:16px;color:#ff8493;font-size:14px;padding:7px 0}
 #about svg{width:16px}
 nav,footer,.bar,.row,.actions{display:flex;align-items:center;gap:10px}
-nav{margin:26px 0 18px;gap:0}
-nav button{height:32px;padding:0 5px}
-nav button:before{content:"";height:6px;width:9px;border-radius:8px;background:#434147;transition:width .34s,background .34s}
-nav [aria-current=step]:before{width:34px;background:var(--red)}
+nav{--slot:32px;position:relative;align-self:flex-start;margin:26px 0 18px;gap:0}
+nav button{width:var(--slot);height:34px}
+nav button:before{content:"";height:6px;width:7px;border-radius:8px;background:#514951;transition:opacity .28s,transform .38s}
+nav [aria-current=step]:before{opacity:0;transform:scale(.45)}
+nav:after{content:"";position:absolute;left:2px;top:14px;width:calc(var(--slot) - 4px);height:6px;border-radius:8px;background:linear-gradient(90deg,#eb233e,#ff6977);box-shadow:0 0 12px #fa244855;pointer-events:none;transform:translateX(calc(var(--step,0) * var(--slot)));transition:transform .52s cubic-bezier(.22,.85,.25,1)}
 #prev,#next,.action{height:54px;border-radius:16px;font-weight:600}
 #prev{width:54px}
 #next,.primary{flex:1;}
@@ -96,7 +97,7 @@ h2{font-size:22px;letter-spacing:-.6px}
   .kicker,nav{justify-content:center}
   h1{font-size:clamp(28px,8.5vw,39px);margin:14px 0}
   p{font-size:15px}
-  nav{margin:8px 0 12px}
+  nav{align-self:center;margin:8px 0 12px}
   #about{margin-top:9px}
   .action{padding:11px;font-size:13px}
   .fine{text-align:left}
@@ -119,9 +120,10 @@ h2{font-size:22px;letter-spacing:-.6px}
   .scene{width:min(33%,58dvh)}
   section{height:100%;width:62%;text-align:left}
   .kicker,nav{justify-content:flex-start}
+  nav{align-self:flex-start}
   h1{font-size:24px}
 }
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .commands input{width:62px;min-width:0;padding:9px 5px;text-align:center;background:#ffffff09;color:white;font:inherit;font-size:16px;border:0;border-radius:8px}
 .commands button{color:#ff8493}
@@ -271,7 +273,7 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 
 /* Private notification history */
 #inbox{width:min(100%,560px);margin:0 auto;padding:0 16px 30px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;animation:enter .35s ease}
-#leaveInbox{width:38px;height:38px;background:var(--field);border-radius:10px}
+#leaveInbox,#refreshInbox{width:38px;height:38px;background:var(--field);border-radius:10px}
 #events,.event-version,.event-heading>.event-label{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .event-row,.event-version,#events>.event-heading{border-radius:16px;background:var(--panel);padding:16px;animation:enter .3s ease backwards}
 .event-row,.event-heading{display:flex;text-align:left;gap:12px;justify-content:space-between;align-items:center}
@@ -281,6 +283,7 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 .event-label b svg{color:var(--pink);width:16px;height:16px}
 .event-label span{font-size:14px;color:#ceced6}
 #events time,.event-row>svg{color:var(--muted);font-size:12px}
+.event-version.latest{background:linear-gradient(115deg,#ff485c18,transparent),var(--panel)}
 .event-version b{font-size:13px;color:var(--pink)}
 .event-version p{margin:0;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
 .event-version :is(img,video,audio){width:100%;max-height:52vh;object-fit:contain;border-radius:12px}
@@ -295,25 +298,43 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 #launchActions:not(:empty){margin-top:22px}
 #launchActions .action{background:var(--field);color:#dad7dc}
 
-/* Paint before the Telegram SDK and account request complete. */
-#splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(ellipse at 50% 43%,#34121e 0,transparent 55%),#0f0f12;transition:opacity .5s ease,visibility .5s}
-#splash.finished{opacity:0;visibility:hidden}
-#splash .splash-mark,#splash strong,.splash-track{transition:transform .5s cubic-bezier(.22,.75,.22,1),opacity .38s ease}
-#splash.finished .splash-mark{transform:translateY(-12px) scale(1.18);opacity:0}
-#splash.finished strong,#splash.finished .splash-track{transform:translateY(12px);opacity:0}
-.splash-mark{width:min(52vw,42vh,210px);aspect-ratio:1;position:relative;display:grid;place-items:center;isolation:isolate}
-.splash-mark:before{content:"";position:absolute;inset:-25%;background:radial-gradient(closest-side,#ff1a4244,transparent);animation:breathe 2.4s ease-in-out infinite alternate}
-.splash-mark i{position:absolute;inset:9%;border-radius:50%;background:conic-gradient(transparent 25%,#ff415880 94%,#ffd1d7 100%);mask:radial-gradient(closest-side,transparent calc(100% - 2px),black calc(100% - 1px));animation:rotate 2.5s linear infinite}
-.splash-mark i+i{inset:0;opacity:.5;animation-duration:4s;animation-direction:reverse}
-.splash-mark svg{width:44%;height:auto;filter:drop-shadow(0 10px 16px #fa002b55);animation:breathe 1.5s ease-in-out infinite alternate}
-.tracer{stroke:#ffdee3;stroke-dasharray:30 70;stroke-width:2.5;animation:trace 2.4s linear infinite}
-#splash strong{margin:24px 0 20px;font-size:30px;letter-spacing:-1.3px}
-.splash-track{width:160px;height:4px;background:#ffffff12;border-radius:4px;overflow:hidden}
-.splash-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c50c35,#ff455f 65%,#ffadb7);transform:scaleX(0);transform-origin:left}
-@keyframes breathe{to{transform:scale(1.06)}}
-@keyframes trace{to{stroke-dashoffset:-100}}
-#splash.finished *,#splash.finished .splash-mark:before{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){.splash-mark:before{animation:none}}
+/* The cut faces converge, then the Telegram engraving and rim catch the light. */
+#splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#0f0f12;isolation:isolate;overflow:hidden}
+#splash:before,#splash:after{content:"";position:absolute;inset:0;z-index:-1}
+#splash:before{background:radial-gradient(ellipse 52vmin 48vmin at 50% 42%,#9e082b50,transparent),radial-gradient(ellipse 80% 75% at 50% 40%,#36131d66,transparent)}
+#splash:after{background:radial-gradient(#ff859950 .8px,transparent 1px) center/18px 18px;mask-image:radial-gradient(ellipse 320px 260px at 50% 40%,black,transparent)}
+#splash.finished{opacity:0;visibility:hidden;transition:opacity .55s ease,visibility .55s}
+#splash.finished *{animation-play-state:paused}
+.splash-mark{width:min(35vw,25vh,154px);margin:0 0 clamp(44px,9vh,90px);position:relative}
+.splash-shield{width:100%;height:auto;display:block;stroke:none;overflow:visible;filter:drop-shadow(0 15px 28px #ff123e45)}
+.echoes use{transform-origin:100px 112px;opacity:0;animation:echoRing 2.4s cubic-bezier(.15,.55,.44,1) .48s infinite}
+.echoes use:nth-child(2){animation-delay:.72s}
+.echoes use:nth-child(3){animation-delay:1s}
+.facets path{transform-origin:100px 105px;animation:dockFace .68s cubic-bezier(.18,.8,.2,1) backwards}
+.facets path:nth-child(1){--x:-85px;--y:-80px}
+.facets path:nth-child(2){--x:85px;--y:-80px}
+.facets path:nth-child(3){--x:-128px;--y:20px;animation-delay:.08s}
+.facets path:nth-child(4){--x:128px;--y:20px;animation-delay:.08s}
+.facets path:nth-child(5){--x:-65px;--y:125px;animation-delay:.16s}
+.facets path:nth-child(6){--x:65px;--y:125px;animation-delay:.16s}
+.ruby-face,.ruby-polish{animation:polish .35s ease .58s backwards}
+.ruby-line{stroke-dasharray:1;animation:traceEdge 1s ease-in-out .36s backwards;opacity:.22}
+.ruby-stamp{animation:stamp .5s cubic-bezier(.2,.82,.22,1) .68s backwards;transform-origin:100px 105px}
+.ruby-shine{opacity:0;animation:glint 2.3s ease-in-out .95s infinite}
+.splash-caption{display:grid;justify-items:center;gap:12px;width:min(52vw,208px);animation:enter .6s cubic-bezier(.22,.85,.25,1) backwards}
+.splash-caption strong{font-size:clamp(28px,6vh,36px);letter-spacing:-1.6px;line-height:1;margin-bottom:12px}
+.splash-track{width:100%;height:4px;background:#ffffff12;border-radius:4px}
+.splash-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c50c35,#ff455f 65%,#ffc3cc);box-shadow:0 0 12px #fa244877;transform:scaleX(0);transform-origin:left}
+.splash-meta{width:100%;display:flex;align-items:center;justify-content:space-between;color:#bb9fa6;font-size:12px;letter-spacing:.04em}
+.splash-meta b{color:#ff93a0;font-variant-numeric:tabular-nums;font-weight:600}
+#splash.finished .splash-caption{opacity:0;transform:translateY(16px);transition:opacity .24s,transform .4s}
+@keyframes dockFace{from{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}70%{opacity:1}to{transform:none}}
+@keyframes polish{from{opacity:0}}
+@keyframes stamp{from{opacity:0;scale:1.55}68%{opacity:1;scale:.92}to{scale:1}}
+@keyframes traceEdge{from{stroke-dashoffset:1;opacity:0}60%{opacity:.9}to{stroke-dashoffset:0;opacity:.22}}
+@keyframes glint{0%{transform:translateX(0);opacity:0}16%{opacity:.24}36%,100%{transform:translateX(400px);opacity:0}}
+@keyframes echoRing{from{transform:scale(1);opacity:0}15%{opacity:.44}to{transform:scale(2.15);opacity:0}}
+@media(max-height:460px){.splash-mark{margin-bottom:28px}.splash-caption{gap:7px}.splash-caption strong{margin-bottom:6px}}
 
 #events>.event-heading{display:grid;grid-template-columns:minmax(0,1fr);background:linear-gradient(150deg,#ff485c13,transparent 58%),var(--panel)}
 .event-row .event-heading,.author-identity{display:flex;align-items:center;gap:12px}

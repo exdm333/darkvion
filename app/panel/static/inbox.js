@@ -76,8 +76,9 @@ function eventHeading(event,detail=false) {
   const sender=event.sender;
   const names=[sender.first_name,sender.last_name].filter(Boolean).map(part=>part.trim()).filter(Boolean);
   const name=names.join(' ') || (sender.username?'@'+sender.username:ui.author);
-  const time=new Date(event.created_at).toLocaleString(en?'en-GB':'ru');
-  const title=node('b',titles[event.kind]);
+  const time=new Date(event.updated_at || event.created_at).toLocaleString(en?'en-GB':'ru');
+  const count=event.edit_count>1?' · '+ui.editCount+': '+event.edit_count:'';
+  const title=node('b',titles[event.kind]+count);
   title.prepend(icon(symbols[event.kind]));
   label.append(title);
   if (!detail) {
@@ -152,7 +153,12 @@ async function eventFile(target,path,info,signal) {
 
 function eventVersion(event,version,index,signal) {
   const card=node('div','','event-version');
-  if (event.kind==='edited') card.append(node('b',index?ui.afterEdit:ui.beforeEdit));
+  if (event.kind==='edited') {
+    const latest=index===event.versions.length-1;
+    const label=latest?ui.latestEdit:index?ui.revision+' '+index:ui.original;
+    card.append(node('b',label));
+    if (latest) card.classList.add('latest');
+  }
   const info=version.info;
   const coordinates=info.latitude!=null?[info.latitude,info.longitude].join(', '):'';
   const details=[version.text,info.title,info.performer,info.file_name,info.question,
@@ -164,8 +170,9 @@ function eventVersion(event,version,index,signal) {
     const path='/'+event.id+'/file/'+index;
     const load=button(ui.loadFile,()=>eventFile(load,path,info,signal),'download');
     card.append(load);
-    if (event.kind==='saved' || info.mime.startsWith('image/')) eventFile(load,path,info,signal);
+    if (event.kind==='saved' || (info.mime.startsWith('image/') && (event.versions.length<=2 || index===event.versions.length-1))) eventFile(load,path,info,signal);
   }
+  if (version.edited_at) card.append(node('time',new Date(version.edited_at).toLocaleString(en?'en-GB':'ru')));
   if (version.sent_at && !index) card.append(node('time',ui.sentAt+' · '+new Date(version.sent_at).toLocaleString(en?'en-GB':'ru')));
   return card;
 }
@@ -176,6 +183,8 @@ function renderInbox() {
   document.title=ui.notifications+' · Darkvion';
   $('#inboxTitle').textContent=ui.notifications;
   $('#leaveInbox').ariaLabel=ui.back;
+  $('#refreshInbox').ariaLabel=ui.refreshInbox;
+  $('#refreshInbox').onclick=renderInbox;
   const root=$('#events');
   if (!me) {
     root.append(node('p',pending?ui.loading:problem(errorStatus)));
@@ -194,7 +203,10 @@ function renderInbox() {
       status.remove();
       if (id) {
         root.append(eventHeading(data,true));
-        data.versions.forEach((v,i)=>root.append(eventVersion(data,v,i,signal)));
+        // Show the latest first, retaining the original attachment indices.
+        for (let i=data.versions.length-1;i>=0;i--) {
+          root.append(eventVersion(data,data.versions[i],i,signal));
+        }
         return;
       }
       if (!data.items.length && !before) root.append(node('p',ui.emptyInbox));

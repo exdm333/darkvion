@@ -366,13 +366,19 @@ function render(direction=0) {
   } else {
     showPlans(content);
   }
-  $('nav').ariaLabel=ui.pages;
-  $('nav').replaceChildren(...slides.map((slide,i)=>{
-    const dot=button('',()=>go(i),null,'');
+  const nav=$('nav');
+  nav.ariaLabel=ui.pages;
+  // Keep the same track and targets across renders, including quick swipes.
+  if (!nav.childElementCount) {
+    slides.forEach((_,i)=>nav.append(button('',()=>go(i),null,'')));
+  }
+  nav.style.setProperty('--step',step);
+  slides.forEach((slide,i)=>{
+    const dot=nav.children[i];
     dot.ariaLabel=slide[1];
     if (i===step) dot.setAttribute('aria-current','step');
-    return dot;
-  }));
+    else dot.removeAttribute('aria-current');
+  });
   $('#openGuide span').textContent=$('#openGuide').ariaLabel=ui.guide;
   $('#help span').textContent=$('#help').ariaLabel=helpTitle();
   $('#profile span').textContent=$('#profile').ariaLabel=profileTitle();
@@ -497,24 +503,45 @@ if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor('#0f0f12');
 const splash=$('#splash');
 const progress=$('.splash-track i');
 
-async function fillProgress(from,to,duration) {
-  progress.style.transform='scaleX('+to+')';
-  if (reduced.matches) return;
-  await progress.animate([
-    {transform:'scaleX('+from+')'},
-    {transform:progress.style.transform}
-  ],{duration,easing:'cubic-bezier(.25,.65,.38,1)'}).finished;
+const percentage=$('.splash-meta b');
+
+function fillProgress(from,to,duration) {
+  const started=performance.now();
+  return new Promise(resolve=>{
+    function frame(now) {
+      const t=reduced.matches?1:Math.max(0,Math.min(1,(now-started)/duration));
+      const value=t===1?to:from+(to-from)*(1-(1-t)**2);
+      progress.style.transform='scaleX('+value+')';
+      percentage.textContent=Math.floor(100*value)+'%';
+      if (t===1) resolve();
+      else requestAnimationFrame(frame);
+    }
+    frame(started);
+  });
 }
 
 async function finishLaunch() {
+  const page=[launch,account,guide,inbox,main].find(element=>!element.hidden);
+  const mark=$('.splash-mark');
+  const start=mark.getBoundingClientRect();
+  const target=page===main?$('.shield').getBoundingClientRect():null;
   splash.classList.add('finished');
   splash.setAttribute('aria-hidden','true');
   if (!reduced.matches) {
-    const page=[launch,account,guide,inbox,main].find(element=>!element.hidden);
+    const options={duration:600,easing:'cubic-bezier(.36,0,.12,1)'};
+    // Carry the engraved shield into the slide instead of flashing a second copy.
+    let end='translateY(-18px) scale(.8)';
+    if (target) {
+      const x=target.left-start.left+(target.width-start.width)/2;
+      const y=target.top-start.top+(target.height-start.height)/2;
+      end='translate('+x+'px,'+y+'px) scale('+target.width/start.width+')';
+      $('.crest').animate([{opacity:0},{opacity:0,offset:.46},{opacity:1}],options);
+    }
+    mark.animate([{transform:'none'},{transform:end}],options);
     await page.animate([
-      {opacity:0,transform:'translateY(14px) scale(.98)'},
+      {opacity:0,transform:target?'none':'translateY(14px) scale(.98)'},
       {opacity:1,transform:'none'}
-    ],{duration:540,easing:'cubic-bezier(.22,.8,.24,1)'}).finished;
+    ],options).finished;
   }
   $('header').inert=main.inert=launch.inert=false;
   pending=false;
@@ -548,6 +575,7 @@ async function checkRegistration() {
   $('header').inert=main.inert=launch.inert=true;
   splash.classList.remove('finished');
   splash.ariaLabel=ui.loading;
+  $('.splash-meta span').textContent=ui.loading;
   splash.removeAttribute('aria-hidden');
   // The last segment waits for both the opening animation and Telegram authentication.
   const opening=fillProgress(0,.88,1250);
