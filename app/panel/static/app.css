@@ -201,15 +201,17 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
   :is(#next,#openGuide,#profile,#help,#prev,#leaveAccount,#close,.action,.open-settings,.buy,.commands button,.report-link,.store-plan,.languages button):hover{background-color:#ff485c2b;color:#ff95a0}
 }
 
-/* Premium */
-#copy:has(> .plans){
+/* Scroll edges for plans and command results */
+:is(#guideResults,#copy:has(> .plans)){
   --fade:clamp(12px,2.5vh,24px);
   padding-block:var(--fade);
   scrollbar-width:none;
   -webkit-mask-image:linear-gradient(transparent,black var(--fade),black calc(100% - var(--fade)),transparent);
   mask-image:linear-gradient(transparent,black var(--fade),black calc(100% - var(--fade)),transparent);
 }
-#copy:has(> .plans)::-webkit-scrollbar{display:none}
+:is(#guideResults,#copy:has(> .plans))::-webkit-scrollbar{display:none}
+
+/* Premium */
 .plans{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;text-align:left;max-width:1020px;margin:auto}
 .tier{padding:clamp(17px,2vw,26px);border-radius:18px;background:linear-gradient(150deg,#ff485c0c,transparent 58%),var(--panel)}
 .tier h2{display:flex;align-items:center;justify-content:space-between;font-size:23px;margin-bottom:16px}
@@ -248,7 +250,8 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 #filters{margin:10px 0 4px;padding:4px;justify-content:space-between}
 #filters button{flex:auto;border-radius:10px;font-size:clamp(12px,3.4vw,14px);height:36px;color:var(--muted);transition:background .22s,color .22s}
 #filters [aria-pressed=true]{color:var(--pink);background:var(--tint)}
-#guideResults{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:24px}
+#guideResults{min-height:0;overflow:auto;overscroll-behavior:contain}
+#guideResults h3:first-child{margin-top:0}
 #guideResults h3{margin:18px 4px 10px;font-size:16px}
 #guideResults p{font-size:14px;line-height:1.55;color:var(--muted);margin:0 0 12px}
 #guideResults .guide-intro{padding:14px;background:var(--tint);border-radius:14px;color:#e4c6ce}
