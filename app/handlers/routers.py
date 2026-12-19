@@ -1,3 +1,4 @@
+from .user.payments import payments_router
 from .user.start import start_router
 from .user.connect import connect_router
 from .user.pin import pin_router
@@ -20,6 +21,7 @@ from .error_event import error_event_router
 from .unknown_event import unknown_event_router
 
 all_routers: list = [
+    payments_router,
     panel_router,
     start_router, connect_router, pin_router, premium_router,
     help_router, profile_router, settings_router, change_language_router,

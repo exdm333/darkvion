@@ -8,6 +8,7 @@ class Config(BaseSettings):
     BOT_TOKEN: Secret[str]
     OWNER_ID: int
     ADMIN_WEBAPP_URL: str = ""
+    CRYPTO_PAY_TOKEN: Secret[str] | None = None
 
     # database
     DATABASE_SCHEME: str

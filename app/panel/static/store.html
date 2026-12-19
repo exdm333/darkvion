@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Darkvion Premium</title>
+  <link rel="stylesheet" href="/static/app.css?v=6">
+  <style>
+    body{overflow:auto;padding:6vh 5%;display:block}
+    article{max-width:440px;margin:auto}
+    h1{font-size:clamp(28px,7vw,40px)}
+    p{margin:16px 0;font-size:14px}
+    .tier{grid-template-columns:1fr auto;width:100%;margin-bottom:10px}
+    .tier[aria-pressed=true]{background:linear-gradient(105deg,#af1b36,#541221)}
+    #login{margin:16px 0}
+    a{color:#ff8796}
+  </style>
+  <script defer src="/static/store.js"></script>
+</head>
+<body>
+  <article>
+    <div class="kicker">CryptoBot · USDT</div>
+    <h1>Darkvion <span>Premium</span></h1>
+    <p>30 дней без автопродления. Новый период начнётся после оплаты или по окончании уже оплаченного срока.</p>
+    <div id="options"></div>
+    <div id="login"></div>
+    <p id="status" role="status">Загружаем тарифы…</p>
+    <button class="buy" hidden>Создать счёт CryptoBot</button>
+    <a id="invoice" class="buy" hidden style="color:white">Открыть счёт в CryptoBot</a>
+    <p class="fine">После подтверждения платежа отчёт появится в профиле Darkvion. По вопросам оплаты отправьте /paysupport боту.</p>
+  </article>
+</body>
+</html>

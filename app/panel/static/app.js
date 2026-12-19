@@ -72,6 +72,7 @@ async function profileRequest(changes) {
 
 function problem(status) {
   if (status==='401' || status==='404') return t('Откройте приложение через /start в Telegram.','Open the app with /start in Telegram.');
+  if (status==='429') return t('Слишком много счетов. Подождите минуту.','Too many invoices. Wait a minute.');
   if (status==='403') return t('Доступ ограничен.','Access restricted.');
   if (status==='503') return t('Идут технические работы. Попробуйте позже.','Maintenance in progress. Try again later.');
   return t('Не удалось связаться с сервером.','Could not reach the server.');
@@ -226,12 +227,12 @@ function profileCard() {
   } else identity.append(node('p',t('Имя пользователя не задано','No username set')));
 
   const info=node('div','','account-data');
-  function detail(symbol,label,value,action) {
+  function detail(symbol,label,value,action,endIcon="copy") {
     const item=node(action?'button':'div','','datum');
     item.append(icon(symbol),node('span',label),node('b',value));
     if (action) {
       item.onclick=action;
-      item.lastChild.append(icon('copy'));
+      item.lastChild.append(icon(endIcon));
     }
     info.append(item);
   }
@@ -244,6 +245,7 @@ function profileCard() {
   detail('clock-3',t('Активность в боте','Last activity'),time.format(new Date(me.last_activity)));
   detail('messages-square',t('Сохранено сообщений','Saved messages'),me.message_count.toLocaleString(locale));
 
+  detail("crown","Premium",activePlan()?.plan || t("Тарифы","Plans"),()=>go(3),"chevron-right");
   const preferences=node('div','','account-summary');
   const notifications=Number(me.notify_on_edit)+Number(me.notify_on_delete);
   for (const [symbol,label,value] of [
@@ -386,10 +388,7 @@ function render(direction=0) {
       'Pin Darkvion to find notifications and settings quickly.')),
       row('pin',t('В меню чата с ботом выберите «Закрепить».','Choose Pin from the bot chat menu.')));
   } else {
-    content.append(
-      row('sparkles',t('Эксклюзивные функции','Exclusive features')),
-      row('settings',t('Дополнительные настройки','More customization')),
-      row('activity',t('Ранний доступ к новинкам','Priority access to new features')));
+    showPlans(content);
   }
   $('nav').ariaLabel=t('Страницы','Pages');
   $('nav').replaceChildren(...slides.map((slide,i)=>{
@@ -426,6 +425,7 @@ function go(index) {
   }
   const direction=Math.sign(index-step);
   step=index;
+  if (step===3 && me) refreshPremium();
   render(direction);
   window.scrollTo(0,0);
 }
@@ -504,6 +504,7 @@ if (tg?.initData) {
   pending=true;
   profileRequest().then(data=>{
     me=data;
+    refreshPremium();
     en=me.language_code==='en';
     render();
   }).catch(error=>{errorStatus=error.message;}).finally(()=>{

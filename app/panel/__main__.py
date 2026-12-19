@@ -1,3 +1,4 @@
+import json
 import argparse
 
 import asyncio
@@ -13,6 +14,8 @@ from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 from sqlalchemy import String, case, cast, func, or_, select, update
 
+from ..premium import PLANS
+from .billing import setup_billing
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
 from ..core import settings
@@ -442,11 +445,17 @@ async def my_profile(request: web.Request) -> web.Response:
 # Keep the sprite in the document so Telegram WebViews need no external SVG references.
 USER_PAGE = (STATIC / "app.html").read_text(encoding="utf-8").replace(
     "<!-- lucide -->", (STATIC / "icons.svg").read_text(encoding="utf-8")
-)
+).replace("<!-- plans -->", json.dumps({
+    name: {"stars": plan["stars"], "days": plan["days"]} for name, plan in PLANS.items()
+}))
 
 
 async def user_app(request: web.Request) -> web.Response:
     return web.Response(text=USER_PAGE, content_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+async def store_page(request: web.Request) -> web.FileResponse:
+    return web.FileResponse(STATIC / "store.html", headers={"X-Frame-Options": "DENY"})
 
 
 async def index(request: web.Request) -> web.FileResponse:
@@ -462,6 +471,8 @@ def create_app() -> web.Application:
     app[AVATARS] = AvatarCache()
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
     app[IDENTITY] = BotIdentity()
+    setup_billing(app, telegram_user_id, profile_user, IDENTITY)
+    app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)
     app.router.add_get("/admin", index)
     app.router.add_get("/app", user_app)

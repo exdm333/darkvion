@@ -3,7 +3,7 @@ from sqlalchemy import update, func, select
 
 from ..database.models import User, Setting
 from ..core import settings
-from aiogram.types import TelegramObject
+from aiogram.types import Message, TelegramObject
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 
@@ -28,7 +28,11 @@ class DIMiddleware(BaseMiddleware):
     ) -> Any:
         async with self.session_pool() as session:
             actor = data.get("event_from_user")
-            if actor and actor.id != settings.OWNER_ID and (event.message or event.callback_query):
+            payment = isinstance(event.message, Message) and (
+                event.message.successful_payment or event.message.refunded_payment
+                or event.message.text == "/paysupport"
+            )
+            if actor and actor.id != settings.OWNER_ID and not payment and (event.message or event.callback_query):
                 blocked, maintenance = (await session.execute(select(
                     select(User.is_blocked).where(User.telegram_id == actor.id).scalar_subquery(),
                     select(Setting.maintenance_mode).limit(1).scalar_subquery(),

@@ -187,3 +187,33 @@ dialog:has(.preferences) .bar{padding:18px 0 8px;margin:0}
   .account-summary small{font-size:11px}
   .open-settings{min-height:45px}
 }
+
+/* Premium */
+.plans{display:grid;gap:8px}
+.tier{--accent:#ffa69e;display:grid;grid-template-columns:auto 1fr auto auto;text-align:left;gap:12px;padding:13px 15px;border-radius:17px;background:linear-gradient(112deg,#302125,#1c1b20 67%);animation:enter .35s ease both}
+.tier.Pro{--accent:#ff7085;background:linear-gradient(112deg,#511824,#28191f 76%);animation-delay:.06s}
+.tier.Ultra{--accent:#ffd39e;background:linear-gradient(112deg,#392824,#211d20 76%);animation-delay:.12s}
+.tier>svg:first-child{width:37px;height:37px;padding:8px;background:#ffffff0b;color:var(--accent);border-radius:12px}
+.tier>svg:last-child{width:15px;color:#aca4ab}
+.tier small{display:block;color:#beb8c0;margin-top:3px;font-size:12px}
+.tier strong{display:flex;align-items:center;gap:5px;font-size:15px}
+.tier strong svg,.buy svg{width:16px;fill:#ffd173;color:#ffd173}
+.term,.report-link{font-size:12px;margin-top:9px}
+.report-link{color:#ff8291;margin:0;padding:4px}
+.buy{display:flex;background:linear-gradient(115deg,#ff445c,#df1536);width:100%;margin-top:20px;min-height:50px;border-radius:16px;font-weight:650;font-size:15px}
+.metric{display:grid;grid-template-columns:90px 1fr 54px;align-items:center;margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.metric i{height:6px;border-radius:6px;background:var(--red)}
+.metric b{text-align:right}
+@media(max-width:800px),(max-height:740px){
+  #copy:has(.plans) h1{font-size:clamp(23px,7vw,32px);margin:8px 0 12px}
+  .tier{padding:9px 10px;gap:7px;font-size:15px}
+  .tier small{font-size:11px}
+  .plans{gap:6px}
+}
+@media(max-width:365px),(max-height:630px){
+  .tier{padding:7px;gap:6px}
+  .tier>svg:first-child{width:28px;height:28px;padding:5px}
+  .tier>svg:last-child{display:none}
+  .tier{grid-template-columns:auto 1fr auto}
+  #copy:has(.plans) .kicker{display:none}
+}

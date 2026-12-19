@@ -1,0 +1,61 @@
+const statusLine=document.querySelector('#status');
+const submit=document.querySelector('.buy');
+const invoice=document.querySelector('#invoice');
+let login,selected;
+function signedIn(user) {
+  login=user;
+  statusLine.textContent='Подписка для '+user.first_name+' · Telegram ID '+user.id;
+  submit.hidden=false;
+}
+async function loadStore() {
+  const response=await fetch('/api/store');
+  if (!response.ok) throw new Error();
+  const {username,plans}=await response.json();
+  statusLine.textContent='Войдите через Telegram с аккаунтом, который уже запускал бота.';
+  for (const [name,plan] of Object.entries(plans)) {
+    const card=document.createElement('button');
+    card.className='tier '+name;
+    const label=document.createElement('span');
+    label.textContent=name;
+    const info=document.createElement('small');
+    info.textContent='Статистика за '+plan.days+' дней'+(name==='Plus'?'':name==='Pro'?' · CSV':' · CSV по часам');
+    label.append(info);
+    const price=document.createElement('strong');
+    price.textContent=plan.usdt+' USDT';
+    card.append(label,price);
+    card.onclick=()=>{
+      document.querySelectorAll('.tier').forEach(el=>el.ariaPressed=String(el===card));
+      selected=name;
+      invoice.hidden=true;
+      submit.hidden=!login;
+      submit.textContent='Создать счёт · '+name+' · '+price.textContent;
+    };
+    document.querySelector('#options').append(card);
+    if (!selected) card.click();
+  }
+  const widget=document.createElement('script');
+  widget.src='https://telegram.org/js/telegram-widget.js?22';
+  widget.dataset.telegramLogin=username;
+  widget.dataset.size='large';
+  widget.dataset.onauth='signedIn(user)';
+  document.querySelector('#login').append(widget);
+}
+submit.onclick=async()=>{
+  submit.disabled=true;
+  const name=selected;
+  try {
+    const result=await fetch('/api/store/'+name,{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(login)});
+    if (!result.ok) throw new Error(String(result.status));
+    const data=await result.json();
+    if (name!==selected) return;
+    invoice.href=data.url;
+    invoice.hidden=false;
+    submit.hidden=true;
+    statusLine.textContent=name+' · ID '+login.id+' · Счёт действителен 15 минут.';
+  } catch (error) {
+    statusLine.textContent=error.message==='404'?'Запустите бота через /start.':
+      error.message==='401'?'Обновите страницу и войдите повторно.':'Не удалось создать счёт. Попробуйте позже.';
+  } finally {submit.disabled=false;}
+};
+loadStore().catch(()=>statusLine.textContent='Оплата через CryptoBot пока недоступна.');
