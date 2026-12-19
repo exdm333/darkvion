@@ -1,5 +1,6 @@
 from .base import BaseCommand, CommandContext, CommandError
 from .calc import CalcCommand
+from .fake import FakeCommand
 from .flag import TO_BOT
 from .parser import ParsedCommand, UnknownFlagError, valid_prefix
 from .registry import CommandRegistry
@@ -11,6 +12,7 @@ def build_command_registry() -> CommandRegistry:
     return CommandRegistry([
         HelpCommand(),
         CalcCommand(),
+        FakeCommand(),
         RandomCommand(),
         TextCommand(),
     ])

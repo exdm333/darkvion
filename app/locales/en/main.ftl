@@ -331,3 +331,10 @@ prefix-saved = Command prefix: <code>{ $prefix }</code>
 
 payment-unavailable = Invoice unavailable. Create another one in Darkvion.
 payment-support = <a href="tg://user?id={ $owner }">Contact payment support. Include your payment date and plan.</a>
+
+cmd-fake-desc = show a chat action (default typing, 10 s). Types: typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note. Use stop to end updates.
+cmd-fake-type = Unknown type. Use typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note or stop.
+cmd-fake-duration = Enter an integer from 1 to 300 seconds after the action type or on its own.
+cmd-fake-failed = Telegram could not show the action. Check the connection and the bot's permissions in this chat.
+cmd-fake-started = Started { $action } for { $seconds } s.
+cmd-fake-stopped = Stopped refreshing the chat action.

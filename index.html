@@ -489,6 +489,10 @@ async def ping(event: Message) -&gt; None:
 <tr><td>.help --to-bot</td><td>Список зарегистрированных команд и глобальных флагов отправляется пользователю.</td></tr>
 </tbody></table></div>
 <p>В app/commands/parser.py имя начинается с латинской буквы, далее допускаются латинские буквы, цифры и подчёркивания, максимум 32 знака. commands.py в bc_events собирает CommandContext, проверяет аргументы и вызывает execute(). result.py выбирает редактирование или отправку в личку. Если редактирование запрещено, бот пытается вернуть результат в личку. Роутер команд сохраняет сообщение сам и должен стоять до общего обработчика новых сообщений.</p>
+<h3>Статус в диалоге · .fake</h3>
+<p>В app/commands/fake.py словарь ACTIONS связывает короткие названия с ChatAction. Вызовы <code>.fake</code>, <code>.fake 30</code> и <code>.fake typing 60</code> показывают набор текста на 10, 30 и 60 секунд. Допустимы целые числа от 1 до 300.</p>
+<p>Попробуй <code>.fake photo 30</code> или <code>.fake video</code>. Для записи используй record_video, voice или round. Для отправки — photo, video, audio, video_note или file. Доступны sticker и location. Файлы не отправляются. Команда остаётся в диалоге, а -tb добавляет подтверждение в личку с ботом.</p>
+<p>Обновления идут в фоновой задаче для пары business_connection_id и chat_id. Следующая команда .fake заменяет действие в этом чате. <code>.fake stop</code> прекращает продление. Telegram может показывать последнее действие ещё до пяти секунд.</p>
 <h3>Добавь .length с параметром и флагом</h3>
 <p>В конец app/commands/simple.py вставь класс. Импорты BaseCommand, CommandContext и Flag там уже есть. По умолчанию считаются символы Python, при -w — слова. Составные эмодзи могут занимать несколько символов.</p>
 <figure><figcaption>Python<button type="button">Копировать</button></figcaption><pre><code>class LengthCommand(BaseCommand):

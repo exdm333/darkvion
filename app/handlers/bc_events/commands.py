@@ -44,7 +44,7 @@ async def cmd_dot_command(
         result = i18n(e.key, **e.kwargs)
 
     # This router consumes the update before new_messages_router.
-    message = await send_result(ctx, result)
+    message = event if result is None else await send_result(ctx, result)
     await message_repo.save_message(
         telegram_id=owner['id'],
         owner_firstname=owner.get('first_name'),

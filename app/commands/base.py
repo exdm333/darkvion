@@ -38,5 +38,5 @@ class BaseCommand:
     args_required: bool = False
     flags: tuple[Flag, ...] = ()
 
-    async def execute(self, ctx: CommandContext) -> str | InputRichMessage:
+    async def execute(self, ctx: CommandContext) -> str | InputRichMessage | None:
         raise NotImplementedError

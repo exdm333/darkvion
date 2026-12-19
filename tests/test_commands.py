@@ -11,6 +11,7 @@ from aiogram_i18n import I18nMiddleware
 
 from app.commands import build_command_registry, valid_prefix
 from app.commands.calc import calculate
+from app.commands.fake import parse_action
 from app.handlers.bc_events.commands import get_commands_router
 from app.middlewares.i18n_manager import I18nManager
 
@@ -36,6 +37,7 @@ class CalculatorTests(unittest.TestCase):
 class BusinessCommands(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.bot = Bot('123456:test')
+        self.bot.send_chat_action = AsyncMock(return_value=True)
         self.bot.send_message = AsyncMock()
         self.bot.send_rich_message = AsyncMock()
         self.bot.edit_message_text = AsyncMock(return_value=True)
@@ -61,6 +63,7 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(mock.stop)
 
     async def asyncTearDown(self):
+        await self.dp['command_registry'].get('fake').close()
         await self.core.shutdown()
         await self.bot.session.close()
 
@@ -127,3 +130,52 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         self.bot.edit_message_text.side_effect = TelegramBadRequest(method=None, message='cannot edit')
         await self.dispatch('.calc 3*3')
         self.bot.send_message.assert_awaited_with(chat_id=100, text='9', parse_mode=None)
+
+    async def test_fake_actions(self):
+        for args, action, seconds in [
+            ('', 'typing', 10), ('30', 'typing', 30), ('typing 60', 'typing', 60),
+            ('photo 30', 'upload_photo', 30), ('video', 'upload_video', 10),
+            ('voice 1', 'record_voice', 1), ('file 300', 'upload_document', 300),
+            ('round', 'record_video_note', 10), ('upload_voice', 'upload_voice', 10),
+        ]:
+            with self.subTest(args=args):
+                self.assertEqual(parse_action(args), (action, seconds))
+                await self.dispatch('.fake ' + args)
+                self.bot.send_chat_action.assert_awaited_with(
+                    business_connection_id='connection', chat_id=200, action=action)
+        self.bot.edit_message_text.assert_not_awaited()
+        self.bot.send_message.assert_not_awaited()
+
+    async def test_fake_replace_stop_and_private_feedback(self):
+        command = self.dp['command_registry'].get('fake')
+        await self.dispatch('!fake 300')
+        first = command.tasks['connection', 200]
+        await self.dispatch('.fake video 60 -tb')
+        self.assertTrue(first.cancelled())
+        self.assertEqual(self.bot.send_message.await_args.kwargs['chat_id'], 100)
+        self.assertIn('60', self.bot.send_message.await_args.kwargs['text'])
+        await self.dispatch('.fake stop')
+        self.assertFalse(command.tasks)
+        self.assertEqual(self.bot.send_chat_action.await_count, 2)
+
+    async def test_fake_invalid(self):
+        for args in ('0', '301', 'photo -1', 'video 0', 'sticker 2.5', 'file 2 3', 'unknown'):
+            await self.dispatch('.fake ' + args)
+            self.assertEqual(self.bot.send_message.await_args.kwargs['chat_id'], 100)
+        self.bot.send_chat_action.assert_not_awaited()
+        self.bot.edit_message_text.assert_not_awaited()
+
+    async def test_fake_refresh(self):
+        command = self.dp['command_registry'].get('fake')
+        with patch('app.commands.fake.asyncio.sleep', new_callable=AsyncMock) as sleep:
+            await self.dispatch('.fake 10')
+            await command.tasks['connection', 200]
+        self.assertEqual(self.bot.send_chat_action.await_count, 3)
+        self.assertEqual(sleep.await_count, 2)
+        self.assertFalse(command.tasks)
+
+    async def test_fake_forbidden(self):
+        self.bot.send_chat_action.side_effect = TelegramBadRequest(method=None, message='forbidden')
+        await self.dispatch('.fake photo')
+        self.assertEqual(self.bot.send_message.await_args.kwargs['chat_id'], 100)
+        self.assertFalse(self.dp['command_registry'].get('fake').tasks)

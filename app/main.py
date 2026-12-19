@@ -73,6 +73,7 @@ async def main() -> None:
     i18n.setup(dp)
     dp.include_routers(*all_routers)
     dp.startup.register(on_startup)
+    dp.shutdown.register(dp['command_registry'].get('fake').close)
     dp.shutdown.register(on_shutdown)
 
     await bot.delete_webhook(drop_pending_updates=False)

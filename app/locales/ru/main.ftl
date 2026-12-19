@@ -276,3 +276,10 @@ prefix-saved = Префикс команд: <code>{ $prefix }</code>
 
 payment-unavailable = Счёт недоступен. Создайте новый в Darkvion.
 payment-support = <a href="tg://user?id={ $owner }">Связаться с администратором по оплате. Укажите дату и тариф.</a>
+
+cmd-fake-desc = показать действие в чате (по умолчанию typing, 10 с). Типы: typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note. stop прекращает продление.
+cmd-fake-type = Неизвестный тип. Доступны typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note, stop.
+cmd-fake-duration = Укажите целое число секунд от 1 до 300 после типа действия или вместо него.
+cmd-fake-failed = Telegram не разрешил показать действие. Проверьте подключение и права бота в этом чате.
+cmd-fake-started = Действие { $action } запущено на { $seconds } с.
+cmd-fake-stopped = Продление статуса остановлено.
