@@ -51,7 +51,14 @@ class PanelRoutes(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.get("/api/stats?days=0", headers=owner)).status, 400)
             self.assertEqual((await client.get("/api/users/43/avatar")).status, 401)
             self.assertEqual((await client.get("/api/users/43/avatar", headers=other)).status, 403)
+            for path in ("/api/users/43/chats", "/api/users/43/chats/44"):
+                self.assertEqual((await client.get(path)).status, 401)
+                self.assertEqual((await client.get(path, headers=other)).status, 403)
+                self.assertEqual((await client.get(path+"?before=-1", headers=owner)).status, 400)
             for uid, headers, payload, expected in [
+                (43, owner, {"username": "bad name"}, 400),
+                (43, owner, {"first_name": "a" * 129}, 400),
+                (43, owner, {"last_name": 123}, 400),
                 (42, owner, {"is_blocked": True}, 403),
                 (43, other, {"role": "admin"}, 403),
                 (43, owner, {"role": "owner"}, 400),

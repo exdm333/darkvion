@@ -11,15 +11,15 @@
 <body>
 <main>
   <header>
-    <button class="brand" aria-label="Darkvion — на главную"><svg><use href="/static/icons.svg#layers"/></svg>Darkvion</button>
-    <button id="menu" aria-label="Меню"><svg><use href="/static/icons.svg#panel-left"/></svg></button>
+    <button class="brand" aria-label="Darkvion — на главную"><svg><use href="/static/icons.svg#shield-half"/></svg>Darkvion</button>
+    <button id="menu" aria-controls="sections" aria-label="Меню"><svg><use href="/static/icons.svg#menu"/></svg></button>
     <div class="crumb">Управление <svg><use href="/static/icons.svg#chevron-right"/></svg><b></b></div>
     <span id="sync"></span>
     <button id="refresh" aria-label="Обновить"><svg><use href="/static/icons.svg#refresh-cw"/></svg></button>
     <button id="gear" aria-label="Настройки"><svg><use href="/static/icons.svg#settings"/></svg></button>
   </header>
   <div id="shade"></div>
-  <nav>
+  <nav id="sections">
     <small>Статистика</small>
     <button data-tab="home"><svg><use href="/static/icons.svg#layout-dashboard"/></svg>Обзор</button>
     <button data-tab="traffic"><svg><use href="/static/icons.svg#activity"/></svg>Сообщения</button>

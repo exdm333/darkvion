@@ -1,5 +1,7 @@
 import argparse
+
 import asyncio
+import re
 from collections import OrderedDict
 from datetime import timedelta
 from pathlib import Path
@@ -9,7 +11,7 @@ from aiohttp import ClientError, web
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.utils.web_app import safe_parse_webapp_init_data
-from sqlalchemy import String, cast, func, or_, select, update
+from sqlalchemy import String, case, cast, func, or_, select, update
 
 from ..core import settings
 from ..database.models import Message, User
@@ -140,6 +142,63 @@ async def stats(request: web.Request) -> web.Response:
     ), headers={"Cache-Control": "no-store"})
 
 
+def profile_id(request: web.Request) -> int:
+    authorize(request.headers.get("X-Telegram-Init-Data", ""))
+    uid = int(request.match_info["uid"])
+    if not 0 < uid < 2**63:
+        raise web.HTTPNotFound()
+    return uid
+
+
+async def conversations(request: web.Request) -> web.Response:
+    uid = profile_id(request)
+    try:
+        before = int(request.query["before"]) if "before" in request.query else None
+    except ValueError:
+        raise web.HTTPBadRequest() from None
+    if before is not None and not 0 < before < 2**31:
+        raise web.HTTPBadRequest()
+
+    outgoing = Message.sender_data["telegram_id"].astext == str(uid)
+    peer = case((outgoing, Message.recipient_data), else_=Message.sender_data)
+    peer_id = peer["telegram_id"].astext
+    selected = request.match_info.get("peer")
+    base = select(Message).where(Message.telegram_id == uid, peer_id.is_not(None))
+    if selected is None:
+        # Page by the newest record in each conversation, not by individual messages.
+        ranked = base.with_only_columns(
+            Message.id, Message.created_at, peer.label("peer"),
+            func.count().over(partition_by=peer_id).label("count"),
+            func.row_number().over(partition_by=peer_id, order_by=Message.id.desc()).label("rank"),
+        ).subquery()
+        stmt = select(ranked).where(
+            ranked.c.rank == 1, ranked.c.id < before if before else True).order_by(ranked.c.id.desc())
+    else:
+        stmt = base.with_only_columns(
+            Message.id, Message.created_at, outgoing.label("outgoing"),
+            Message.content_type, Message.message_text,
+            Message.message_data["caption"].astext.label("caption"),
+            Message.message_data["file_name"].astext.label("file_name"),
+        ).where(peer_id == selected, Message.id < before if before else True).order_by(Message.id.desc())
+
+    async with async_session() as session:
+        rows = (await session.execute(stmt.limit(PAGE_SIZE + 1))).mappings().all()
+    items = []
+    for row in rows[:PAGE_SIZE]:
+        item = {"id": row.id, "date": row.created_at.isoformat()}
+        if selected is None:
+            person = row.peer
+            name = " ".join(filter(None, (person.get("first_name"), person.get("last_name"))))
+            item.update(peer=str(person["telegram_id"]), name=name, username=person.get("username"),
+                        count=row["count"])
+        else:
+            item.update(outgoing=row.outgoing, type=row.content_type,
+                        text=row.message_text or row.caption, filename=row.file_name)
+        items.append(item)
+    return web.json_response({"items": items, "more": len(rows) > PAGE_SIZE},
+                             headers={"Cache-Control": "private, no-store"})
+
+
 async def edit_user(request: web.Request) -> web.Response:
     authorize(request.headers.get("X-Telegram-Init-Data", ""))
     try:
@@ -152,6 +211,18 @@ async def edit_user(request: web.Request) -> web.Response:
     if not isinstance(changes, dict) or not changes:
         raise web.HTTPBadRequest()
     for key, value in changes.items():
+        if key in ("first_name", "last_name", "username"):
+            if value is not None and not isinstance(value, str):
+                raise web.HTTPBadRequest()
+            value = (value or "").strip()
+            if key == "username":
+                value = value.removeprefix("@")
+                if value and not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", value):
+                    raise web.HTTPBadRequest()
+            if len(value) > 128 or not value.isprintable():
+                raise web.HTTPBadRequest()
+            changes[key] = value or None
+            continue
         if key == "role" and value in ("admin", "user"):
             continue
         if key == "language_code" and value in ("ru", "en"):
@@ -229,6 +300,9 @@ def create_app() -> web.Application:
     app.router.add_get("/api/users", users)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/stats", stats)
+    chats = "/api/users/{uid:[0-9]{1,19}}/chats"
+    app.router.add_get(chats, conversations)
+    app.router.add_get(chats + "/{peer:-?[0-9]{1,19}}", conversations)
     app.router.add_patch("/api/users/{uid}", edit_user)
     app.on_cleanup.append(cleanup)
     return app

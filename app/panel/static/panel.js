@@ -59,28 +59,142 @@ function avatar(user) {
   return el;
 }
 
+let chatRequest;
+let chatBack;
+
 function details(user, name) {
   const article = $('article');
   const title = node('h2', name);
   title.id = 'name';
-  article.replaceChildren(avatar(user), title, node('em', user.username ? '@'+user.username : 'Без username'));
-  for (const [symbol, label, value] of [
-    ['hash', 'Telegram ID', user.telegram_id],
+  const tabs = node('div','','tabs');
+  const profile = node('section','','profile-data');
+  const editor = node('section','','editor');
+  const chats = node('section','','chats');
+  article.replaceChildren(avatar(user), title, node('em', user.username ? '@'+user.username : 'Без username'),
+    tabs,profile,editor,chats);
 
-    ['badge-check', 'Статус', user.is_blocked ? 'Заблокирован' : 'Не заблокирован'],
-
-    ['calendar-days', 'Регистрация', dates.format(new Date(user.created_at))],
-    ['clock-3', 'Активность', dates.format(new Date(user.last_activity))]
-  ]) {
-    const field = node('footer');
-    field.append(icon(symbol), label, node('span', value));
-    article.append(field);
+  function block(title,fields) {
+    const group = node('div','','group');
+    group.append(node('h3',title));
+    for (const [label,value] of fields) {
+      const field = node('footer',label);
+      field.append(node('span',value ?? '—'));
+      group.append(field);
+    }
+    profile.append(group);
   }
-  controls(article, user);
+  block('Профиль',[
+    ['Telegram ID',user.telegram_id],['Имя',user.first_name],['Фамилия',user.last_name],
+    ['Username',user.username],['Роль',user.owner ? roles.owner : roles[user.role]],
+    ['Язык',user.language_code],['Статус',user.is_blocked?'Заблокирован':'Без ограничений']
+  ]);
+  block('Активность',[
+    ['Сообщений в базе',fmt(user.stored)],
+    ['Регистрация',dates.format(new Date(user.created_at))],
+    ['Последняя активность',dates.format(new Date(user.last_activity))],
+    ['Обновление записи',dates.format(new Date(user.updated_at))]
+  ]);
+  block('Уведомления',[
+    ['Изменения',user.notify_on_edit?'Вкл':'Выкл'],['Удаления',user.notify_on_delete?'Вкл':'Выкл']
+  ]);
+  controls(editor,user,profile);
+  const sections = [['user-round','Профиль',profile],['pencil','Правка',editor],['messages-square','Диалоги',chats]];
+  for (const [symbol,label,panel] of sections) {
+    if (panel===editor && (user.owner || user.role==='owner')) {
+      panel.hidden = true;
+      continue;
+    }
+    const button = node('button');
+    button.append(icon(symbol),label);
+    tabs.append(button);
+    button.onclick = () => {
+      chatRequest?.abort();
+      chatBack = null;
+      chats.replaceChildren();
+      for (const el of tabs.children) el.setAttribute('aria-pressed',el===button);
+      for (const [, ,section] of sections) section.hidden = section!==panel;
+      if (panel===chats) conversation(chats,user);
+      dialog.scrollTop = 0;
+    };
+  }
+  tabs.firstChild.click();
   dialog.showModal();
+  dialog.scrollTop = 0;
   tg?.BackButton?.show();
 }
 
+const mediaNames = {photo:'Фото',video:'Видео',voice:'Голосовое сообщение',video_note:'Видеосообщение',
+  document:'Документ',sticker:'Стикер',audio:'Аудио',animation:'Анимация',location:'Геопозиция'};
+
+function conversation(root,user,peer=null) {
+  chatRequest?.abort();
+  chatRequest = new AbortController();
+  const {signal} = chatRequest;
+  const path = 'users/'+user.telegram_id+'/chats'+(peer ? '/'+encodeURIComponent(peer.peer) : '');
+  const feed = node('div','',peer?'thread':'contacts');
+  const button = node('button','','history');
+  const notice = node('p');
+  let before;
+  root.replaceChildren();
+  chatBack = null;
+  if (peer) {
+    const back = node('button','','peer');
+    back.append(icon('arrow-left'),node('b',peer.name || peer.username || peer.peer));
+    back.onclick = chatBack = () => conversation(root,user);
+    root.append(back);
+    feed.append(button);
+  }
+  root.append(feed);
+  if (!peer) root.append(button);
+  root.append(notice);
+
+  function contact(item) {
+    const link = node('button','','contact');
+    const info = node('span','','info');
+    info.append(node('b',item.name || item.username || item.peer),
+      node('em',(item.username ? '@'+item.username+' · ' : '')+dates.format(new Date(item.date))));
+    link.append(icon('user-round'),info,fmt(item.count),icon('chevron-right'));
+    link.onclick = () => conversation(root,user,item);
+    return link;
+  }
+
+  function bubble(item) {
+    const el = node('div','',item.outgoing?'bubble sent':'bubble received');
+    if (item.type!=='text') el.append(node('b',mediaNames[item.type] || item.type));
+    if (item.filename) el.append(node('span',item.filename));
+    if (item.text) el.append(node('div',item.text));
+    el.append(node('time',dates.format(new Date(item.date))));
+    return el;
+  }
+
+  async function page() {
+    button.disabled = true;
+    button.textContent = 'Загрузка…';
+    notice.textContent = '';
+    try {
+      const data = await request(path+(before?'?before='+before:''),{signal});
+      if (signal.aborted) return;
+      const anchor = button.nextElementSibling;
+      const previous = anchor?.offsetTop;
+      if (peer) button.after(...data.items.reverse().map(bubble));
+      else feed.append(...data.items.map(contact));
+      button.hidden = !data.more;
+      button.textContent = peer?'Ранее':'Ещё диалоги';
+      if (peer) {
+        if (anchor) feed.scrollTop += anchor.offsetTop-previous;
+        else feed.scrollTop = feed.scrollHeight;
+      }
+      before = peer ? data.items[0]?.id : data.items.at(-1)?.id;
+      if (!data.items.length) notice.textContent = 'Нет сохранённых сообщений.';
+    } catch (error) {
+      if (signal.aborted) return;
+      notice.textContent = error.message;
+      button.textContent = 'Повторить';
+    } finally { button.disabled=false; }
+  }
+  button.onclick = page;
+  page();
+}
 function row(user, index) {
   const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Без имени';
   const button = node('button', '', 'row');
@@ -108,7 +222,7 @@ async function request(path, options) {
   if (res.status !== 204) return res.json();
 }
 
-function controls(article, user) {
+function controls(article, user, profile) {
   const changes = {};
   const actions = node('div', '', 'actions');
   const copy = node('button','Скопировать ID');
@@ -118,15 +232,38 @@ function controls(article, user) {
       copy.textContent = 'Скопировано';
     } catch { copy.textContent = user.telegram_id; }
   };
-  actions.append(copy);
+  profile.prepend(copy);
   const editable = !user.owner && user.role !== 'owner';
   const save = node('button','Сохранить','primary');
   save.disabled = true;
   const notice = node('p');
+  if (!editable) return;
   let confirming = false;
+  function change(key,next) {
+    confirming = false;
+    notice.textContent = '';
+    save.textContent = 'Сохранить';
+    if (next === user[key]) delete changes[key];
+    else changes[key] = next;
+    save.disabled = !Object.keys(changes).length;
+  }
+  const names = node('div','','group');
+  names.append(node('h3','Данные в Darkvion'));
+  for (const [label,key] of [['Имя','first_name'],['Фамилия','last_name'],['Username','username']]) {
+    const field = node('label',label);
+    const input = node('input');
+    input.type='text';
+    input.name=key;
+    input.value=user[key] || '';
+    input.maxLength=key==='username'?64:128;
+    input.oninput=()=>change(key,input.value.trim() || null);
+    field.append(input);
+    names.append(field);
+  }
+  const access = node('div','','group');
+  access.append(node('h3','Доступ и уведомления'));
+  article.append(names,access);
   for (const [label, key, values] of [
-    ['Сообщений в базе','stored'],
-    ['Обновлено','updated_at'],
     ['Роль в базе','role',{user:'Пользователь',admin:'Администратор'}],
     ['Язык бота','language_code',{ru:'Русский',en:'English'}],
     ['Уведомлять об изменениях','notify_on_edit'],
@@ -136,36 +273,23 @@ function controls(article, user) {
     const field = node('footer',label);
     const value = user[key];
     const control = node('span');
-    if (editable && (values || typeof value === 'boolean')) {
-      const change = next => {
-        confirming = false;
-        notice.textContent = '';
-        save.textContent = 'Сохранить';
-        if (next === value) delete changes[key];
-        else changes[key] = next;
-        save.disabled = !Object.keys(changes).length;
-      };
-      if (values) {
-        control.id = 'edit-'+key;
-        const options = new Map(Object.entries(values));
-        if (!options.has(value)) options.set(value,value);
-        picker(control,label,change,options).select(value);
-      } else {
-        const input = node('input');
-        input.type = 'checkbox';
-        input.checked = value;
-        input.setAttribute('aria-label',label);
-        input.onchange = () => change(input.checked);
-        control.append(input);
-      }
+    if (values) {
+      control.id = 'edit-'+key;
+      const options = new Map(Object.entries(values));
+      if (!options.has(value)) options.set(value,value);
+      picker(control,label,next=>change(key,next),options).select(value);
     } else {
-      control.textContent = key === 'updated_at' ? dates.format(new Date(value)) :
-        typeof value === 'boolean' ? (value ? 'Да':'Нет') : values?.[value] || value;
+      const input = node('input');
+      input.type = 'checkbox';
+      input.checked = value;
+      input.setAttribute('aria-label',label);
+      input.onchange = () => change(key,input.checked);
+      control.append(input);
     }
     field.append(control);
-    article.append(field);
+    access.append(field);
   }
-  if (editable) actions.append(save);
+  actions.append(save);
   save.onclick = async () => {
     if (!confirming) {
       confirming = true;
@@ -180,7 +304,7 @@ function controls(article, user) {
         method:'PATCH', headers:{...headers,'Content-Type':'application/json'},
         body: JSON.stringify(changes)
       });
-      if (article.contains(save)) dialog.close();
+      if (save.isConnected) dialog.close();
       load();
     } catch (e) {
       if (!article.contains(save)) return;
@@ -194,7 +318,7 @@ function controls(article, user) {
 }
 
 function navigate(next, query='', filter='') {
-  if (innerWidth<=800) document.body.classList.remove('toggle');
+  if (mobile.matches) setMenu(false);
   tab = next;
   if (tab==='team') filter='admins';
   if (tab==='blocked') filter='blocked';
@@ -425,7 +549,7 @@ function prepareReport(data) {
 const periods = new Map([
   ['1h','1 час'], ['3h','3 часа'], ['6h','6 часов'], ['12h','12 часов'],
   ['1','1 день'], ['3','3 дня'], ['7','7 дней'], ['14','14 дней'],
-  ['30','30 дней'], ['90','90 дней'], ['180','Полгода'], ['365','Год']
+  ['30','30 дней'], ['90','90 дней'], ['180','180 дней'], ['365','365 дней']
 ]);
 
 let openPicker;
@@ -536,8 +660,19 @@ preferences();
 $('#settings').onchange = applyPreferences;
 $('#reset').onclick = () => preferences(true);
 $('#gear').onclick = () => navigate('settings');
-$('#menu').onclick = () => document.body.classList.toggle('toggle');
-$('#shade').onclick = () => document.body.classList.remove('toggle');
+const mobile = matchMedia('(max-width:800px)');
+function setMenu(open) {
+  document.body.classList.toggle('toggle',mobile.matches===open);
+  $('#menu').setAttribute('aria-expanded',open);
+  $('nav').inert = !open;
+}
+setMenu(!mobile.matches);
+mobile.addEventListener('change',()=>setMenu(!mobile.matches));
+$('#menu').onclick = () => setMenu($('nav').inert);
+$('#shade').onclick = () => setMenu(false);
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && mobile.matches && !dialog.open) setMenu(false);
+});
 
 async function load(append=false) {
   clearTimeout(timer);
@@ -617,8 +752,11 @@ more.onclick = () => load(true);
 $('#close').onclick = () => dialog.close();
 dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
 dialog.onclose = () => {
+  chatRequest?.abort();
+  chatBack = null;
+  $('article').replaceChildren();
   openPicker?.close();
   tg?.BackButton?.hide();
 };
-tg?.BackButton?.onClick(() => dialog.close());
+tg?.BackButton?.onClick(() => chatBack ? chatBack() : dialog.close());
 load();
