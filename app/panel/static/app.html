@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=3">
+  <link rel="stylesheet" href="/static/app.css?v=4">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
-  <script defer src="/static/app.js?v=3"></script>
+  <script defer src="/static/app.js?v=4"></script>
 </head>
 <body>
   <template id="icons"><!-- lucide --></template>
@@ -58,6 +58,13 @@
       </footer>
     </section>
   </main>
+  <article id="account" hidden aria-labelledby="accountTitle">
+    <div class="page-head">
+      <button id="leaveAccount"><svg data-icon="arrow-left"></svg></button>
+      <h2 id="accountTitle"></h2>
+    </div>
+    <div id="accountContent" aria-live="polite"></div>
+  </article>
   <dialog aria-labelledby="modalTitle">
     <div class="bar"><h2 id="modalTitle"></h2><button id="close"><svg data-icon="x"></svg></button></div>
     <div id="body"></div>

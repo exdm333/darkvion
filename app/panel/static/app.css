@@ -129,3 +129,62 @@ h2{font-size:22px;letter-spacing:-.6px}
 .commands .field{flex-wrap:wrap;padding:9px;gap:8px}
 .commands .fine{font-size:13px;margin:6px 0}
 .commands .fine:first-of-type{font-family:monospace;color:#f5c2cb}
+
+#account{width:min(100%,520px);margin:0 auto;padding:0 20px 30px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;animation:enter .35s ease}
+.page-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:12px}
+.page-head h2{text-align:center;font-size:19px}
+#leaveAccount{background:#242429;width:38px;height:38px;border-radius:13px}
+#accountContent{display:grid;gap:12px}
+.identity{text-align:center;isolation:isolate;position:relative;overflow:hidden;padding:24px 12px 19px;border-radius:26px;background:radial-gradient(ellipse at 50% 0%,#93203499,transparent 72%),#1c181e}
+.identity:before,.identity:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.identity:before{background:repeating-radial-gradient(circle at 50% 68px,transparent 0 42px,#ff87931c 43px,transparent 44px 65px);mask-image:linear-gradient(black,transparent 76%)}
+.identity:after{background:radial-gradient(#ff869865 1px,transparent 1.5px) center/18px 18px;mask-image:linear-gradient(#0008,transparent 70%)}
+.portrait{width:88px;height:88px;display:grid;place-items:center;margin:auto;background:linear-gradient(145deg,#ff6477,#a8072b);border-radius:50%;box-shadow:0 9px 36px #fc254936;font-size:30px;font-weight:650;animation:appear .5s cubic-bezier(.18,.8,.26,1.3)}
+.portrait img{width:100%;height:100%;object-fit:cover;border-radius:inherit;animation:appear .3s ease}
+.portrait svg{width:36px;height:36px}
+.identity h1{font-size:25px;letter-spacing:-.7px;margin:15px 0 4px;overflow-wrap:anywhere}
+.identity p,.handle{font-size:14px}
+.handle{color:#ff8796;flex-direction:row-reverse;overflow-wrap:anywhere;max-width:100%;padding:4px}
+.handle svg,.datum b svg{width:14px;height:14px}
+.account-data,.account-summary{background:#1b1b20;border-radius:20px;padding:8px 18px}
+.datum{display:flex;width:100%;align-items:center;gap:10px;font-size:14px;min-height:45px;padding:6px 0;color:#b8b7c1}
+.datum>svg,.account-summary svg{color:#ff7184;width:17px;height:17px}
+.datum b{margin-left:auto;text-align:right;font-size:14px;color:#faf9fb;font-weight:550;font-variant-numeric:tabular-nums}
+.datum b svg{vertical-align:middle;margin-left:8px;color:#ff8796}
+.account-summary{display:grid;grid-template-columns:repeat(3,1fr);padding:16px 3px;text-align:center}
+.account-summary b,.account-summary small{display:block}
+.account-summary b{margin:6px 0 4px;font-size:15px;white-space:pre}
+.account-summary small{color:var(--muted);font-size:12px}
+.open-settings{min-height:50px;border-radius:16px;font-weight:600;background:linear-gradient(110deg,#ff465e,#de1735);box-shadow:0 8px 25px #e6173724}
+.account-data,.account-summary,.open-settings{animation:enter .4s ease backwards}
+.account-summary{animation-delay:.06s}
+.open-settings{animation-delay:.12s}
+.languages{display:flex;background:#111115;padding:4px;border-radius:14px}
+.languages button{flex:1;padding:11px 6px;border-radius:11px;font-size:14px;color:var(--muted)}
+.languages [aria-pressed=true]{background:#48202c;color:#ff98a6;font-weight:600}
+.preferences .switch,.preferences .field{background:#242429}
+.preferences .switch i{transition:background .22s}
+.preferences .switch{color:#eeeef2}
+.preferences .switch[aria-checked=true] i:after{translate:16px}
+dialog:has(.preferences) .bar{position:sticky;top:0;background:#19191e;z-index:1}
+dialog:has(.preferences){padding-top:0}
+dialog:has(.preferences) .bar{padding:18px 0 8px;margin:0}
+@keyframes appear{from{opacity:0;transform:scale(.8)}}
+@media(max-width:600px){
+  dialog:has(.preferences){margin:auto auto 0;width:100%;max-width:100%;border-radius:26px 26px 0 0;padding:0 20px calc(22px + env(safe-area-inset-bottom));animation:sheet-up .34s cubic-bezier(.2,.8,.2,1)}
+}
+@keyframes sheet-up{from{opacity:0;transform:translateY(35%)}}
+@media(max-width:360px),(max-height:680px){
+  #account{padding:0 12px 14px}
+  .page-head{margin-bottom:6px}
+  #accountContent{gap:8px}
+  .portrait{width:64px;height:64px;font-size:22px}
+  .identity{padding:14px 8px 10px}
+  .identity h1{font-size:21px;margin:10px 0 2px}
+  .account-data{padding:5px 12px}
+  .datum,.datum b{font-size:12px}
+  .datum{min-height:36px;gap:6px}
+  .account-summary{padding:10px 0}
+  .account-summary small{font-size:11px}
+  .open-settings{min-height:45px}
+}

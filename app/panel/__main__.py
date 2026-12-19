@@ -96,6 +96,10 @@ async def avatar(request: web.Request) -> web.Response:
     async with async_session() as session:
         if not await session.scalar(select(User.id).where(User.telegram_id == uid)):
             raise web.HTTPNotFound()
+    return await avatar_response(request, uid)
+
+
+async def avatar_response(request: web.Request, uid: int) -> web.Response:
     photo = await request.app[AVATARS].get(uid)
     return web.Response(status=200 if photo else 204, body=photo, content_type="image/jpeg",
                         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
@@ -377,6 +381,26 @@ class BotIdentity:
 IDENTITY = web.AppKey("identity", BotIdentity)
 
 
+async def profile_user(session, uid: int) -> User:
+    user = await session.scalar(select(User).where(User.telegram_id == uid))
+    if not user:
+        raise web.HTTPNotFound()
+    if uid != settings.OWNER_ID:
+        if user.is_blocked:
+            raise web.HTTPForbidden()
+        current = await SettingRepository(session).get_settings()
+        if current and current.maintenance_mode:
+            raise web.HTTPServiceUnavailable()
+    return user
+
+
+async def my_avatar(request: web.Request) -> web.Response:
+    uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
+    async with async_session() as session:
+        await profile_user(session, uid)
+    return await avatar_response(request, uid)
+
+
 async def my_profile(request: web.Request) -> web.Response:
     uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
     changes = {}
@@ -397,15 +421,7 @@ async def my_profile(request: web.Request) -> web.Response:
             raise web.HTTPBadRequest()
 
     async with async_session.begin() as session:
-        user = await session.scalar(select(User).where(User.telegram_id == uid))
-        if not user:
-            raise web.HTTPNotFound()
-        if uid != settings.OWNER_ID:
-            if user.is_blocked:
-                raise web.HTTPForbidden()
-            current = await SettingRepository(session).get_settings()
-            if current and current.maintenance_mode:
-                raise web.HTTPServiceUnavailable()
+        user = await profile_user(session, uid)
         for field, value in changes.items():
             setattr(user, field, value)
         result = {key: getattr(user, key) for key in (
@@ -413,6 +429,11 @@ async def my_profile(request: web.Request) -> web.Response:
             "notify_on_delete", "notify_on_edit", "command_prefix",
         )}
         result["created_at"] = user.created_at.isoformat()
+        result["last_activity"] = user.last_activity.isoformat()
+        if request.method == "GET":
+            result["message_count"] = await session.scalar(
+                select(func.count()).select_from(Message).where(Message.telegram_id == uid)
+            )
     if request.method == "GET":
         result["bot_username"] = await request.app[IDENTITY].get()
     return web.json_response(result, headers={"Cache-Control": "private, no-store"})
@@ -446,6 +467,7 @@ def create_app() -> web.Application:
     app.router.add_get("/app", user_app)
     app.router.add_get("/app/", user_app)
     app.router.add_get("/api/me", my_profile)
+    app.router.add_get("/api/me/avatar", my_avatar)
     app.router.add_patch("/api/me", my_profile)
     app.router.add_get("/api/users", users)
     app.router.add_static("/static", STATIC)

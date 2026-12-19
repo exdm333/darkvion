@@ -78,7 +78,7 @@ function problem(status) {
 }
 
 function syncBack() {
-  if (step || modal.open) back?.show();
+  if (step || modal.open || !account.hidden) back?.show();
   else back?.hide();
 }
 
@@ -100,7 +100,7 @@ function help() {
   sheet(helpTitle(),
     button(t('Подключение бота','Connect the bot'),()=>go(1),'link-2'),
     button(t('Закрепление чата','Pin the chat'),()=>go(2),'pin'),
-    button(t('Язык и уведомления','Language and notifications'),profile,'settings'),
+    button(profileTitle(),()=>{modal.close();profile();},'user-round'),
     button(aboutTitle(),about,'info'),
     node('p',t('Вернуться в приложение можно командой /app в личном чате с ботом.',
       'Send /app in the private chat with the bot to reopen this app.'),'fine'));
@@ -117,7 +117,26 @@ async function save(key,value) {
       en=me.language_code==='en';
       render();
     }
-    if (modal.open && body.querySelector('.switch')) profile();
+    if (!account.hidden) {
+      profileCard();
+      document.title=profileTitle()+' · Darkvion';
+    }
+    if (modal.open && body.querySelector('.preferences')) {
+      const toggle=body.querySelector('[data-key="'+key+'"]');
+      if (toggle) toggle.setAttribute('aria-checked',me[key]);
+      else if (key==='command_prefix') {
+        body.querySelector('.commands').replaceWith(commandSettings());
+        toast(t('Префикс сохранён','Prefix saved'));
+      } else {
+        const draft=body.querySelector('.commands input').value;
+        const scroll=modal.scrollTop;
+        openSettings();
+        const input=body.querySelector('.commands input');
+        input.value=draft;
+        input.oninput();
+        modal.scrollTop=scroll;
+      }
+    }
   } catch (error) {
     toast(problem(error.message));
   } finally {
@@ -163,40 +182,126 @@ function commandSettings() {
 }
 
 let errorStatus='401';
-function profile() {
+const account=$('#account');
+const settingsTitle=()=>t('Настройки','Settings');
+let avatarImage;
+
+async function loadAvatar(placeholder) {
+  try {
+    const response=await fetch('/api/me/avatar',{headers:{'X-Telegram-Init-Data':tg.initData}});
+    if (response.status!==200) return;
+    const url=URL.createObjectURL(await response.blob());
+    try {
+      const photo=new Image();
+      photo.alt='';
+      photo.src=url;
+      await photo.decode();
+      placeholder.replaceChildren(photo);
+    } finally { URL.revokeObjectURL(url); }
+  } catch {
+    // The user's initials remain visible when Telegram is unavailable.
+  }
+}
+
+function profileCard() {
+  const root=$('#accountContent');
+  $('#accountTitle').textContent=profileTitle();
+  $('#leaveAccount').ariaLabel=t('Назад','Back');
   if (!me) {
-    const message=pending?t('Загрузка…','Loading…'):problem(errorStatus);
-    sheet(profileTitle(),node('p',message,'error'));
+    root.replaceChildren(node('p',pending?t('Загрузка…','Loading…'):problem(errorStatus),'empty'));
     return;
   }
-  function field(key,value,click) {
-    const row=node(click?'button':'div',key,'field');
-    row.append(node('b',value));
-    if (click) row.onclick=click;
-    return row;
+  const names=[me.first_name,me.last_name].filter(Boolean);
+  if (!avatarImage) {
+    const initials=names.map(part=>Array.from(part)[0]).join('').toUpperCase();
+    avatarImage=node('div',initials,'portrait');
+    if (!initials) avatarImage.append(icon('user-round'));
+    loadAvatar(avatarImage);
+  }
+  const identity=node('div','','identity');
+  identity.append(avatarImage,node('h1',names.join(' ') || profileTitle()));
+  if (me.username) {
+    const handle='@'+me.username;
+    identity.append(button(handle,()=>copy(handle),'copy','handle'));
+  } else identity.append(node('p',t('Имя пользователя не задано','No username set')));
+
+  const info=node('div','','account-data');
+  function detail(symbol,label,value,action) {
+    const item=node(action?'button':'div','','datum');
+    item.append(icon(symbol),node('span',label),node('b',value));
+    if (action) {
+      item.onclick=action;
+      item.lastChild.append(icon('copy'));
+    }
+    info.append(item);
+  }
+  const id=String(me.telegram_id);
+  const locale=en?'en-GB':'ru';
+  const date=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'});
+  const time=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'});
+  detail('hash','Telegram ID',id,()=>copy(id));
+  detail('calendar-days',t('Регистрация','Joined'),date.format(new Date(me.created_at)));
+  detail('clock-3',t('Активность в боте','Last activity'),time.format(new Date(me.last_activity)));
+  detail('messages-square',t('Сохранено сообщений','Saved messages'),me.message_count.toLocaleString(locale));
+
+  const preferences=node('div','','account-summary');
+  const notifications=Number(me.notify_on_edit)+Number(me.notify_on_delete);
+  for (const [symbol,label,value] of [
+    ['globe',t('Язык','Language'),en?'English':'Русский'],
+    ['bell-ring',t('Уведомления','Notifications'),notifications+' / 2'],
+    ['hash',t('Префикс','Prefix'),me.command_prefix || '.  !']
+  ]) {
+    const item=node('div');
+    item.append(icon(symbol),node('b',value),node('small',label));
+    preferences.append(item);
+  }
+  const open=button(settingsTitle(),openSettings,'settings','open-settings');
+  root.replaceChildren(identity,info,preferences,open);
+}
+
+function showPage() {
+  const active=location.hash==='#profile';
+  if (modal.open) modal.close();
+  account.hidden=!active;
+  $('main').hidden=active;
+  $('#profile').hidden=active;
+  document.title=active?profileTitle()+' · Darkvion':'Darkvion';
+  if (active) {
+    account.scrollTop=0;
+    profileCard();
+  }
+  syncBack();
+}
+
+function profile() {
+  if (!account.hidden) return;
+  history.pushState({fromSlides:true},'','#profile');
+  showPage();
+}
+
+function openSettings() {
+  if (!me) return;
+  const languages=node('div','','languages');
+  for (const [code,name] of [['ru','Русский'],['en','English']]) {
+    const option=button(name,()=>{if (code!==me.language_code) save('language_code',code);},null,'');
+    option.setAttribute('aria-pressed',String((code==='en')===en));
+    languages.append(option);
   }
   function toggle(label,key) {
     const item=button(label,()=>save(key,!me[key]),null,'switch');
+    item.dataset.key=key;
     item.setAttribute('role','switch');
     item.setAttribute('aria-checked',me[key]);
     item.append(node('i'));
     return item;
   }
-  const id=String(me.telegram_id);
-  const lang=field(t('Язык бота','Bot language'),en?'English':'Русский',()=>save('language_code',en?'ru':'en'));
-  lang.lastChild.append(icon('refresh-cw'));
-  const telegram=field('Telegram ID',id,()=>copy(id));
-  telegram.lastChild.append(icon('copy'));
-  sheet(profileTitle(),
-    telegram,
-    field(t('Имя','Name'),[me.first_name,me.last_name].filter(Boolean).join(' ') || '—'),
-    field('Username',me.username?'@'+me.username:'—'),
-    field(t('Регистрация','Joined'),new Date(me.created_at).toLocaleDateString(en?'en':'ru')),
-    lang,node('h3',t('Уведомления','Notifications')),
+  const controls=node('div','','preferences');
+  controls.append(node('h3',t('Язык бота','Bot language')),languages,
+    node('h3',t('Уведомления','Notifications')),
     toggle(t('Удаление сообщений','Deleted messages'),'notify_on_delete'),
     toggle(t('Изменение сообщений','Edited messages'),'notify_on_edit'),
-    commandSettings(),
-    button(t('В начало','Start over'),()=>go(0),'arrow-left'));
+    commandSettings());
+  sheet(settingsTitle(),controls);
 }
 
 function row(symbol,text) {
@@ -309,6 +414,10 @@ function go(index) {
   if (index===4) index=0;
   if (index<0 || index>3) return;
   if (modal.open) modal.close();
+  if (!account.hidden) {
+    history.replaceState(null,'',location.pathname+location.search);
+    showPage();
+  }
   const direction=Math.sign(index-step);
   step=index;
   render(direction);
@@ -317,7 +426,10 @@ function go(index) {
 
 function previous() {
   if (modal.open) modal.close();
-  else go(step-1);
+  else if (!account.hidden) {
+    if (history.state?.fromSlides) history.back();
+    else go(step);
+  } else go(step-1);
 }
 
 $('#home').onclick=()=>go(0);
@@ -325,11 +437,17 @@ $('#next').onclick=()=>go(step+1);
 $('#prev').onclick=previous;
 $('#help').onclick=help;
 $('#profile').onclick=profile;
+$('#leaveAccount').onclick=previous;
+window.addEventListener('hashchange',showPage);
 $('#close').onclick=()=>modal.close();
 modal.onclose=()=>{notice.textContent='';syncBack();};
 back?.onClick(previous);
 document.onkeydown=event=>{
   if (modal.open) return;
+  if (!account.hidden) {
+    if (event.key==='Escape') previous();
+    return;
+  }
   if (event.key==='ArrowRight') go(step+1);
   if (event.key==='ArrowLeft') previous();
 };
@@ -384,6 +502,7 @@ if (tg?.initData) {
     render();
   }).catch(error=>{errorStatus=error.message;}).finally(()=>{
     pending=false;
-    if (modal.open && $('#body .error')) profile();
+    if (!account.hidden) profileCard();
   });
 }
+showPage();

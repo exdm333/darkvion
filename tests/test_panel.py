@@ -204,6 +204,7 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
             for token in ("", signed(43, 1900), signed(43) + "x"):
                 headers = {"X-Telegram-Init-Data": token}
                 self.assertEqual((await client.get("/api/me", headers=headers)).status, 401)
+                self.assertEqual((await client.get("/api/me/avatar", headers=headers)).status, 401)
                 self.assertEqual((await client.patch("/api/me", headers=headers)).status, 401)
             headers = {"X-Telegram-Init-Data": signed(43)}
             for payload in ({"role": "admin"}, {"telegram_id": 42}, {"is_blocked": False},
@@ -219,15 +220,17 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
 
         user = SimpleNamespace(telegram_id=43, first_name="A", last_name=None, username=None, command_prefix=None,
                                language_code="ru", created_at=datetime.now(timezone.utc), role="user",
+                               last_activity=datetime.now(timezone.utc),
                                is_blocked=False, notify_on_delete=True, notify_on_edit=True)
         headers = {"X-Telegram-Init-Data": signed(43)}
         with patch("app.panel.__main__.async_session") as sessions, \
                 patch.object(BotIdentity, "get", AsyncMock(return_value="test_bot")):
             session = sessions.begin.return_value.__aenter__.return_value
-            session.scalar.side_effect = [user, None, user, None, user, SimpleNamespace(maintenance_mode=True), user]
+            session.scalar.side_effect = [user, None, 17, user, None, user, SimpleNamespace(maintenance_mode=True), user]
             async with TestClient(TestServer(create_app())) as client:
                 data = await (await client.get("/api/me?telegram_id=42", headers=headers)).json()
                 self.assertEqual(data["telegram_id"], 43)
+                self.assertEqual(data["message_count"], 17)
                 self.assertNotIn("role", data)
                 self.assertEqual(data["bot_username"], "test_bot")
                 changes = {"notify_on_edit": False, "language_code": "en", "command_prefix": "#"}
@@ -240,6 +243,28 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await client.get("/api/me", headers=headers)).status, 503)
                 user.is_blocked = True
                 self.assertEqual((await client.get("/api/me", headers=headers)).status, 403)
+
+    async def test_avatar_is_bound_to_signed_account(self, settings):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from aiohttp.test_utils import TestClient, TestServer
+        from app.panel.__main__ import AvatarCache, create_app
+
+        user = SimpleNamespace(is_blocked=False)
+        headers = {"X-Telegram-Init-Data": signed(43)}
+        with patch("app.panel.__main__.async_session") as sessions, \
+                patch.object(AvatarCache, "get", AsyncMock(side_effect=[b"photo", None])) as download:
+            session = sessions.return_value.__aenter__.return_value
+            session.scalar.side_effect = [user, None, user, None, user, SimpleNamespace(maintenance_mode=True), user]
+            async with TestClient(TestServer(create_app())) as client:
+                response = await client.get("/api/me/avatar?uid=42", headers=headers)
+                self.assertEqual(await response.read(), b"photo")
+                download.assert_awaited_once_with(43)
+                self.assertEqual((await client.get("/api/me/avatar", headers=headers)).status, 204)
+                self.assertEqual((await client.get("/api/me/avatar", headers=headers)).status, 503)
+                user.is_blocked = True
+                self.assertEqual((await client.get("/api/me/avatar", headers=headers)).status, 403)
+                self.assertEqual(download.await_count, 2)
 
     async def test_private_launch_buttons(self, settings):
         from unittest.mock import AsyncMock, MagicMock
