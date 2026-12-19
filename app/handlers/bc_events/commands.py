@@ -6,7 +6,7 @@ from ...commands import (
     CommandContext, CommandError, CommandRegistry,
     ParsedCommand, UnknownFlagError, send_result
 )
-from ...filters import IsDotCommandFilter
+from ...filters.is_dot_command import IsDotCommandFilter
 
 from html import escape
 

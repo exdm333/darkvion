@@ -1,0 +1,69 @@
+:root {
+  color-scheme: dark;
+  --mint:#78f4cb;
+  --line:#ffffff10;
+  --muted:#96a4b3;
+  font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:#f2f7fb;
+  background:#0a0e14;
+}
+* {box-sizing:border-box}
+body {margin:0;background:radial-gradient(ellipse at 60% 0,#122328,transparent 380px) no-repeat;min-height:100vh}
+main {max-width:680px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom))}
+svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,input {font:inherit;color:inherit;background:none;border:0}
+button {cursor:pointer;transition:background .22s,transform .2s;padding:0}
+button:active {transform:scale(.97)}
+header,button,label,.hero div,footer {display:flex;align-items:center;gap:10px}
+[hidden] {display:none}
+header {font-weight:700;letter-spacing:-.7px;font-size:21px;margin-bottom:24px}
+.logo,#refresh,#close,.avatar {display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#ffffff09;border:1px solid var(--line)}
+.logo {background:var(--mint);color:#08241c;width:36px;height:36px;border-radius:12px}
+.logo svg {stroke-width:2.4}
+small {font-size:10px;color:var(--mint);letter-spacing:1.5px;border:1px solid #78f4cb35;padding:4px 6px;border-radius:6px}
+#refresh {margin-left:auto}
+.busy svg {animation:spin 1s linear infinite}
+.hero {position:relative;isolation:isolate;overflow:hidden;padding:23px;border:1px solid #80fbd633;border-radius:25px;background:radial-gradient(ellipse at 90% 64%,#176a61,transparent 49%),linear-gradient(120deg,#193633,#102428 60%,#113437)}
+.hero div {font-size:14px;color:#d0e7e2}
+.hero svg:not(#wave) {color:var(--mint);width:18px}
+strong {display:block;font-size:clamp(42px,12vw,56px);letter-spacing:-2px;margin:9px 0 14px}
+.hero .today {width:fit-content;background:#78f4cb15;color:var(--mint);padding:5px 10px;border-radius:20px;font-size:13px;gap:7px}
+#wave {position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:#80ffe0;stroke-width:.7;mask-image:linear-gradient(90deg,transparent 19%,black 78%);animation:float 7s ease-in-out infinite alternate}
+h1 {font-size:22px;letter-spacing:-.65px;margin:30px 0 15px}
+label,#list,dialog {background:#121922;border:1px solid var(--line);border-radius:20px}
+label {padding:0 15px;color:var(--muted);height:48px;border-radius:15px;transition:border .25s}
+label:focus-within {border-color:var(--mint)}
+input {width:100%;outline:0;color:white;min-width:0;font-size:16px}
+input::placeholder {color:#8491a1;font-size:14px}
+#list {margin-top:16px;overflow:hidden}
+#list:empty,p:empty {display:none}
+.row {padding:15px;width:100%;text-align:left;gap:13px;animation:enter .42s cubic-bezier(.2,.8,.2,1) backwards}
+.row+.row,footer {border-top:1px solid var(--line)}
+button:hover {background:#ffffff08}
+.avatar {width:44px;height:44px;flex:none;border-radius:50%;font-weight:600;background:hsl(var(--h) 40% 22%);color:hsl(var(--h) 79% 81%)}
+.info {min-width:0;flex:1}
+b,em {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+em,p,footer {color:var(--muted);font-size:13px;font-style:normal}
+em {margin-top:5px}
+.row svg {width:17px;color:#728093}
+.row .badge {color:var(--mint)}
+.row .blocked {color:#ff948e}
+p {text-align:center;line-height:1.6;margin:26px auto}
+#more {margin:18px auto;color:var(--mint);padding:10px}
+dialog {width:min(100%,480px);margin:auto auto 0;color:inherit;padding:26px 22px calc(20px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0}
+dialog[open] {animation:slide .36s cubic-bezier(.18,.8,.2,1)}
+dialog::backdrop {background:#04080cb8;backdrop-filter:blur(6px)}
+#close {position:absolute;right:16px;top:16px}
+article {text-align:center;overflow-wrap:anywhere}
+article .avatar {margin:auto;width:68px;height:68px;font-size:23px}
+h2 {margin:14px 0 6px;letter-spacing:-.6px}
+article em {margin-bottom:24px}
+footer {padding:15px 0;text-align:left}
+footer span {color:white;margin-left:auto;text-align:right}
+footer svg {width:17px;color:var(--mint)}
+@media(min-width:640px){dialog {margin:auto;border-radius:28px}}
+@keyframes spin {to{transform:rotate(360deg)}}
+@keyframes float {to{transform:translate(2%,6%) scale(1.13)}}
+@keyframes enter {from{opacity:0;translate:0 10px}}
+@keyframes slide {from{opacity:0;transform:translateY(60px)}}
+@media(prefers-reduced-motion:reduce){* {animation:none!important;transition:none!important}}

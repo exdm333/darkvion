@@ -13,7 +13,7 @@ services:
       REDIS_PORT: 6379
       TZ: Europe/Moscow
     volumes:
-      - ./app/logs:/app/logs
+      - bot_logs:/app/logs
       - ./migrations:/app/migrations
     depends_on:
       database:
@@ -23,6 +23,16 @@ services:
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
+
+  panel:
+    build: .
+    command: ["python", "-m", "app.panel", "--host", "0.0.0.0"]
+    env_file: .env
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      database:
+        condition: service_healthy
 
   database:
     image: postgres:17-alpine
@@ -57,5 +67,6 @@ services:
       retries: 10
 
 volumes:
+  bot_logs:
   postgres_data:
   redis_data:

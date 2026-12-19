@@ -7,6 +7,7 @@ class Config(BaseSettings):
     # bot
     BOT_TOKEN: Secret[str]
     OWNER_ID: int
+    ADMIN_WEBAPP_URL: str = ""
 
     # database
     DATABASE_SCHEME: str

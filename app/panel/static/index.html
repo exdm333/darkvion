@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Darkvion · Пользователи</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+  <script defer src="/static/panel.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <span class="logo"><svg><use href="/static/icons.svg#layers"/></svg></span>
+    Darkvion <small>ADMIN</small>
+    <button id="refresh" aria-label="Обновить"><svg><use href="/static/icons.svg#refresh-cw"/></svg></button>
+  </header>
+  <section class="hero">
+    <svg id="wave" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div><svg><use href="/static/icons.svg#users"/></svg> Всего пользователей</div>
+    <strong id="total">—</strong>
+    <div class="today"><svg><use href="/static/icons.svg#user-round-plus"/></svg><span id="today">Сегодня</span></div>
+  </section>
+  <h1>Пользователи</h1>
+  <label><svg><use href="/static/icons.svg#search"/></svg>
+    <input type="search" placeholder="Имя, @username или ID" aria-label="Поиск пользователей" maxlength="128">
+  </label>
+  <div id="list"></div>
+  <p role="status"></p>
+  <button id="more" hidden>Показать ещё <svg><use href="/static/icons.svg#arrow-down"/></svg></button>
+</main>
+<dialog aria-labelledby="name">
+  <button id="close" aria-label="Закрыть"><svg><use href="/static/icons.svg#x"/></svg></button>
+  <article></article>
+</dialog>
+</body>
+</html>

@@ -15,12 +15,12 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 
 WORKDIR /app
 
-RUN pip install "poetry==${POETRY_VERSION}"
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt pip install "poetry==${POETRY_VERSION}"
 
 COPY pyproject.toml poetry.lock ./
 
-RUN --mount=type=cache,target=/root/.cache/pypoetry \
-    poetry install --only main --no-root
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt --mount=type=cache,target=/root/.cache/pypoetry \
+    REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt poetry install --only main --no-root
 
 FROM python:${PYTHON_VERSION}-slim AS runtime
 
@@ -33,7 +33,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini tzdata \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --create-home --uid 1000 appuser
+ && useradd --create-home --uid 1000 appuser && mkdir -p /app/logs && chown appuser /app/logs
 
 WORKDIR /app
 
