@@ -223,7 +223,7 @@ DEFAULT_LOCALE=ru</code></pre></figure>
 <div class="matrix"><table><thead>
 <tr><th>Что отправить боту</th><th>Что должно произойти</th></tr>
 </thead><tbody>
-<tr><td>/start</td><td>Регистрация через app/handlers/user/start.py и приветствие.</td></tr>
+<tr><td>/start</td><td>Регистрация через app/handlers/user/start.py и кнопка открытия Mini App.</td></tr>
 <tr><td>/app</td><td>Кнопка для /app. Открой её в личке с ботом. На странице профиля проверь имя и ID.</td></tr>
 <tr><td>/admin</td><td>Кнопка для ADMIN_WEBAPP_URL. Срабатывает только в личке с аккаунта OWNER_ID.</td></tr>
 <tr><td>/paysupport</td><td>Контакт владельца для вопросов оплаты. Проверь, что Telegram разрешает открыть его профиль.</td></tr>
@@ -295,7 +295,7 @@ curl -i https://bot.example.com/api/me</code></pre></figure>
 <tr><td>app/handlers/user/ и admin/</td><td>Команды пользователей, кнопки, настройки, платежи и административный вход.</td></tr>
 <tr><td>app/handlers/bc_events/</td><td>События подключённых личных диалогов. Новые, отредактированные, удалённые сообщения и команды.</td></tr>
 <tr><td>app/middlewares/di.py</td><td>На событие создаёт сессию БД, передаёт репозитории в обработчик, обновляет активность, фиксирует изменения. Здесь же ограничения и исключения для оплаты.</td></tr>
-<tr><td>app/ui/, keyboards/, callbacks/</td><td>Представление ответов бота, клавиатуры и данные нажатий. Для текстов смотри app/locales/ru и en.</td></tr>
+<tr><td>app/keyboards/inline/user/</td><td>Кнопки запуска Mini App и прямые ссылки на разделы. Для текстов смотри app/locales/ru и en.</td></tr>
 <tr><td>app/database/</td><td>base.py содержит общие поля, session.py создаёт пул, models описывают таблицы, repositories выполняют повторяющиеся запросы.</td></tr>
 <tr><td>app/panel/__main__.py</td><td>aiohttp, проверка Telegram, HTTP-маршруты, статистика, настройки и профили. Ищи create_app().</td></tr>
 <tr><td>app/panel/static/</td><td>Обычные HTML, CSS и JavaScript без этапа npm build. Здесь два интерфейса Telegram и магазин.</td></tr>
@@ -486,7 +486,7 @@ async def ping(event: Message) -&gt; None:
 <tr><td>!rand 1 10 -tb</td><td>Ответ приходит в личку с ботом. Бот пытается удалить исходную команду.</td></tr>
 <tr><td>.upper HELLO --lower</td><td>Локальный флаг TextCommand переводит текст в нижний регистр.</td></tr>
 <tr><td>.upper -- -test</td><td>После отдельного -- остаток строки считается аргументом, включая текст с дефисом.</td></tr>
-<tr><td>.help --to-bot</td><td>Список зарегистрированных команд и глобальных флагов отправляется пользователю.</td></tr>
+<tr><td>.help --to-bot</td><td>Кнопка открытия справочника в личке с ботом. Без флага .help добавляет ссылку на /app?view=commands в диалог.</td></tr>
 </tbody></table></div>
 <p>В app/commands/parser.py имя начинается с латинской буквы, далее допускаются латинские буквы, цифры и подчёркивания, максимум 32 знака. commands.py в bc_events собирает CommandContext, проверяет аргументы и вызывает execute(). result.py выбирает редактирование или отправку в личку. Если редактирование запрещено, бот пытается вернуть результат в личку. Роутер команд сохраняет сообщение сам и должен стоять до общего обработчика новых сообщений.</p>
 <h3>Текстовые команды</h3>
@@ -537,6 +537,7 @@ flag-words-desc = Считать слова</code></pre></figure>
 <tr><th>Таблица</th><th>Что в ней лежит</th></tr>
 </thead><tbody>
 <tr><td>users</td><td>id — внутренний ключ. telegram_id — уникальный ID Telegram. Имя, язык, role, настройки уведомлений, command_prefix, is_blocked, last_activity.</td></tr>
+<tr><td>notifications</td><td>Миграция 2bde35f818ff. Журнал новых событий, версии сообщений и сохранённые фото и видео до 20 МБ. Автоочистки нет. В профиле открой «Уведомления». Файл интерфейса — app/panel/static/inbox.js, запросы к /api/me/notifications обрабатывает app/panel/notifications.py.</td></tr>
 <tr><td>messages</td><td>telegram_id указывает владельца подключения. Внутренний id отличается от telegram_message_id. sender_data, recipient_data и message_data содержат JSONB.</td></tr>
 <tr><td>settings</td><td>Глобальный флаг maintenance_mode.</td></tr>
 <tr><td>payments</td><td>reference, владелец, тариф, валюта и сумма в целых единицах, invoice_id, charge, reserved_at, starts_at, ends_at, refunded_at.</td></tr>

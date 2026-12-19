@@ -1,23 +1,27 @@
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import InputRichMessage, Message
+from aiogram.types import Message
 
+from ..keyboards.inline.user import app_button
 from .base import CommandContext
 from .flag import TO_BOT
 
 
 async def send_result(
-    ctx: CommandContext, result: str | InputRichMessage | None, *, success: bool = True
+    ctx: CommandContext, result: str | None, *, success: bool = True
 ) -> Message | None:
     event = ctx.event
     if isinstance(result, str) and len(result) > 4096:
         result = ctx.i18n('cmd-result-too-long')
         success = False
 
-    private_status = ctx.registry.get(ctx.name).private_status
-    rich = isinstance(result, InputRichMessage)
-    payload = {'rich_message': result} if rich else {'text': result, 'parse_mode': None}
+    command = ctx.registry.get(ctx.name)
+    page = command.page if success else None
+    payload = {'text': result, 'parse_mode': None}
+    if page:
+        payload['text'] = 'Darkvion'
+        payload['reply_markup'] = app_button(result, page, business=True)
     notices = []
-    if success and not private_status and result is not None and TO_BOT not in ctx.flags:
+    if success and not command.private_status and result is not None and TO_BOT not in ctx.flags:
         try:
             edited = await ctx.bot.edit_message_text(
                 business_connection_id=event.business_connection_id,
@@ -41,12 +45,17 @@ async def send_result(
 
     if success:
         notices.insert(0, ctx.i18n('cmd-success', command=ctx.prefix + ctx.name))
-    if success and private_status and isinstance(result, str):
+    if success and command.private_status and isinstance(result, str):
         notices.append(result)
         result = None
+    if page:
+        await ctx.bot.send_message(
+            chat_id=ctx.owner['id'], text='\n'.join(notices), parse_mode=None,
+            reply_markup=app_button(result, page)
+        )
+        return remaining
     if notices:
         await ctx.bot.send_message(chat_id=ctx.owner['id'], text='\n'.join(notices), parse_mode=None)
     if result is not None:
-        send = ctx.bot.send_rich_message if rich else ctx.bot.send_message
-        await send(chat_id=ctx.owner['id'], **payload)
+        await ctx.bot.send_message(chat_id=ctx.owner['id'], **payload)
     return remaining

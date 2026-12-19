@@ -21,28 +21,21 @@ class MessageRepository:
         owner_username: str | None,
         message: TgMessage
     ) -> None:
-        msg_data = self._extract_message_data(telegram_id, owner_firstname, owner_lastname, owner_username, message)
+        msg_data = self.extract_message_data(telegram_id, owner_firstname, owner_lastname, owner_username, message)
         await self.session.execute(insert(Message).values(**msg_data))
         
-    async def get_message(
-        self,
-        telegram_id: int,
-        telegram_message_id: int
-    ) -> Message | None:
-        result = await self.session.execute(
-            select(Message).where(Message.telegram_id == telegram_id).where(Message.telegram_message_id == telegram_message_id)
-        )
-        return result.scalar_one_or_none()
-        
-    async def get_messages_bulk(
-        self,
-        telegram_id: int,
-        message_ids: list[int]
-    ) -> list[Message]:
-        result = await self.session.execute(
-            select(Message).where(Message.telegram_id == telegram_id).where(Message.telegram_message_id.in_(message_ids))
-        )
-        return result.scalars().all()
+    async def incoming(self, owner_id: int, peer_id: int, ids: list[int]) -> list[Message]:
+        stmt = select(Message).where(
+            Message.telegram_id == owner_id,
+            Message.telegram_message_id.in_(ids),
+            Message.sender_data.contains({'telegram_id': peer_id}),
+            Message.recipient_data.contains({'telegram_id': owner_id}),
+        ).order_by(Message.id.desc()).with_for_update()
+        rows = await self.session.scalars(stmt)
+        latest = {}
+        for message in rows:
+            latest.setdefault(message.telegram_message_id, message)
+        return list(latest.values())
 
     async def get_messages_statistics(
         self,
@@ -70,8 +63,8 @@ class MessageRepository:
             for row in result
         }
         
-    def _extract_message_data(
-        self, 
+    @staticmethod
+    def extract_message_data(
         telegram_id: int, 
         owner_firstname: str | None,
         owner_lastname: str | None,

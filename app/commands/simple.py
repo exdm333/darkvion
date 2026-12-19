@@ -1,23 +1,19 @@
 from random import randint
 
-from aiogram.types import InputRichMessage
-
 from .base import BaseCommand, CommandContext, CommandError
 from .flag import Flag
-from ..ui.user.commands import cmd_help_rich
+from ..core import settings
 
 
 class HelpCommand(BaseCommand):
     name = 'help'
     description = 'cmd-help-desc'
+    page = 'commands'
 
-    async def execute(self, ctx: CommandContext) -> InputRichMessage:
-        return cmd_help_rich(
-            i18n=ctx.i18n,
-            prefix=ctx.prefix,
-            commands=list(ctx.registry.commands.values()),
-            global_flags=ctx.registry.global_flags
-        )
+    async def execute(self, ctx: CommandContext) -> str:
+        if not settings.ADMIN_WEBAPP_URL:
+            raise CommandError('app-unavailable')
+        return ctx.i18n('app-commands')
 
 
 class RandomCommand(BaseCommand):

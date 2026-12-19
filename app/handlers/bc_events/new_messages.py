@@ -10,8 +10,6 @@ from ...database.repositories import MessageRepository, UserRepository, SettingR
 from ...utils.bc_cache import get_bc_owner
 from .self_destruct import process_self_destruct
 
-import asyncio
-
 
 new_messages_router = Router(name='new_messages_router')
 
@@ -47,13 +45,4 @@ async def cmd_new_message(
         message=event
     )
     await session.commit()
-    background_tasks: set[asyncio.Task] = set()
-    task = asyncio.create_task(
-        process_self_destruct(
-            bot=bot,
-            owner_id=owner['id'],
-            message=event
-        )
-    )
-    background_tasks.add(task)
-    task.add_done_callback(background_tasks.discard)
+    await process_self_destruct(bot, owner['id'], event, session, i18n)

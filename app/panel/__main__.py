@@ -16,6 +16,7 @@ from sqlalchemy import String, case, cast, func, or_, select, update
 
 from ..premium import PLANS
 from .billing import setup_billing
+from .notifications import setup_notifications
 from .localization import web_messages
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
@@ -476,6 +477,7 @@ def create_app() -> web.Application:
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
     app[IDENTITY] = BotIdentity()
     setup_billing(app, telegram_user_id, profile_user, IDENTITY)
+    setup_notifications(app, telegram_user_id, profile_user)
     app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)
     app.router.add_get("/admin", index)

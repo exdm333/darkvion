@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from aiogram import Bot
-from aiogram.types import InputRichMessage, Message
+from aiogram.types import Message
 from aiogram_i18n import I18nContext
 
 from .flag import Flag
@@ -38,8 +38,9 @@ class BaseCommand:
     description: str
     usage: str = ''
     args_required: bool = False
+    page: str | None = None
     private_status: bool = False
     flags: tuple[Flag, ...] = ()
 
-    async def execute(self, ctx: CommandContext) -> str | InputRichMessage | None:
+    async def execute(self, ctx: CommandContext) -> str | None:
         raise NotImplementedError

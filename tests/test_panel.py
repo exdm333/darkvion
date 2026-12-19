@@ -132,7 +132,7 @@ class SavedMessages(unittest.TestCase):
                 message_id=1, date=12345, chat={"id": 88, "type": "private"},
                 from_user={"id": 32, "is_bot": False, "first_name": "A"}, **fields
             ))
-            return repo._extract_message_data(32, "A", None, None, message)["message_data"]
+            return repo.extract_message_data(32, "A", None, None, message)["message_data"]
 
         photo = dict(file_id="file", file_unique_id="unique", width=100, height=100)
         self.assertEqual(extract(photo=[photo], caption="x"*900)["caption"], "x"*900)
@@ -280,9 +280,11 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         event.answer = AsyncMock()
         repo = AsyncMock()
         repo.exists_user.return_value = True
-        with patch("app.handlers.user.start.settings", ADMIN_WEBAPP_URL="https://example.org/admin"):
-            for command, method in (("/start", event.answer_rich), ("/app", event.answer)):
+        with patch("app.core.settings.ADMIN_WEBAPP_URL", "https://example.org/admin"):
+            for command, suffix in (("/start", ""), ("/app", ""), ("/profile", "?view=profile"),
+                                    ("/help", "?view=commands"), ("/notifications", "?view=notifications")):
                 event.text = command
                 await cmd_start(event, lambda key, **kwargs: key, repo, AsyncMock())
-                markup = method.await_args.kwargs["reply_markup"]
-                self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app")
+                markup = event.answer.await_args.kwargs["reply_markup"]
+                self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app" + suffix)
+            event.answer_rich.assert_not_awaited()

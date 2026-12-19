@@ -31,7 +31,7 @@ function guideEntries() {
   });
   for (const [name,summary] of Object.entries(ui.botCommands)) {
     entries.push({group:'bot',title:'/'+name,summary,notes:[ui.guideBotHint],
-      examples:name==='prefix'?['/prefix #','/prefix default']:['/'+name]});
+      examples:['/'+name]});
   }
   return entries;
 }

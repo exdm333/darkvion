@@ -100,6 +100,7 @@ function about() {
 
 function help() {
   sheet(helpTitle(),
+    button(ui.notifications,()=>openInbox(),'bell-ring'),
     button(ui.guide,openGuide,'square-terminal'),
     button(ui.connectBot,()=>go(1),'link-2'),
     button(ui.pinChat,()=>go(2),'pin'),
@@ -240,7 +241,8 @@ function profileCard() {
   detail('hash','Telegram ID',id,()=>copy(id));
   detail('calendar-days',ui.joined,date.format(new Date(me.created_at)));
   const open=button(settingsTitle(),openSettings,'settings','open-settings');
-  root.replaceChildren(identity,info,open);
+  root.replaceChildren(identity,info,
+    button(ui.notifications,()=>openInbox(),'bell-ring','open-settings'),open);
 }
 
 function showPage() {
@@ -249,10 +251,13 @@ function showPage() {
   account.hidden=!active;
   const commands=location.hash==='#commands';
   guide.hidden=!commands;
-  main.hidden=active || commands;
+  inbox.hidden=!/^#notifications(\/\d{1,10})?$/.test(location.hash);
+  main.hidden=active || commands || !inbox.hidden;
+  if (inbox.hidden) clearInbox();
   $('#profile').hidden=active;
   $('#openGuide').hidden=commands;
   document.title=active?profileTitle()+' · Darkvion':'Darkvion';
+  if (!inbox.hidden) renderInbox();
   if (commands) {
     $('#query').value='';
     renderGuide();
@@ -401,7 +406,10 @@ function previous() {
   if (modal.open) modal.close();
   else if (main.hidden) {
     if (history.state?.fromSlides) history.back();
-    else go(step);
+    else if (!inbox.hidden && location.hash.includes('/')) {
+      history.replaceState(null,'','#notifications');
+      showPage();
+    } else go(step);
   } else go(step-1);
 }
 
@@ -410,6 +418,7 @@ $('#next').onclick=()=>go(step+1);
 $('#prev').onclick=previous;
 $('#openGuide').onclick=openGuide;
 $('#leaveGuide').onclick=previous;
+$('#leaveInbox').onclick=previous;
 $('#help').onclick=help;
 $('#profile').onclick=profile;
 $('#leaveAccount').onclick=previous;
@@ -465,6 +474,14 @@ main.onpointerup=event=>{
   if (Math.abs(dx)>48 && Math.abs(dx)>1.4*Math.abs(dy)) go(step-Math.sign(dx));
 };
 
+// Telegram appends its own launch fragment. Read the destination from the query.
+const destination=new URLSearchParams(location.search).get('view');
+if (['profile','commands','settings'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
+  history.replaceState(null,'',location.pathname+'#'+(destination==='settings'?'profile':destination));
+} else if (['connect','pin','premium'].includes(destination)) {
+  step=['','connect','pin','premium'].indexOf(destination);
+  history.replaceState(null,'',location.pathname);
+}
 render();
 tg?.ready();
 tg?.expand();
@@ -478,8 +495,12 @@ if (tg?.initData) {
     render();
   }).catch(error=>{errorStatus=error.message;}).finally(()=>{
     pending=false;
-    if (!account.hidden) profileCard();
+    if (!account.hidden) {
+      profileCard();
+      if (destination==='settings' && !modal.open) openSettings();
+    }
     if (!guide.hidden) renderGuide();
+    if (!inbox.hidden) renderInbox();
   });
 }
 showPage();

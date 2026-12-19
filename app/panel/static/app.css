@@ -265,3 +265,18 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 .guide-example{padding:12px;background:var(--field);border-radius:10px;margin-bottom:8px;font-size:14px;overflow-wrap:anywhere}
 .guide-example svg{width:17px;color:var(--pink)}
 .guide-example:last-child{margin-bottom:16px}
+
+/* Private notification history */
+#inbox{width:min(100%,560px);margin:0 auto;padding:0 16px 30px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;animation:enter .35s ease}
+#leaveInbox{width:38px;height:38px;background:var(--field);border-radius:10px}
+#events,.event-version,.event-heading>div{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.event-row,.event-version,#events>.event-heading{border-radius:16px;background:var(--panel);padding:16px;animation:enter .3s ease backwards}
+.event-row,.event-heading{display:flex;text-align:left;gap:12px;justify-content:space-between;align-items:center}
+.event-heading{align-items:flex-start;justify-content:flex-start;overflow-wrap:anywhere;min-width:0}
+.event-heading>div{gap:5px;font-size:15px}
+.event-heading>svg{color:var(--pink);background:var(--tint);padding:9px;width:36px;height:36px;border-radius:12px}
+.event-heading span{font-size:14px;color:#ceced6}
+#events time,.event-row>svg{color:var(--muted);font-size:12px}
+.event-version b{font-size:13px;color:var(--pink)}
+.event-version p{margin:0;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.event-version :is(img,video,audio){width:100%;max-height:52vh;object-fit:contain;border-radius:12px}

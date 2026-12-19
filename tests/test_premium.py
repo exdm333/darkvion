@@ -100,7 +100,7 @@ class WebAppLocaleTests(unittest.TestCase):
         self.assertEqual(messages["ru"].keys(), messages["en"].keys())
         self.assertEqual(messages["ru"]["settings"], "Настройки")
         self.assertEqual(messages["en"]["settings"], "Settings")
-        for filename in ("app.js", "guide.js", "premium.js", "store.js"):
+        for filename in ("app.js", "guide.js", "inbox.js", "premium.js", "store.js"):
             source = (STATIC / filename).read_text(encoding="utf-8")
             self.assertLessEqual(set(re.findall(r"\bui\.(\w+)", source)), messages["ru"].keys())
         for name, plan in PLANS.items():

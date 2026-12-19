@@ -115,13 +115,19 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         await self.dispatch('#calc 3*5')
         self.assertEqual(self.bot.edit_message_text.await_args.kwargs['text'], '15')
 
+    @patch('app.core.settings.ADMIN_WEBAPP_URL', 'https://example.org/admin')
+    async def test_help_button(self):
+        await self.dispatch('.help')
+        markup = self.bot.edit_message_text.await_args.kwargs['reply_markup']
+        self.assertEqual(markup.inline_keyboard[0][0].url, 'https://example.org/app?view=commands')
+
+    @patch('app.core.settings.ADMIN_WEBAPP_URL', 'https://example.org/admin')
     async def test_help_and_errors(self):
         for lang in ('ru', 'en'):
             self.user.language_code = lang
             await self.dispatch('!help -tb')
-            help_text = self.bot.send_rich_message.await_args.kwargs['rich_message'].html
-            self.assertIn('!calc', help_text)
-            self.assertIn('--to-bot', help_text)
+            markup = self.bot.send_message.await_args.kwargs['reply_markup']
+            self.assertEqual(markup.inline_keyboard[0][0].web_app.url, 'https://example.org/app?view=commands')
             for text in ('.calc 1/0', '.calc', '.calc 1 -bad -tb'):
                 await self.dispatch(text)
                 self.assertEqual(self.bot.send_message.await_args.kwargs['chat_id'], 100)

@@ -6,7 +6,6 @@ from typing import Literal
 
 from ..models import User
 from ...core import settings
-from ...callbacks import NotificationType
 
 
 class UserRepository:
@@ -140,35 +139,3 @@ class UserRepository:
             )
         '''
         await self.session.execute(update(User).where(User.telegram_id == telegram_id).values(**values))
-
-    async def toggle_notification(
-        self,
-        telegram_id: int,
-        notification: NotificationType
-    ) -> tuple[bool, bool, str, str | None] | None:
-        fields = {
-            NotificationType.DELETE: User.notify_on_delete,
-            NotificationType.EDIT: User.notify_on_edit
-        }
-        column = fields[notification]
-        query = (
-            update(User)
-            .where(User.telegram_id == telegram_id)
-            .values({column.key: ~column})
-            .returning(
-                User.notify_on_delete,
-                User.notify_on_edit,
-                User.language_code,
-                User.command_prefix
-            )
-        )
-        result = await self.session.execute(query)
-        row = result.one_or_none()
-        if row is None:
-            return None
-        return (
-            bool(row.notify_on_delete),
-            bool(row.notify_on_edit),
-            row.language_code,
-            row.command_prefix
-        )
