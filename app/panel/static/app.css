@@ -202,6 +202,14 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 }
 
 /* Premium */
+#copy:has(> .plans){
+  --fade:clamp(12px,2.5vh,24px);
+  padding-block:var(--fade);
+  scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(transparent,black var(--fade),black calc(100% - var(--fade)),transparent);
+  mask-image:linear-gradient(transparent,black var(--fade),black calc(100% - var(--fade)),transparent);
+}
+#copy:has(> .plans)::-webkit-scrollbar{display:none}
 .plans{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;text-align:left;max-width:1020px;margin:auto}
 .tier{padding:clamp(17px,2vw,26px);border-radius:18px;background:linear-gradient(150deg,#ff485c0c,transparent 58%),var(--panel)}
 .tier h2{display:flex;align-items:center;justify-content:space-between;font-size:23px;margin-bottom:16px}
