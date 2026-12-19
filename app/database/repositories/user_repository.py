@@ -129,7 +129,7 @@ class UserRepository:
         self,
         telegram_id: int,
         notification: NotificationType
-    ) -> tuple[bool, bool] | None:
+    ) -> tuple[bool, bool, str, str | None] | None:
         fields = {
             NotificationType.DELETE: User.notify_on_delete,
             NotificationType.EDIT: User.notify_on_edit
@@ -142,7 +142,8 @@ class UserRepository:
             .returning(
                 User.notify_on_delete,
                 User.notify_on_edit,
-                User.language_code
+                User.language_code,
+                User.command_prefix
             )
         )
         result = await self.session.execute(query)
@@ -152,5 +153,6 @@ class UserRepository:
         return (
             bool(row.notify_on_delete),
             bool(row.notify_on_edit),
-            row.language_code
+            row.language_code,
+            row.command_prefix
         )

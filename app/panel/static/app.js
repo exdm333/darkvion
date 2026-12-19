@@ -126,6 +126,42 @@ async function save(key,value) {
   }
 }
 
+function commandSettings() {
+  const block=node('div','','commands');
+  const label=t('Префикс команд','Command prefix');
+  const form=node('form','','field');
+  const input=node('input');
+  input.setAttribute('aria-label',label);
+  input.autocomplete='off';
+  input.placeholder='. / !';
+  input.value=me.command_prefix || '';
+  input.oninput=()=>{
+    input.value=Array.from(input.value)[0] || '';
+    update();
+  };
+  const submit=node('button',t('Сохранить','Save'));
+  const reset=button(t('Сбросить','Reset'),()=>save('command_prefix',null),null,'');
+  reset.type='button';
+  reset.hidden=!me.command_prefix;
+  const example=node('p','','fine');
+  function update() {
+    submit.disabled=input.value===(me.command_prefix || '') || /[\s\p{C}]/u.test(input.value);
+    const prefix=input.value || '.';
+    example.textContent=prefix+'calc 2+2 · '+prefix+'help -tb';
+  }
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if (!submit.disabled) save('command_prefix',input.value || null);
+  };
+  update();
+  form.append(input,reset,submit);
+  block.append(node('h3',label),form,example,node('p',t(
+    'Один символ. По умолчанию работают . и !. Флаг -tb отправляет только ответ в чат с ботом. Команда остаётся видна собеседнику.',
+    'One character. Defaults are . and !. With -tb only the result goes to the bot chat. The original command stays visible.'
+  ),'fine'));
+  return block;
+}
+
 let errorStatus='401';
 function profile() {
   if (!me) {
@@ -159,6 +195,7 @@ function profile() {
     lang,node('h3',t('Уведомления','Notifications')),
     toggle(t('Удаление сообщений','Deleted messages'),'notify_on_delete'),
     toggle(t('Изменение сообщений','Edited messages'),'notify_on_edit'),
+    commandSettings(),
     button(t('В начало','Start over'),()=>go(0),'arrow-left'));
 }
 

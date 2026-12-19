@@ -4,11 +4,10 @@ from aiogram_i18n import I18nContext
 
 from ...commands import (
     CommandContext, CommandError, CommandRegistry,
-    ParsedCommand, UnknownFlagError, send_result
+    ParsedCommand, UnknownFlagError, TO_BOT, send_result
 )
+from ...database.repositories import MessageRepository
 from ...filters.is_dot_command import IsDotCommandFilter
-
-from html import escape
 
 
 async def cmd_dot_command(
@@ -17,49 +16,42 @@ async def cmd_dot_command(
     i18n: I18nContext,
     owner: dict,
     parsed: ParsedCommand,
-    command_registry: CommandRegistry
+    command_registry: CommandRegistry,
+    message_repo: MessageRepository
 ) -> None:
-    parser = command_registry.parser
+    command = command_registry.get(parsed.name)
     ctx = CommandContext(
         event=event,
         bot=bot,
         i18n=i18n,
         owner=owner,
         registry=command_registry,
-        name=parsed.name
+        name=parsed.name,
+        prefix=parsed.prefix
     )
-    command = command_registry.get(parsed.name)
-    if command is None:
-        ctx.flags, _ = parser.extract_flags(parsed.rest, command_registry.global_flags, strict=False)
-        await send_result(ctx, i18n(
-            'cmd-not-found',
-            prefix=parser.prefix,
-            name=escape(parsed.name)
-        ))
-        return
     try:
-        ctx.flags, ctx.args = parser.extract_flags(parsed.rest, command_registry.flags_for(command))
-    except UnknownFlagError as e:
-        await send_result(ctx, i18n(
-            'cmd-unknown-flag',
-            prefix=parser.prefix,
-            name=command.name,
-            flag=escape(e.flag)
-        ))
-        return
-    if command.args_required and not ctx.args:
-        await send_result(ctx, i18n(
-            'cmd-args-required',
-            prefix=parser.prefix,
-            name=command.name,
-            usage=escape(parser.prefix + (command.usage or command.name))
-        ))
-        return
-    try:
+        ctx.flags, ctx.args = command_registry.parser.extract_flags(
+            parsed.rest, command_registry.flags_for(command)
+        )
+        if command.args_required and not ctx.args:
+            raise CommandError('cmd-args-required', usage=parsed.prefix + (command.usage or command.name))
         result = await command.execute(ctx)
+    except UnknownFlagError as e:
+        ctx.flags.add(TO_BOT)
+        result = i18n('cmd-unknown-flag', flag=e.flag)
     except CommandError as e:
+        ctx.flags.add(TO_BOT)
         result = i18n(e.key, **e.kwargs)
-    await send_result(ctx, result)
+
+    # This router consumes the update before new_messages_router.
+    message = await send_result(ctx, result)
+    await message_repo.save_message(
+        telegram_id=owner['id'],
+        owner_firstname=owner.get('first_name'),
+        owner_lastname=owner.get('last_name'),
+        owner_username=owner.get('username'),
+        message=message
+    )
 
 
 def get_commands_router() -> Router:

@@ -38,6 +38,10 @@ class User(Base):
         server_default=text("'ru'"),
         nullable=False
     )
+    command_prefix: Mapped[str | None] = mapped_column(
+        String(1),
+        nullable=True
+    )
     role: Mapped[str | None] = mapped_column(
         Enum('user', 'admin', 'owner', name='user_roles'),
         default='user',

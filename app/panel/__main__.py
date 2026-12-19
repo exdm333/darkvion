@@ -14,6 +14,7 @@ from aiogram.utils.web_app import safe_parse_webapp_init_data
 from sqlalchemy import String, case, cast, func, or_, select, update
 
 from .messages import LABELS, describe, download_file
+from ..commands.parser import valid_prefix
 from ..core import settings
 from ..database.models import Message, User
 from ..database.repositories.setting_repository import SettingRepository
@@ -387,6 +388,8 @@ async def my_profile(request: web.Request) -> web.Response:
         if not isinstance(changes, dict) or not changes:
             raise web.HTTPBadRequest()
         for key, value in changes.items():
+            if key == "command_prefix" and (value is None or valid_prefix(value)):
+                continue
             if key == "language_code" and value in ("ru", "en"):
                 continue
             if key in ("notify_on_delete", "notify_on_edit") and type(value) is bool:
@@ -407,7 +410,7 @@ async def my_profile(request: web.Request) -> web.Response:
             setattr(user, field, value)
         result = {key: getattr(user, key) for key in (
             "telegram_id", "first_name", "last_name", "username", "language_code",
-            "notify_on_delete", "notify_on_edit",
+            "notify_on_delete", "notify_on_edit", "command_prefix",
         )}
         result["created_at"] = user.created_at.isoformat()
     if request.method == "GET":

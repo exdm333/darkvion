@@ -13,6 +13,7 @@ from html import escape
 def cmd_settings_rich(
     i18n: I18nContext,
     lang: str,
+    command_prefix: str | None,
     notify_on_delete: bool,
     notify_on_edit: bool
 ) -> InputRichMessage:
@@ -91,6 +92,9 @@ def cmd_settings_rich(
 </tg-button-row>
 
 <hr>
+
+<b>{i18n('prefix-label')}</b> <code>{escape(command_prefix or '. / !')}</code>
+{i18n('prefix-help')}
 
 <tg-button-row>
     <tg-button type="callback_data" style="primary" data="{escape(back_btn)}">

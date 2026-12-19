@@ -19,9 +19,10 @@ class I18nManager(BaseManager):
             event.deleted_business_messages
             or event.business_message
             or event.edited_business_message
-            or event.business_connection
         )
-        if business_event:
+        if event.business_connection:
+            telegram_id = event.business_connection.user.id
+        elif business_event:
             owner = await get_bc_owner(
                 bot=bot,
                 business_connection_id=business_event.business_connection_id

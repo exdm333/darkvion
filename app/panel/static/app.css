@@ -123,3 +123,9 @@ h2{font-size:22px;letter-spacing:-.6px}
   h1{font-size:24px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.commands input{width:62px;min-width:0;padding:9px 5px;text-align:center;background:#111115;color:white;font:inherit;font-size:16px;border:0;border-radius:8px}
+.commands button{color:#ff8493}
+.commands .field{flex-wrap:wrap;padding:9px;gap:8px}
+.commands .fine{font-size:13px;margin:6px 0}
+.commands .fine:first-of-type{font-family:monospace;color:#f5c2cb}

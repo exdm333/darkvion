@@ -31,10 +31,11 @@ async def cmd_toggle_notification(
     if result is None:
         await event.answer('Пользователь не найден', show_alert=True)
         return
-    notify_on_delete, notify_on_edit, lang = result
+    notify_on_delete, notify_on_edit, lang, prefix = result
     rich_message = cmd_settings_rich(
         i18n,
         lang=lang,
+        command_prefix=prefix,
         notify_on_delete=notify_on_delete,
         notify_on_edit=notify_on_edit
     )

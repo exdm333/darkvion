@@ -207,7 +207,7 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await client.patch("/api/me", headers=headers)).status, 401)
             headers = {"X-Telegram-Init-Data": signed(43)}
             for payload in ({"role": "admin"}, {"telegram_id": 42}, {"is_blocked": False},
-                            {"language_code": "other"}, {"notify_on_edit": 1}, {}):
+                            {"command_prefix": ".."}, {"command_prefix": " "}, {"language_code": "other"}, {"notify_on_edit": 1}, {}):
                 self.assertEqual((await client.patch("/api/me", headers=headers, json=payload)).status, 400)
 
     async def test_own_preferences(self, settings):
@@ -217,7 +217,7 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         from aiohttp.test_utils import TestClient, TestServer
         from app.panel.__main__ import BotIdentity, create_app
 
-        user = SimpleNamespace(telegram_id=43, first_name="A", last_name=None, username=None,
+        user = SimpleNamespace(telegram_id=43, first_name="A", last_name=None, username=None, command_prefix=None,
                                language_code="ru", created_at=datetime.now(timezone.utc), role="user",
                                is_blocked=False, notify_on_delete=True, notify_on_edit=True)
         headers = {"X-Telegram-Init-Data": signed(43)}
@@ -230,9 +230,10 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(data["telegram_id"], 43)
                 self.assertNotIn("role", data)
                 self.assertEqual(data["bot_username"], "test_bot")
-                changes = {"notify_on_edit": False, "language_code": "en"}
+                changes = {"notify_on_edit": False, "language_code": "en", "command_prefix": "#"}
                 response = await client.patch("/api/me", headers=headers, json=changes)
                 self.assertEqual(response.status, 200)
+                self.assertEqual(user.command_prefix, "#")
                 self.assertFalse(user.notify_on_edit)
                 self.assertTrue(user.notify_on_delete)
                 self.assertEqual(user.language_code, "en")

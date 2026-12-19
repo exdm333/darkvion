@@ -17,7 +17,8 @@ from .middlewares import (
 from .database import async_session
 from .database.session import engine
 from .cache import redis
-from .handlers.routers import all_routers, command_routers
+from .commands import build_command_registry
+from .handlers.routers import all_routers
 
 import asyncio
 import logging
@@ -56,9 +57,7 @@ async def main() -> None:
     dp = Dispatcher(
         storage=RedisStorage(redis=redis),
     )
-    if command_routers:
-        from .commands import build_command_registry
-        dp["command_registry"] = build_command_registry()
+    dp['command_registry'] = build_command_registry()
     dp.update.outer_middleware(DIMiddleware(async_session))
     i18n = I18nMiddleware(
         core=FluentRuntimeCore(

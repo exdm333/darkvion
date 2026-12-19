@@ -292,7 +292,7 @@ datetime-hours = { $value } hr.
 datetime-days = 
     { $value ->
         [one] { $value } day
-        [other] { $value } days
+        *[other] { $value } days
     }
 
 
@@ -309,3 +309,21 @@ error-event-text = An error occurred.
 btn-next = Next ›
 btn-back = ‹ Back
 btn-start = ‹ Home
+
+cmd-help-title = COMMANDS ({ $count })
+cmd-help-global-flags = Global flags
+cmd-help-desc = show available commands
+flag-to-bot-desc = send the result to your private chat with the bot
+cmd-unknown-flag = Unknown flag { $flag }.
+cmd-args-required = Missing arguments. Example: { $usage }
+cmd-calc-desc = calculate an expression
+cmd-calc-error = Check the expression. Use numbers, parentheses and + - * / // % ^.
+cmd-rand-desc = random integer in a range
+cmd-rand-error = Enter two integers in ascending order between -1 trillion and 1 trillion.
+cmd-upper-desc = convert text to uppercase
+flag-lower-desc = convert text to lowercase
+cmd-edit-failed = Telegram could not edit this message. Check the bot’s permissions. The result was sent here.
+cmd-result-too-long = Result too long. Use shorter text.
+prefix-label = Command prefix
+prefix-help = Use one character, e.g. <code>/prefix #</code>. Restore both defaults with <code>/prefix default</code>.
+prefix-saved = Command prefix: <code>{ $prefix }</code>
