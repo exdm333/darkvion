@@ -49,6 +49,8 @@ class PanelRoutes(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.get("/api/stats")).status, 401)
             self.assertEqual((await client.get("/api/stats", headers=other)).status, 403)
             self.assertEqual((await client.get("/api/stats?days=0", headers=owner)).status, 400)
+            self.assertEqual((await client.get("/api/users/43/avatar")).status, 401)
+            self.assertEqual((await client.get("/api/users/43/avatar", headers=other)).status, 403)
             for uid, headers, payload, expected in [
                 (42, owner, {"is_blocked": True}, 403),
                 (43, other, {"role": "admin"}, 403),
@@ -58,3 +60,26 @@ class PanelRoutes(unittest.IsolatedAsyncioTestCase):
             ]:
                 response = await client.patch(f"/api/users/{uid}", json=payload, headers=headers)
                 self.assertEqual(response.status, expected)
+
+
+class AvatarTests(unittest.IsolatedAsyncioTestCase):
+    async def test_thumbnail_and_fallback_are_cached(self):
+        from io import BytesIO
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from app.panel.__main__ import AvatarCache
+
+        cache = AvatarCache()
+        with patch("app.panel.__main__.Bot") as factory:
+            bot = factory.return_value.__aenter__.return_value
+            photos = [[SimpleNamespace(width=w, file_size=20, file_id=str(w)) for w in (640, 160)]]
+            bot.get_user_profile_photos = AsyncMock(side_effect=[
+                SimpleNamespace(photos=photos), SimpleNamespace(photos=[]), TimeoutError()
+            ])
+            bot.download = AsyncMock(return_value=BytesIO(b"thumbnail"))
+            for _ in range(2):
+                self.assertEqual(await cache.get(1), b"thumbnail")
+                self.assertIsNone(await cache.get(2))
+                self.assertIsNone(await cache.get(3))
+            self.assertEqual(bot.get_user_profile_photos.await_count, 3)
+            bot.download.assert_awaited_once_with("160")

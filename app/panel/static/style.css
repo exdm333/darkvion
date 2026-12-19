@@ -202,3 +202,32 @@ select {accent-color:var(--accent);background-color:#202025}
   #toolbar .trigger svg:first-child {display:none}
   #caption h3 {font-size:13px}
 }
+
+header .brand,header .brand:hover,header .brand:active,header .brand:focus {
+  background:transparent;
+  -webkit-tap-highlight-color:transparent;
+}
+.avatar {overflow:hidden;position:relative}
+.avatar img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.choices.above {top:auto;bottom:calc(100% + 6px)}
+.choices {max-height:48dvh;overflow-y:auto}
+.period-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(284px,calc(100vw - 32px));padding:8px}
+.picker .period-grid button,#toolbar .period-grid button {
+  justify-content:center;padding:11px 2px;background:#ffffff06;white-space:nowrap;font-size:12px;
+}
+.picker .period-grid button[aria-pressed=true],#toolbar .period-grid button[aria-pressed=true] {
+  background:#d71d39;color:white;box-shadow:0 2px 9px #ed123430
+}
+#sort .choices,footer .choices {left:auto;right:0}
+.tools .picker {min-width:0;max-width:49%}
+.tools .choices {min-width:181px}
+.picker .trigger span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+footer .picker {min-width:140px}
+footer .choices {width:max-content}
+footer .picker button {color:#eee}
+@media(min-width:801px){#days .choices {left:auto;right:0}}
+@media(max-width:520px){
+  .tools .trigger {font-size:12px;padding:11px 7px;gap:4px}
+  #toolbar .trigger {gap:2px}
+  #toolbar .trigger svg:first-child {display:none}
+}

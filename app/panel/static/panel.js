@@ -24,10 +24,37 @@ function icon(id, cls = '') {
   return svg;
 }
 
+const photos = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    photos.unobserve(target);
+    loadPhoto(target);
+  }
+}, {rootMargin:'80px'});
+
+async function loadPhoto(target) {
+  try {
+    const response = await fetch('/api/users/'+target.dataset.uid+'/avatar',{headers});
+    if (response.status !== 200 || !target.isConnected) return;
+    const url = URL.createObjectURL(await response.blob());
+    try {
+      const image = new Image();
+      image.alt = '';
+      image.src = url;
+      await image.decode();
+      if (target.isConnected) target.replaceChildren(image);
+    } finally { URL.revokeObjectURL(url); }
+  } catch {
+    // The initials remain visible if Telegram or the network is unavailable.
+  }
+}
+
 function avatar(user) {
   const initials = [user.first_name, user.last_name].map(s => Array.from(s || '')[0]).join('');
   const el = node('span', initials.toUpperCase(), 'avatar');
   if (!initials) el.append(icon('users'));
+  el.dataset.uid = user.telegram_id;
+  photos.observe(el);
   el.style.setProperty('--h', [358,15,330,32,340][user.telegram_id % 5]);
   return el;
 }
@@ -110,26 +137,27 @@ function controls(article, user) {
     const value = user[key];
     const control = node('span');
     if (editable && (values || typeof value === 'boolean')) {
-      const input = node(values ? 'select':'input');
-      input.setAttribute('aria-label',label);
-      if (values) {
-        for (const [id,text] of Object.entries(values)) input.add(new Option(text,id));
-        if (!(value in values)) input.add(new Option(value,value));
-        input.value = value;
-      } else {
-        input.type = 'checkbox';
-        input.checked = value;
-      }
-      input.onchange = () => {
+      const change = next => {
         confirming = false;
         notice.textContent = '';
         save.textContent = 'Сохранить';
-        const next = values ? input.value : input.checked;
         if (next === value) delete changes[key];
         else changes[key] = next;
         save.disabled = !Object.keys(changes).length;
       };
-      control.append(input);
+      if (values) {
+        control.id = 'edit-'+key;
+        const options = new Map(Object.entries(values));
+        if (!options.has(value)) options.set(value,value);
+        picker(control,label,change,options).select(value);
+      } else {
+        const input = node('input');
+        input.type = 'checkbox';
+        input.checked = value;
+        input.setAttribute('aria-label',label);
+        input.onchange = () => change(input.checked);
+        control.append(input);
+      }
     } else {
       control.textContent = key === 'updated_at' ? dates.format(new Date(value)) :
         typeof value === 'boolean' ? (value ? 'Да':'Нет') : values?.[value] || value;
@@ -145,7 +173,7 @@ function controls(article, user) {
       notice.textContent = 'Применить изменения для ID '+user.telegram_id+'?';
       return;
     }
-    article.querySelectorAll('input,select').forEach(el => el.disabled = true);
+    article.querySelectorAll('input,.picker button').forEach(el => el.disabled = true);
     save.disabled = true;
     try {
       await request('users/'+user.telegram_id, {
@@ -156,7 +184,7 @@ function controls(article, user) {
       load();
     } catch (e) {
       if (!article.contains(save)) return;
-      article.querySelectorAll('input,select').forEach(el => el.disabled = false);
+      article.querySelectorAll('input,.picker button').forEach(el => el.disabled = false);
       notice.textContent = e.message;
       save.disabled = false;
     }
@@ -171,12 +199,16 @@ function navigate(next, query='', filter='') {
   if (tab==='team') filter='admins';
   if (tab==='blocked') filter='blocked';
   search.value = query;
-  $('#filter').value = filter;
+  filterPicker.select(filter);
   window.scrollTo(0,0);
   load();
 }
 
 function dateAt(data,i) {
+  if (data.minutes) {
+    const instant = new Date(Date.parse(data.start)+i*data.minutes*60000);
+    return instant.toISOString().slice(0,16).replace('T',' ');
+  }
   const d = new Date(data.start+'T00:00:00Z');
   d.setUTCDate(d.getUTCDate()+i);
   return d.toISOString().slice(0,10);
@@ -203,11 +235,13 @@ function plot(data,series) {
   }
   const dot = node('i');
   graph.append(dot);
-  const day = i=>new Date(dateAt(data,i)).toLocaleDateString('ru',{month:'short',day:'numeric',timeZone:'UTC'});
+  const day = i=>data.minutes ? dateAt(data,i).slice(11) : new Date(dateAt(data,i)).toLocaleDateString('ru',{month:'short',day:'numeric',timeZone:'UTC'});
   $('#first').textContent = day(0);
+  $('#end').textContent = data.minutes ? day(series.length) : 'Сегодня';
+  $('#interval').textContent = data.minutes ? 'Интервал '+data.minutes+' мин · UTC' : 'По дням за выбранный период';
   const buttons = series.map((n,i)=>{
     const b = node('button');
-    b.title = day(i)+' · '+fmt(n);
+    b.title = day(i)+(data.minutes ? '–'+day(i+1) : '')+' · '+fmt(n);
     b.setAttribute('aria-label',b.title);
     b.onclick = b.onpointerenter = b.onfocus = () => {
       dot.style.left = points[i][0]/10+'%';
@@ -264,9 +298,9 @@ function dashboard(data) {
     statLine('shield-check','Без блокировки',fmt(allowed)),statLine('ban','Заблокированы',fmt(data.blocked)));
   const peak = Math.max(...series);
   $('#insights').replaceChildren(node('h3','Сводка за период'),node('em',traffic?'Сохранённые сообщения':'Новые пользователи'),
-    statLine('calendar-days','Сегодня',fmt(series.at(-1))),
-    statLine('activity','В среднем за день',(sum/series.length).toLocaleString('ru',{maximumFractionDigits:1})),
-    statLine('chart-no-axes-combined','Максимум за день',fmt(peak)));
+    statLine('calendar-days',data.minutes ? 'Последние '+data.minutes+' мин' : 'Сегодня',fmt(series.at(-1))),
+    statLine('activity',data.minutes ? 'В среднем за '+data.minutes+' мин' : 'В среднем за день',(sum/series.length).toLocaleString('ru',{maximumFractionDigits:1})),
+    statLine('chart-no-axes-combined',data.minutes ? 'Максимум за '+data.minutes+' мин' : 'Максимум за день',fmt(peak)));
   $('#groupTitle').textContent = traffic ? 'Типы за период':'Языки аудитории';
   const groups = traffic ? data.types : data.languages;
   $('#groups').replaceChildren();
@@ -298,7 +332,7 @@ function dashboard(data) {
 function prepareReport(data) {
   const rows = data.users.map((n,i)=>[dateAt(data,i),n,data.messages[i]]);
   const table = node('table');
-  const headings = ['Дата','Регистрации','Сообщения'];
+  const headings = [data.minutes ? 'Начало интервала (UTC, '+data.minutes+' мин)' : 'Дата','Регистрации','Сообщения'];
   for (const [i,values] of [headings,...rows.slice().reverse()].entries()) {
     const tr = node('tr');
     tr.append(...values.map(v=>node(i?'td':'th',v)));
@@ -309,12 +343,12 @@ function prepareReport(data) {
     const csv = [headings,...rows].map(row=>row.join(';')).join('\r\n');
     const a = node('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
-    a.download = 'darkvion-'+data.start+'.csv';
+    a.download = 'darkvion-'+data.start.slice(0,10)+'-'+days.value+'.csv';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
   $('#share').onclick = async () => {
-    const text = 'Darkvion · '+data.start+' — '+rows.at(-1)[0]+'\nРегистрации: '+data.users.reduce((a,b)=>a+b)+'\nСохранённые сообщения: '+data.messages.reduce((a,b)=>a+b);
+    const text = 'Darkvion · '+rows[0][0]+' — '+(data.minutes ? dateAt(data,rows.length)+' UTC' : rows.at(-1)[0])+'\nРегистрации: '+data.users.reduce((a,b)=>a+b)+'\nСохранённые сообщения: '+data.messages.reduce((a,b)=>a+b);
     try {
       if (navigator.share) await navigator.share({text});
       else {
@@ -327,60 +361,86 @@ function prepareReport(data) {
 }
 
 const periods = new Map([
-  ['3','3 дня'], ['7','7 дней'], ['14','14 дней'], ['30','30 дней'], ['365','Год']
+  ['1h','1 час'], ['3h','3 часа'], ['6h','6 часов'], ['12h','12 часов'],
+  ['1','1 день'], ['3','3 дня'], ['7','7 дней'], ['14','14 дней'],
+  ['30','30 дней'], ['90','90 дней'], ['180','Полгода'], ['365','Год']
 ]);
 
-function periodPicker(root, label, onChange) {
+let openPicker;
+document.addEventListener('click',event => {
+  if (openPicker && !openPicker.root.contains(event.target)) openPicker.close();
+});
+
+function picker(root, label, onChange, options=periods) {
   const trigger = node('button', '', 'trigger');
   const menu = node('div', '', 'choices');
   const caption = node('span');
-  trigger.append(icon('calendar-days'),caption,icon('chevron-right','caret'));
+  root.classList.add('picker');
+  if (options===periods) {
+    menu.classList.add('period-grid');
+    trigger.append(icon('calendar-days'));
+  }
+  trigger.append(caption,icon('chevron-right','caret'));
   trigger.setAttribute('aria-controls',root.id+'-choices');
   menu.id = root.id+'-choices';
   root.append(trigger,menu);
   let current;
-  function show(open) {
-    menu.hidden = !open;
-    trigger.setAttribute('aria-expanded',String(open));
+  function close() {
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded','false');
+    if (openPicker?.root===root) openPicker=null;
   }
   function select(value) {
-    current = periods.has(value) ? value : '7';
-    caption.textContent = periods.get(current);
+    current = options.has(value) ? value : '7';
+    caption.textContent = options.get(current);
     trigger.setAttribute('aria-label',label+': '+caption.textContent);
-    for (const option of menu.children) {
-      option.setAttribute('aria-pressed',String(option.value===current));
-    }
-    show(false);
+    for (const option of menu.children) option.setAttribute('aria-pressed',String(option.value===current));
+    close();
   }
-  for (const [value,text] of periods) {
+  for (const [value,text] of options) {
     const option = node('button',text);
     option.value = value;
-    option.append(icon('badge-check'));
+    if (options!==periods) option.append(icon('badge-check'));
     option.onclick = () => {
       select(value);
       trigger.focus({preventScroll:true});
-      onChange();
+      onChange(value);
     };
     menu.append(option);
   }
-  trigger.onclick = () => show(menu.hidden);
+  trigger.onclick = () => {
+    if (!menu.hidden) return close();
+    openPicker?.close();
+    openPicker = {root,close};
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded','true');
+    const box = root.getBoundingClientRect();
+    const bottom = root.closest('dialog')?.getBoundingClientRect().bottom ?? innerHeight;
+    menu.classList.toggle('above',bottom-box.bottom < menu.offsetHeight+10 && box.top>menu.offsetHeight);
+  };
   root.onkeydown = event => {
-    if (event.key==='Escape') {
-      show(false);
+    if (event.key==='Escape' && !menu.hidden) {
+      event.preventDefault();
+      close();
       trigger.focus();
     }
   };
-  document.addEventListener('click',event => {
-    if (!root.contains(event.target)) show(false);
-  });
   root.onfocusout = event => {
-    if (event.relatedTarget && !root.contains(event.relatedTarget)) show(false);
+    if (event.relatedTarget && !root.contains(event.relatedTarget)) close();
   };
   return {select, get value() { return current; }};
 }
 
-const days = periodPicker($('#days'),'Период',()=>load());
-const defaultDays = periodPicker($('#period'),'Период при открытии',applyPreferences);
+const days = picker($('#days'),'Период',()=>load());
+const defaultDays = picker($('#period'),'Период при открытии',applyPreferences);
+const filterPicker = picker($('#filter'),'Фильтр',()=>load(),new Map([
+  ['','Все'],['today','Сегодня'],['admins','Команда'],['allowed','Без блокировки'],['blocked','Блокировка']
+]));
+const sortPicker = picker($('#sort'),'Сортировка',()=>load(),new Map([
+  ['','Сначала новые'],['old','Сначала старые'],['activity','По активности'],['name','По имени']
+]));
+filterPicker.select('');
+sortPicker.select('');
 $('.brand').onclick = () => navigate('home');
 
 // Keep one-finger scrolling in Telegram WebViews, including iOS.
@@ -431,7 +491,7 @@ async function load(append=false) {
   $('.crumb b').textContent = labels[tab];
   $('#subtitle').textContent = {
     home:'Аудитория и активность Telegram-бота',traffic:'Статистика сохранённых сообщений',
-    reports:'Регистрации и сообщения по дням · экспорт CSV',people:'Профили, роли и уведомления',
+    reports:'Регистрации и сообщения за период · экспорт CSV',people:'Профили, роли и уведомления',
     team:'Владелец и администраторы бота',blocked:'Ограниченный доступ к командам и кнопкам',
     settings:'Отображение панели и период статистики'
   }[tab];
@@ -444,11 +504,14 @@ async function load(append=false) {
   $('#dashboard').hidden = $('#caption').hidden = more.hidden = true;
   refresh.classList.add('busy');
   statusText.textContent = 'Загрузка…';
-  if (!append) list.replaceChildren();
+  if (!append) {
+    photos.disconnect();
+    list.replaceChildren();
+  }
   try {
     if (tab==='settings') { statusText.textContent=''; return; }
     const params = new URLSearchParams({q:search.value,offset:list.childElementCount,
-      filter:$('#filter').value,sort:$('#sort').value});
+      filter:filterPicker.value,sort:sortPicker.value});
     const [stats,users] = await Promise.all([
       people ? null : request('stats?days='+days.value,{signal}),
       !(people || tab==='home') ? null : request('users?'+params,{signal})
@@ -480,7 +543,7 @@ document.querySelectorAll('nav button').forEach(button=>{
   button.onclick = () => navigate(button.dataset.tab);
 });
 $('#all').onclick = () => navigate('people');
-for (const el of document.querySelectorAll('#filters select')) el.onchange = () => load();
+
 search.oninput = () => {
   controller?.abort();
   clearTimeout(timer);
@@ -491,6 +554,9 @@ refresh.onclick = () => load();
 more.onclick = () => load(true);
 $('#close').onclick = () => dialog.close();
 dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
-dialog.onclose = () => tg?.BackButton?.hide();
+dialog.onclose = () => {
+  openPicker?.close();
+  tg?.BackButton?.hide();
+};
 tg?.BackButton?.onClick(() => dialog.close());
 load();

@@ -1,9 +1,13 @@
 import argparse
+import asyncio
+from collections import OrderedDict
 from datetime import timedelta
 from pathlib import Path
-from time import time
+from time import monotonic, time
 
-from aiohttp import web
+from aiohttp import ClientError, web
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 from sqlalchemy import String, cast, func, or_, select, update
 
@@ -29,21 +33,90 @@ def authorize(raw: str) -> None:
         raise web.HTTPForbidden()
 
 
+class AvatarCache:
+    def __init__(self):
+        self.entries = OrderedDict()
+        self.slots = asyncio.Semaphore(3)
+        self.retry_after = 0
+
+    async def get(self, uid: int) -> bytes | None:
+        async with self.slots:
+            expires, photo = self.entries.get(uid, (0, None))
+            if expires > monotonic():
+                self.entries.move_to_end(uid)
+                return photo
+            if self.retry_after > monotonic():
+                return None
+            try:
+                async with asyncio.timeout(6):
+                    photo = await self.download(uid)
+            except TelegramRetryAfter as exc:
+                self.retry_after = monotonic() + exc.retry_after
+                return None
+            except (TelegramAPIError, TimeoutError, ValueError, ClientError):
+                photo = None
+            self.entries[uid] = (monotonic() + (900 if photo else 60), photo)
+            self.entries.move_to_end(uid)
+            if len(self.entries) > 256:
+                self.entries.popitem(last=False)
+            return photo
+
+    @staticmethod
+    async def download(uid: int) -> bytes | None:
+        async with Bot(settings.BOT_TOKEN.get_secret_value()) as bot:
+            result = await bot.get_user_profile_photos(user_id=uid, limit=1)
+            if not result.photos or not result.photos[0]:
+                return None
+            thumbnail = min(result.photos[0], key=lambda size: size.width)
+            if (thumbnail.file_size or 0) > 512_000:
+                return None
+            stream = await bot.download(thumbnail.file_id)
+            return stream.read(512_000) if stream else None
+
+
+AVATARS = web.AppKey("avatars", AvatarCache)
+
+
+async def avatar(request: web.Request) -> web.Response:
+    authorize(request.headers.get("X-Telegram-Init-Data", ""))
+    uid = int(request.match_info["uid"])
+    if uid >= 2**63:
+        raise web.HTTPNotFound()
+    async with async_session() as session:
+        if not await session.scalar(select(User.id).where(User.telegram_id == uid)):
+            raise web.HTTPNotFound()
+    photo = await request.app[AVATARS].get(uid)
+    return web.Response(status=200 if photo else 204, body=photo, content_type="image/jpeg",
+                        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+# Rolling windows use short, equally sized buckets. Other periods use DB calendar days.
+WINDOWS = {"1h": (12, 5), "3h": (12, 15), "6h": (12, 30), "12h": (12, 60), "1": (24, 60)}
+
+
 async def stats(request: web.Request) -> web.Response:
     authorize(request.headers.get("X-Telegram-Init-Data", ""))
     days = request.query.get("days", "7")
-    if days not in {"3", "7", "14", "30", "365"}:
+    if days not in WINDOWS and days not in {"3", "7", "14", "30", "90", "180", "365"}:
         raise web.HTTPBadRequest()
     async with async_session() as session:
-        today = await session.scalar(select(func.current_date()))
-        start = today - timedelta(days=int(days) - 1)
+        now, today = (await session.execute(select(func.now(), func.current_date()))).one()
+        if days in WINDOWS:
+            count, minutes = WINDOWS[days]
+            step = timedelta(minutes=minutes)
+            start = now - count * step
+        else:
+            count, minutes = int(days), 0
+            step = timedelta(days=1)
+            start = today - (count - 1) * step
         series = []
         for model in (User, Message):
-            day = func.date(model.created_at)
-            result = await session.execute(select(day, func.count()).where(
-                model.created_at >= start).group_by(day))
+            created = model.created_at
+            bucket = func.date_bin(step, created, start) if minutes else func.date(created)
+            result = await session.execute(select(bucket, func.count()).where(
+                created >= start, created < now).group_by(bucket))
             counts = dict(result.all())
-            series.append([counts.get(start + timedelta(days=i), 0) for i in range(int(days))])
+            series.append([counts.get(start + i * step, 0) for i in range(count)])
 
         async def groups(column, *criteria):
             result = await session.execute(select(column, func.count()).where(
@@ -51,16 +124,16 @@ async def stats(request: web.Request) -> web.Response:
             return result.all()
 
         languages = await groups(User.language_code)
-        types = await groups(Message.content_type, Message.created_at >= start)
+        types = await groups(Message.content_type, Message.created_at >= start, Message.created_at < now)
         leaders = (await session.execute(
             select(Message.telegram_id, func.count(), func.count().over())
-            .where(Message.created_at >= start).group_by(Message.telegram_id)
+            .where(Message.created_at >= start, Message.created_at < now).group_by(Message.telegram_id)
             .order_by(func.count().desc(), Message.telegram_id).limit(10)
         )).all()
         blocked = await session.scalar(select(func.count()).select_from(User).where(User.is_blocked))
         messages = await session.scalar(select(func.count()).select_from(Message))
     return web.json_response(dict(
-        start=start.isoformat(), users=series[0], messages=series[1], blocked=blocked,
+        start=start.isoformat(), minutes=minutes, users=series[0], messages=series[1], blocked=blocked,
         total=sum(n for _, n in languages), stored=messages, accounts=leaders[0][2] if leaders else 0,
         languages=[list(r) for r in languages], types=[list(r) for r in types],
         leaders=[[uid, n] for uid, n, _ in leaders],
@@ -150,6 +223,8 @@ async def cleanup(app: web.Application) -> None:
 
 def create_app() -> web.Application:
     app = web.Application()
+    app[AVATARS] = AvatarCache()
+    app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
     app.router.add_get("/", index)
     app.router.add_get("/api/users", users)
     app.router.add_static("/static", STATIC)

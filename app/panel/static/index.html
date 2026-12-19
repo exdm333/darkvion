@@ -53,9 +53,9 @@
     <div class="grid charts">
       <section class="card">
         <div class="line"><h3 id="chartTitle"></h3><span id="sum"></span></div>
-        <em>По дням за выбранный период</em>
+        <em id="interval">По дням за выбранный период</em>
         <div id="graph"></div>
-        <div class="line"><small id="first"></small><output></output><small>Сегодня</small></div>
+        <div class="line"><small id="first"></small><output></output><small id="end">Сегодня</small></div>
       </section>
       <section class="card" id="health"></section>
     </div>
@@ -70,8 +70,8 @@
     <input type="search" placeholder="Имя, @username или ID" aria-label="Поиск пользователей" maxlength="128">
   </label>
   <div class="line tools">
-    <select id="filter" aria-label="Фильтр"><option value="">Все</option><option value="today">Сегодня</option><option value="admins">Команда</option><option value="allowed">Без блокировки</option><option value="blocked">Блокировка</option></select>
-    <select id="sort" aria-label="Сортировка"><option value="">Сначала новые</option><option value="old">Сначала старые</option><option value="activity">По активности</option><option value="name">По имени</option></select>
+    <div id="filter"></div>
+    <div id="sort"></div>
   </div></div>
   <div class="line" id="caption"><h3></h3><button id="all">Все пользователи →</button></div>
   <div id="list"></div>
