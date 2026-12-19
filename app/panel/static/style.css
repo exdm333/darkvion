@@ -38,8 +38,8 @@ nav .selected {background:#ff304221;color:#ff6374;font-weight:600}
 h1 {font-size:25px;letter-spacing:-.8px}
 h3 {font-size:15px;letter-spacing:-.25px}
 select,#toolbar button,.actions button,#reset {background:#202025;border:1px solid var(--line);padding:10px 13px;font-size:13px;border-radius:8px}
-#export,.actions .primary {background:#e3253c;color:white}
-#export:hover,.actions .primary:hover {background:#fa334a}
+#toolbar #export,.actions .primary {background:#e3253c;color:white}
+#toolbar #export:hover,.actions .primary:hover {background:#fa334a}
 #metrics,.card,#list,dialog,#filters label,#leaders:not(:empty) {background:var(--panel);border:1px solid var(--line);border-radius:13px}
 #metrics,.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
 .grid {margin-top:16px;gap:16px}
@@ -87,7 +87,7 @@ th {color:var(--muted)}
 .avatar {display:grid;place-items:center}
 .row {padding:15px;width:100%;text-align:left;gap:13px;animation:enter .42s cubic-bezier(.2,.8,.2,1) backwards}
 .row+.row,footer {border-top:1px solid var(--line)}
-button:hover {background:#ffffff08}
+
 .avatar {width:44px;height:44px;flex:none;border-radius:50%;font-weight:600;background:hsl(var(--h) 40% 22%);color:hsl(var(--h) 79% 81%)}
 .info {min-width:0;flex:1}
 b,em {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -152,6 +152,53 @@ strong {font-size:24px;margin-top:7px}
 #reports {overflow:auto;padding:8px}
 table {font-size:12px}
 }
-@media(max-width:370px){#sync {visibility:hidden;width:0}.metric {padding:11px 8px}.metric svg{width:20px;padding:3px}}
+@media(max-width:370px){#sync {white-space:normal;text-align:center;max-width:70px}.metric {padding:11px 8px}.metric svg{width:20px;padding:3px}}
 @media(prefers-reduced-motion:reduce){* {animation:none!important;transition:none!important}}
 .still * {animation:none!important;transition:none!important}
+
+html,body,dialog {touch-action:pan-x pan-y}
+header .brand {color:inherit;padding:5px 0}
+#sync {font-variant-numeric:tabular-nums;white-space:nowrap}
+button:focus-visible,select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+select,#toolbar button,.actions button,#reset,.picker button,#all,#more {
+  transition:background .2s,border-color .2s,transform .15s,color .2s;
+  cursor:pointer;
+}
+select {accent-color:var(--accent);background-color:#202025}
+#more,#all {border:1px solid #ff485c33;border-radius:8px;background:#ff485c0c;padding:8px 12px}
+#more {padding:12px 18px}
+#settings .preference {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:19px 0;border-bottom:1px solid var(--line)}
+.picker {position:relative}
+.picker .trigger {width:100%;border-radius:8px;border:1px solid var(--line);background:#202025;padding:10px 12px;font-size:13px;white-space:nowrap;justify-content:center}
+.trigger svg:first-child {color:var(--accent)}
+.trigger .caret {height:14px;width:14px;transform:rotate(90deg);transition:transform .2s}
+.trigger[aria-expanded=true] .caret {transform:rotate(-90deg)}
+.choices {position:absolute;top:calc(100% + 6px);left:0;min-width:148px;width:100%;padding:5px;background:#202025;border:1px solid #ffffff19;border-radius:12px;box-shadow:0 12px 36px #0009;z-index:3;animation:enter .18s ease}
+#period .choices {right:0;left:auto}
+.picker .choices button,#toolbar .choices button {width:100%;justify-content:space-between;border:0;padding:11px 12px;background:transparent;border-radius:7px;font-size:13px}
+.choices button[aria-pressed=false] svg {visibility:hidden}
+.picker .choices button[aria-pressed=true],#toolbar .choices button[aria-pressed=true],.picker .trigger[aria-expanded=true],#toolbar .trigger[aria-expanded=true] {
+  background:#ff35461c;color:#ff7786;border-color:#ff485c66
+}
+@media(hover:hover){
+  .picker .choices button:hover,#toolbar .choices button:hover,#toolbar .trigger:hover,
+  .picker .trigger:hover,#toolbar #share:hover,#reset:hover,#more:hover,#all:hover,
+  select:hover,.actions button:not(.primary):hover,header button:hover,#close:hover {
+    color:#ff8492;background:#ff485c16;border-color:#ff485c55
+  }
+}
+@media(max-width:800px){
+  #toolbar .trigger {gap:4px;padding:11px 4px}
+  #toolbar .trigger svg {width:14px}
+  #toolbar button {min-height:41px}
+  #all {padding:7px}
+  .metric div {overflow-wrap:anywhere}
+  header .brand {gap:4px}
+}
+@media(max-width:400px){
+  header {padding-inline:6px;gap:1px}
+  header button {padding:7px}
+  #sync {white-space:normal;text-align:center;max-width:70px}
+  #toolbar .trigger svg:first-child {display:none}
+  #caption h3 {font-size:13px}
+}

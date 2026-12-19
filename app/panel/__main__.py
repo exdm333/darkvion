@@ -32,7 +32,7 @@ def authorize(raw: str) -> None:
 async def stats(request: web.Request) -> web.Response:
     authorize(request.headers.get("X-Telegram-Init-Data", ""))
     days = request.query.get("days", "7")
-    if days not in {"7", "30", "90"}:
+    if days not in {"3", "7", "14", "30", "365"}:
         raise web.HTTPBadRequest()
     async with async_session() as session:
         today = await session.scalar(select(func.current_date()))

@@ -319,11 +319,78 @@ function prepareReport(data) {
       if (navigator.share) await navigator.share({text});
       else {
         await navigator.clipboard.writeText(text);
-        $('#sync').textContent = 'Сводка скопирована';
+        $('#share').lastChild.textContent = 'Готово';
+        setTimeout(() => { $('#share').lastChild.textContent = 'Сводка'; },1800);
       }
     } catch (e) { if (e.name!=='AbortError') statusText.textContent = text; }
   };
 }
+
+const periods = new Map([
+  ['3','3 дня'], ['7','7 дней'], ['14','14 дней'], ['30','30 дней'], ['365','Год']
+]);
+
+function periodPicker(root, label, onChange) {
+  const trigger = node('button', '', 'trigger');
+  const menu = node('div', '', 'choices');
+  const caption = node('span');
+  trigger.append(icon('calendar-days'),caption,icon('chevron-right','caret'));
+  trigger.setAttribute('aria-controls',root.id+'-choices');
+  menu.id = root.id+'-choices';
+  root.append(trigger,menu);
+  let current;
+  function show(open) {
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded',String(open));
+  }
+  function select(value) {
+    current = periods.has(value) ? value : '7';
+    caption.textContent = periods.get(current);
+    trigger.setAttribute('aria-label',label+': '+caption.textContent);
+    for (const option of menu.children) {
+      option.setAttribute('aria-pressed',String(option.value===current));
+    }
+    show(false);
+  }
+  for (const [value,text] of periods) {
+    const option = node('button',text);
+    option.value = value;
+    option.append(icon('badge-check'));
+    option.onclick = () => {
+      select(value);
+      trigger.focus({preventScroll:true});
+      onChange();
+    };
+    menu.append(option);
+  }
+  trigger.onclick = () => show(menu.hidden);
+  root.onkeydown = event => {
+    if (event.key==='Escape') {
+      show(false);
+      trigger.focus();
+    }
+  };
+  document.addEventListener('click',event => {
+    if (!root.contains(event.target)) show(false);
+  });
+  root.onfocusout = event => {
+    if (event.relatedTarget && !root.contains(event.relatedTarget)) show(false);
+  };
+  return {select, get value() { return current; }};
+}
+
+const days = periodPicker($('#days'),'Период',()=>load());
+const defaultDays = periodPicker($('#period'),'Период при открытии',applyPreferences);
+$('.brand').onclick = () => navigate('home');
+
+// Keep one-finger scrolling in Telegram WebViews, including iOS.
+document.addEventListener('touchmove',event => {
+  if (event.touches.length>1) event.preventDefault();
+},{passive:false});
+document.addEventListener('gesturestart',event=>event.preventDefault(),{passive:false});
+document.addEventListener('wheel',event=>{
+  if (event.ctrlKey) event.preventDefault();
+},{passive:false});
 
 function preferences(reset=false) {
   let prefs = {};
@@ -332,14 +399,14 @@ function preferences(reset=false) {
   }
   $('#motion').checked = prefs.motion!==false;
   $('#compact').checked = !!prefs.compact;
-  $('#days').value = $('#period').value = prefs.period || '7';
+  defaultDays.select(prefs.period);
   applyPreferences();
 }
 function applyPreferences() {
-  const motion = $('#motion').checked, compact = $('#compact').checked, period = $('#period').value;
+  const motion = $('#motion').checked, compact = $('#compact').checked, period = defaultDays.value;
   document.body.classList.toggle('still',!motion);
   document.body.classList.toggle('compact',compact);
-  $('#days').value = period;
+  days.select(period);
   try { localStorage.setItem('darkvion',JSON.stringify({motion,compact,period})); }
   catch { statusText.textContent = 'Сохранение на устройстве недоступно.'; }
 }
@@ -383,11 +450,11 @@ async function load(append=false) {
     const params = new URLSearchParams({q:search.value,offset:list.childElementCount,
       filter:$('#filter').value,sort:$('#sort').value});
     const [stats,users] = await Promise.all([
-      people ? null : request('stats?days='+$('#days').value,{signal}),
+      people ? null : request('stats?days='+days.value,{signal}),
       !(people || tab==='home') ? null : request('users?'+params,{signal})
     ]);
     if (signal.aborted) return;
-    $('#sync').textContent = 'Обновлено '+new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+    $('#sync').textContent = 'Обновлено '+new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
     if (stats) {
       prepareReport(stats);
       $('#export').disabled = $('#share').disabled = false;
@@ -413,7 +480,7 @@ document.querySelectorAll('nav button').forEach(button=>{
   button.onclick = () => navigate(button.dataset.tab);
 });
 $('#all').onclick = () => navigate('people');
-for (const el of document.querySelectorAll('#days,#filters select')) el.onchange = () => load();
+for (const el of document.querySelectorAll('#filters select')) el.onchange = () => load();
 search.oninput = () => {
   controller?.abort();
   clearTimeout(timer);
