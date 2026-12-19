@@ -81,7 +81,7 @@ function problem(status) {
 }
 
 function syncBack() {
-  if (step || modal.open || !account.hidden) back?.show();
+  if (step || modal.open || main.hidden) back?.show();
   else back?.hide();
 }
 
@@ -100,6 +100,7 @@ function about() {
 
 function help() {
   sheet(helpTitle(),
+    button(ui.guide,openGuide,'square-terminal'),
     button(ui.connectBot,()=>go(1),'link-2'),
     button(ui.pinChat,()=>go(2),'pin'),
     button(profileTitle(),()=>{modal.close();profile();},'user-round'),
@@ -246,9 +247,16 @@ function showPage() {
   const active=location.hash==='#profile';
   if (modal.open) modal.close();
   account.hidden=!active;
-  $('main').hidden=active;
+  const commands=location.hash==='#commands';
+  guide.hidden=!commands;
+  main.hidden=active || commands;
   $('#profile').hidden=active;
+  $('#openGuide').hidden=commands;
   document.title=active?profileTitle()+' · Darkvion':'Darkvion';
+  if (commands) {
+    $('#query').value='';
+    renderGuide();
+  }
   if (active) {
     account.scrollTop=0;
     profileCard();
@@ -319,7 +327,6 @@ function connect(content) {
 function render(direction=0) {
   document.documentElement.lang=en?'en':'ru';
   ui=messages[document.documentElement.lang];
-  document.body.dataset.step=step;
   const slides=[
     ['send',ui.intro,ui.welcome,' '+ui.to+' '],
     ['link-2',ui.connection,ui.connect,' '],
@@ -336,13 +343,7 @@ function render(direction=0) {
   const heading=node('h1',title);
   if (step===3) heading.append(node('span',suffix));
   else if (suffix) heading.append(suffix,node('span','Darkvion'));
-  // Let the shield scroll with long plan cards while navigation stays in view.
-  const scene=$('.scene');
-  if (step===3) content.replaceChildren(scene,kicker,heading);
-  else {
-    if (scene.parentElement===content) main.prepend(scene);
-    content.replaceChildren(kicker,heading);
-  }
+  content.replaceChildren(kicker,heading);
   content.scrollTop=0;
   if (step===0) {
     const aboutButton=button(aboutTitle(),about,'info','');
@@ -362,6 +363,7 @@ function render(direction=0) {
     if (i===step) dot.setAttribute('aria-current','step');
     return dot;
   }));
+  $('#openGuide span').textContent=$('#openGuide').ariaLabel=ui.guide;
   $('#help span').textContent=$('#help').ariaLabel=helpTitle();
   $('#profile span').textContent=$('#profile').ariaLabel=profileTitle();
   $('#close').ariaLabel=ui.close;
@@ -384,7 +386,7 @@ function go(index) {
   if (index===4) index=0;
   if (index<0 || index>3) return;
   if (modal.open) modal.close();
-  if (!account.hidden) {
+  if (main.hidden) {
     history.replaceState(null,'',location.pathname+location.search);
     showPage();
   }
@@ -397,7 +399,7 @@ function go(index) {
 
 function previous() {
   if (modal.open) modal.close();
-  else if (!account.hidden) {
+  else if (main.hidden) {
     if (history.state?.fromSlides) history.back();
     else go(step);
   } else go(step-1);
@@ -406,6 +408,8 @@ function previous() {
 $('#home').onclick=()=>go(0);
 $('#next').onclick=()=>go(step+1);
 $('#prev').onclick=previous;
+$('#openGuide').onclick=openGuide;
+$('#leaveGuide').onclick=previous;
 $('#help').onclick=help;
 $('#profile').onclick=profile;
 $('#leaveAccount').onclick=previous;
@@ -415,7 +419,7 @@ modal.onclose=()=>{notice.textContent='';syncBack();};
 back?.onClick(previous);
 document.onkeydown=event=>{
   if (modal.open) return;
-  if (!account.hidden) {
+  if (main.hidden) {
     if (event.key==='Escape') previous();
     return;
   }
@@ -475,6 +479,7 @@ if (tg?.initData) {
   }).catch(error=>{errorStatus=error.message;}).finally(()=>{
     pending=false;
     if (!account.hidden) profileCard();
+    if (!guide.hidden) renderGuide();
   });
 }
 showPage();
