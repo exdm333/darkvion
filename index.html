@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darkvion — руководство разработчика</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--box:#1c1c23;--ink:#f7f6fb;--text:#cccbd4;--dim:#a09eae;--line:#2c2b34;--red:#ff6677;--left:272px;font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);overflow-wrap:anywhere}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit;background:transparent;border:none}
+button{cursor:pointer}
+button:hover,a:hover{color:var(--red)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+aside{position:fixed;inset:0 auto 0 0;width:var(--left);background:#15151b;border-right:1px solid var(--line);overflow:auto;padding:18px 16px 40px;scrollbar-width:thin;z-index:4}
+.logo{display:flex;align-items:center;font-size:22px;font-weight:750;letter-spacing:-.8px;color:white;gap:10px;padding:0 10px 16px}
+.logo svg{color:#ff435d;width:30px;height:34px;stroke-width:2.1}
+small,.eyebrow{display:block;color:var(--dim);font:bold 11px/1.5 system-ui;letter-spacing:1.4px;text-transform:uppercase}
+nav small{margin:20px 11px 6px}
+nav a{font-size:14px;padding:7px 10px;display:flex;align-items:center;gap:10px;border-radius:9px;transition:background .2s}
+nav span{font:12px monospace;color:#8f8c9f}
+nav a.current{color:#ff95a2;background:#ff42581c}
+nav .current span{color:var(--red)}
+header{height:68px;display:flex;align-items:center;gap:12px;position:sticky;top:0;background:#101014f7;border-bottom:1px solid var(--line);z-index:2;padding:0 4vw;margin-left:var(--left)}
+header button{display:flex;align-items:center;gap:7px;font-size:14px}
+label{display:flex;align-items:center;gap:10px;width:min(460px,70%);margin-right:auto;background:var(--box);color:var(--dim);border-radius:11px;padding:8px 13px}
+input{min-width:0;width:100%;font-size:15px;color:var(--ink);outline:none}
+label:focus-within{box-shadow:0 0 0 2px var(--red)}
+kbd{font:13px monospace;padding:3px 8px;background:#30303a;border-radius:5px}
+#progress{position:absolute;height:2px;left:0;bottom:-1px;background:var(--red)}
+#menu,#veil{display:none}
+main{margin-left:var(--left);padding:36px 5vw 90px}
+article{max-width:900px;margin:auto}
+#top,section{scroll-margin-top:88px}
+.hero{position:relative;isolation:isolate;border-radius:24px;padding:36px;background:radial-gradient(ellipse at 92% 70%,#722033,transparent 58%),linear-gradient(115deg,#231920,#30151f);overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(#ffbdc535 .9px,transparent 1px) 0 0/19px 19px;mask-image:linear-gradient(90deg,transparent 30%,black);z-index:-1}
+.hero svg{position:absolute;right:5%;top:50%;transform:translateY(-50%) rotate(9deg);width:22%;height:auto;color:#ff7284;filter:drop-shadow(0 18px 28px #ff123958);z-index:-1}
+.eyebrow,em{color:var(--red)}
+h1,h2,h3{color:var(--ink);letter-spacing:-.035em;line-height:1.2}
+h1{font-size:clamp(34px,4.2vw,56px);margin:14px 0}
+.hero p{margin:0;width:72%;color:#e1cdd4}
+.links{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0 0}
+.links a{background:var(--box);padding:9px 14px;border-radius:10px;font-size:14px;font-weight:550}
+.links a:first-child{background:#e42c46;color:white}
+.links a:hover{filter:brightness(1.2)}
+h2{font-size:clamp(25px,3vw,34px);margin:0 0 20px}
+h2 a{display:flex;gap:14px;align-items:center}
+em{display:inline-block;font:600 16px monospace;letter-spacing:0;padding:9px 10px;border-radius:10px;background:#fb3d591a}
+section{margin-top:42px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+h3{margin:30px 0 12px;font-size:21px}
+p{margin:12px 0}
+code,pre{font:14px/1.7 Consolas,"Liberation Mono",monospace}
+p code,.warning code,.check code{color:#ff9eaa;background:#ff435614;padding:2px 5px;border-radius:5px}
+figure,.matrix{overflow:hidden;margin:18px 0;border-radius:14px;background:#19191f;border:1px solid var(--line)}
+figcaption{padding:9px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--dim)}
+figcaption button{background:#2b2b35;color:#e3e1ea;border-radius:7px;padding:4px 10px}
+pre{margin:0;padding:16px 18px;overflow:auto;background:#0b0c10;color:#e6e5ed;tab-size:4;scrollbar-width:thin}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.55}
+th,td{text-align:left;padding:12px 15px;vertical-align:top}
+th{background:#23232b;color:#f2effa}
+td{border-top:1px solid var(--line)}
+td:first-child{width:32%;color:#ff9ba9;font-weight:550}
+.warning,.check{padding:15px 19px;background:#ffb8590c;border-radius:12px;margin:18px 0;font-size:15px}
+.warning b,.check b{display:block;color:#ffbe72}
+.check{background:#48d6a00d}.check b{color:#66ddb4}
+#result{color:var(--dim)}
+footer{color:var(--dim);font-size:14px;padding-top:24px}
+footer a{color:var(--red)}
+[hidden]{display:none!important}
+@media(max-width:940px){
+aside{transform:translateX(-101%);transition:transform .22s;visibility:hidden}
+.open aside{transform:none;visibility:visible}
+.open #veil{display:block;position:fixed;inset:0;background:#050508a8;z-index:3}
+#menu{display:flex}
+main,header{margin-left:0}
+main{padding:20px 4vw 60px}
+header{height:60px}
+}
+@media(max-width:600px){
+body{font-size:15px}
+.hero{padding:24px 18px}
+.hero p{width:auto;font-size:14px}
+.hero svg{width:95px;top:52px;right:2%}
+.eyebrow{font-size:9px;letter-spacing:1px}
+.links a{font-size:13px;padding:7px 10px}
+kbd,header button span{display:none}
+label{width:auto;flex:1;min-width:0}
+table{font-size:13px}
+td,th{padding:10px 8px}
+pre,code{font-size:13px}
+h2{font-size:23px}
+h3{font-size:19px}
+section{margin-top:30px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+aside,header,.links,figcaption button,#result,.hero svg{display:none!important}
+main{margin:0;padding:0}
+body,body *{background:white!important;color:#111!important;border-color:#ccc!important}
+section,#intro{display:block!important}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+figure,tr,.warning,.check{break-inside:avoid}
+h2,h3{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<aside id="toc"><a class="logo" href="#top"><svg viewBox="0 0 24 24"><path d="M12 2 21 6v6q0 7-9 10-9-3-9-10V6Z M12 2v20"/></svg>Darkvion</a>
+<nav><small>Первые шаги</small>
+<a href="#start"><span>01</span>Запуск на Windows</a>
+<a href="#env"><span>02</span>Переменные .env</a>
+<a href="#https"><span>03</span>Telegram и HTTPS</a>
+<a href="#run"><span>04</span>Перезапуск и обновление</a>
+<a href="#host"><span>05</span>Развёртывание на VPS</a>
+<small>Устройство проекта</small>
+<a href="#map"><span>06</span>Карта кода</a>
+<a href="#web"><span>07</span>Правки в WebApp</a>
+<a href="#pages"><span>08</span>Новые страницы</a>
+<a href="#api"><span>09</span>Данные и права доступа</a>
+<a href="#admin"><span>10</span>Админка и диалоги</a>
+<small>Разработка</small>
+<a href="#bot"><span>11</span>Команды и события</a>
+<a href="#db"><span>12</span>База и миграции</a>
+<a href="#pay"><span>13</span>Premium и платежи</a>
+<small>Проверка и выпуск</small>
+<a href="#git"><span>14</span>Тесты и GitHub</a>
+<a href="#errors"><span>15</span>Диагностика</a></nav></aside>
+<div id="veil"></div>
+<header>
+<button id="menu" aria-label="Оглавление" aria-controls="toc" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h12"/></svg></button>
+<label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Поиск по руководству" placeholder="Поиск по главам"><kbd>/</kbd></label>
+<button id="print" aria-label="Печать или сохранение в PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/></svg><span>Печать / PDF</span></button>
+<div id="progress"></div>
+</header>
+<main id="top"><article>
+<div id="intro">
+<div class="hero">
+<svg viewBox="0 0 120 132" aria-hidden="true"><defs><linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#ff97a8"/><stop offset=".4" stop-color="#f22c49"/><stop offset="1" stop-color="#73071e"/></linearGradient></defs>
+<path d="M60 4 Q90 20 112 22V61Q112 104 60 128Q8 104 8 61V22Q30 20 60 4Z" fill="url(#glass)"/>
+<path d="M60 4V128Q112 104 112 61V22Q90 20 60 4" fill="#650522" opacity=".27" stroke="none"/>
+<path d="m44 48-17 16 17 16m32-32 17 16-17 16M66 41 54 87" stroke="#670f26" stroke-width="7"/></svg>
+<div class="eyebrow">Руководство разработчика</div>
+<h1>Darkvion</h1>
+<p>От первого запуска до своей функции. 15 глав с примерами из кода бота, обоих WebApp и платёжного сервиса.</p></div>
+<div class="links"><a href="#start">Быстрый старт</a><a href="#run">Перезапуск</a><a href="#pages">Новая страница</a><a href="#api">API</a><a href="#pay">Платежи</a><a href="#errors">Ошибки</a></div>
+</div>
+<div id="result" role="status" hidden></div>
+<section id="start"><h2><a href="#start"><em>01</em>Запуск на Windows</a></h2>
+<p>Сценарий рассчитан на Windows 10/11, обычную командную строку CMD и папку <code>D:\darkvion</code>. На первом проходе добейся ответа на <code>/start</code>, затем подключи публичный адрес. Для опытов заведи отдельного бота у @BotFather и отдельную базу.</p>
+<h3>1. Подготовь инструменты</h3>
+<p>Установи Git for Windows и Docker Desktop с движком Linux (WSL 2). Открой Docker Desktop и дождись готовности. В новом окне CMD проверь версии. У Docker должны отвечать и Client, и Server.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>git --version
+docker version
+docker compose version</code></pre></figure>
+<p>GNU Make даёт короткие имена командам из <code>Makefile</code>. При наличии winget выполни <code>winget install --id GnuWin32.Make -e</code>, заново открой терминал и проверь <code>make --version</code>. Если команда не найдена, добавь папку с make.exe в PATH или воспользуйся вариантом без Make ниже. Python, Poetry и PostgreSQL для запуска в Docker на ПК устанавливать не нужно.</p>
+<h3>2. Получи код</h3>
+<p>Если проекта ещё нет, клонируй его один раз. Для закрытого репозитория войди в GitHub через запрос Git Credential Manager.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>cd /d D:\
+git clone https://github.com/exdm333/darkvion.git
+cd darkvion</code></pre></figure>
+<p>Если папка уже есть, сначала проверь ветку и свои правки. Следующая последовательность рассчитана на чистую ветку main. Если видишь изменения, сначала сохрани их в своей ветке по инструкции в разделе «Git».</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>cd /d D:\darkvion
+git status -sb
+git pull --ff-only origin main</code></pre></figure>
+<h3>3. Создай настройки</h3>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>if not exist .env copy .env.example .env
+notepad .env</code></pre></figure>
+<p>Заполни значения по следующей главе. Сохрани файл именно как <code>.env</code>. Включи показ расширений в Проводнике, чтобы обнаружить случайный .txt. Вернись сюда после сохранения.</p>
+<h3>4. Собери проект и создай таблицы</h3>
+<figure><figcaption>Make<button type="button">Копировать</button></figcaption><pre><code>make check
+make setup
+make ps</code></pre></figure>
+<p>Эквивалент без Make. Выполняй команды по одной. Если миграция завершилась ошибкой, сначала выясни причину.</p>
+<figure><figcaption>Docker Compose<button type="button">Копировать</button></figcaption><pre><code>docker compose config --quiet
+docker compose build
+docker compose run --rm -T bot python -m alembic upgrade head
+docker compose up -d --wait
+docker compose ps --all</code></pre></figure>
+<p>При первой сборке Docker скачает слои и зависимости. У database и redis ожидай healthy, у bot и panel — Up. Статус Up сам по себе ещё не подтверждает связь с Telegram.</p>
+<figure><figcaption>Проверка<button type="button">Копировать</button></figcaption><pre><code>curl.exe -I http://127.0.0.1:8080/app
+docker compose logs --tail=40 bot panel</code></pre></figure>
+<div class="check"><b>Проверка</b>Открой http://127.0.0.1:8080/app в браузере. Ожидается HTTP 200 и первый слайд. Напиши боту /start. Если он ответил, переходи к настройке HTTPS. Для профиля и админских данных нужен запуск из Telegram.</div>
+</section>
+<section id="env"><h2><a href="#env"><em>02</em>Переменные .env</a></h2>
+<p><code>app/core/config.py</code> читает параметры через Pydantic Settings. Compose передаёт их в bot и panel, а также подставляет отдельные значения в настройки PostgreSQL и Redis. В двух контейнерах должен быть один и тот же токен бота. Ниже шаблон для новой базы. Замени все значения в угловых скобках вместе со скобками.</p>
+<figure><figcaption>.env<button type="button">Копировать</button></figcaption><pre><code>BOT_TOKEN=&lt;токен от BotFather&gt;
+OWNER_ID=&lt;твой числовой Telegram ID&gt;
+ADMIN_WEBAPP_URL=
+CRYPTO_PAY_TOKEN=
+
+DATABASE_SCHEME=postgresql+asyncpg
+DATABASE_USERNAME=darkvion
+DATABASE_PASSWORD=&lt;случайный пароль базы&gt;
+DATABASE_HOST=database
+DATABASE_PORT=5432
+DATABASE_NAME=darkvion
+
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_DB=0
+REDIS_PASSWORD=&lt;другой случайный пароль&gt;
+DEFAULT_LOCALE=ru</code></pre></figure>
+<div class="matrix"><table><thead>
+<tr><th>Параметр</th><th>Как выбрать значение</th></tr>
+</thead><tbody>
+<tr><td>BOT_TOKEN</td><td>@BotFather → /newbot или /mybots → API Token. При утечке отзови токен и пересоздай bot и panel. Сама замена токена миграции не требует.</td></tr>
+<tr><td>OWNER_ID</td><td>ID личного аккаунта владельца, без @. Его можно узнать через /id у запущенного бота. Если сначала поставил 0 для теста, затем укажи настоящий ID и обнови контейнеры.</td></tr>
+<tr><td>ADMIN_WEBAPP_URL</td><td>Полная публичная ссылка на админку, например https://bot.example.com/admin. При пустом значении кнопка WebApp не появится. Для пользовательской кнопки код заменяет путь на /app.</td></tr>
+<tr><td>CRYPTO_PAY_TOKEN</td><td>Только токен приложения Crypto Pay. Пустое значение выключает внешнюю оплату. Для Stars он не нужен.</td></tr>
+<tr><td>DATABASE_*</td><td>Внутри сети Docker база доступна как database:5432. На первом запуске имя пользователя, пароль и имя базы определяют начальную конфигурацию тома. При существующем томе сохраняй исходные значения.</td></tr>
+<tr><td>REDIS_*</td><td>Адрес redis:6379 и индекс 0 подходят стандартной конфигурации. Redis хранит временные состояния и кэш подключений.</td></tr>
+<tr><td>DEFAULT_LOCALE</td><td>ru или en. У конкретного пользователя свой язык в users.language_code.</td></tr>
+</tbody></table></div>
+<div class="warning"><b>Важно</b>Для паролей удобно взять два разных случайных значения длиной от 32 букв и цифр. Значения 0 из .env.example — заглушки. Никогда не загружай .env, дампы, токены, Telegram initData и личные переписки в GitHub. Команда docker compose config без --quiet может вывести секреты.</div>
+</section>
+<section id="https"><h2><a href="#https"><em>03</em>Telegram и HTTPS</a></h2>
+<h3>Локальный тест через ngrok</h3>
+<p>Установи ngrok, авторизуйся командой из своего кабинета ngrok и оставь процесс в отдельном терминале. Локальный сервер принимает обычный HTTP. HTTPS обеспечивает туннель.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>ngrok http http://127.0.0.1:8080</code></pre></figure>
+<p>Скопируй HTTPS-часть строки Forwarding до стрелки. Например, для https://demo.ngrok-free.dev запиши в .env <code>ADMIN_WEBAPP_URL=https://demo.ngrok-free.dev/admin</code>. Пересоздай оба процесса и запроси новые кнопки. Старые сообщения содержат старый адрес.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose up -d --force-recreate bot panel</code></pre></figure>
+<div class="matrix"><table><thead>
+<tr><th>Что отправить боту</th><th>Что должно произойти</th></tr>
+</thead><tbody>
+<tr><td>/start</td><td>Регистрация через app/handlers/user/start.py и приветствие.</td></tr>
+<tr><td>/app</td><td>Кнопка для /app. Открой её в личке с ботом. На странице профиля проверь имя и ID.</td></tr>
+<tr><td>/admin</td><td>Кнопка для ADMIN_WEBAPP_URL. Срабатывает только в личке с аккаунта OWNER_ID.</td></tr>
+<tr><td>/paysupport</td><td>Контакт владельца для вопросов оплаты. Проверь, что Telegram разрешает открыть его профиль.</td></tr>
+</tbody></table></div>
+<p>Один домен обслуживает оба Mini App и отдельную страницу /premium. Если в Telegram зависает Visit Site бесплатного ngrok, проверь запросы на http://127.0.0.1:4040. Промежуточная страница появляется ещё до запроса к приложению. Для стабильной работы используй свой домен или другой HTTPS-туннель.</p>
+<figure><figcaption>Альтернатива при установленном cloudflared<button type="button">Копировать</button></figcaption><pre><code>cloudflared tunnel --protocol http2 --url http://127.0.0.1:8080</code></pre></figure>
+<p>В выводе ищи https://…trycloudflare.com. Пока туннель нужен, окно должно оставаться открытым. При смене адреса обнови .env, кнопки, домен Telegram Login и webhook Crypto Pay, если используешь его.</p>
+<h3>Подключи чаты</h3>
+<p>Разреши Business Mode для бота в @BotFather. В настройках личного Telegram открой автоматизацию чатов или Telegram Business → чат-боты. Подключи бота по username, выбери тестовый диалог и предоставь нужные права управления сообщениями. Названия зависят от клиента и доступных функций аккаунта. Ссылка tg://settings/edit лишь открывает настройки.</p>
+<div class="warning"><b>Важно</b>Сообщения выбранных диалогов сохраняются. Владелец сервиса может читать их через админку. До подключения получи согласие участников. Не используй реальные переписки в тестах.</div>
+</section>
+<section id="run"><h2><a href="#run"><em>04</em>Перезапуск и обновление</a></h2>
+<p>Открой терминал в папке с docker-compose.yml. Выбери одну строку по ситуации. Простой restart запускает тот же контейнер с прежним кодом и окружением.</p>
+<div class="matrix"><table><thead>
+<tr><th>Что изменилось</th><th>Команда</th><th>Результат</th></tr>
+</thead><tbody>
+<tr><td>Ничего, бот завис</td><td>docker compose restart bot</td><td>Остальные сервисы продолжают работу</td></tr>
+<tr><td>Нужно перезапустить всё</td><td>make restart</td><td>Прерываются также подключения к БД и Redis</td></tr>
+<tr><td>После make stop</td><td>make up</td><td>Возобновляет сервисы</td></tr>
+<tr><td>HTML, CSS, JS или Python панели</td><td>docker compose up -d --build panel</td><td>Новый образ панели</td></tr>
+<tr><td>Только обработчики бота</td><td>docker compose up -d --build bot</td><td>Новый образ бота</td></tr>
+<tr><td>Общие файлы, без миграций</td><td>make deploy</td><td>Сборка bot и panel</td></tr>
+<tr><td>Токен или ссылка .env</td><td>docker compose up -d --force-recreate bot panel</td><td>Новые переменные окружения</td></tr>
+<tr><td>Появились миграции или не уверен</td><td>make setup</td><td>Сборка, upgrade head, запуск с ожиданием</td></tr>
+<tr><td>Остановить временно</td><td>make stop</td><td>Контейнеры остаются</td></tr>
+<tr><td>Убрать контейнеры</td><td>make down</td><td>Стандартные именованные тома сохраняются</td></tr>
+</tbody></table></div>
+<div class="warning"><b>Важно</b>make destroy с подтверждением и docker compose down -v удаляют тома с данными. Для обычного обновления они не нужны. Не меняй имя папки проекта или Compose project name без плана переноса томов.</div>
+<h3>Обычное обновление с GitHub</h3>
+<p>Проверь чистую main и прочитай изменения. Перед миграцией важной базы сделай резервную копию. При несовместимой схеме останови bot и panel на время обновления и предупреди пользователей.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>git status -sb
+git pull --ff-only origin main
+make setup
+make migration-current
+docker compose logs --tail=50 bot panel</code></pre></figure>
+<p>Для непрерывного просмотра есть <code>make logs n=100</code>, <code>make logs-bot</code>, <code>make logs-panel</code>, <code>make logs-database</code> и <code>make logs-redis</code>. Ctrl+C завершает просмотр логов. Контейнеры в фоновом режиме остаются запущенными.</p>
+</section>
+<section id="host"><h2><a href="#host"><em>05</em>Развёртывание на VPS</a></h2>
+<p>Подойдёт Linux-сервер с Docker Engine, Compose v2, Git и GNU Make. Направь DNS-запись A на IP сервера. Добавляй AAAA только при рабочем IPv6. Разреши вход на 80 и 443, сохрани доступ к SSH. Базу, Redis и порт 8080 наружу не открывай.</p>
+<figure><figcaption>Linux · от пользователя с доступом к Docker<button type="button">Копировать</button></figcaption><pre><code>git clone https://github.com/exdm333/darkvion.git
+cd darkvion
+make env
+chmod 600 .env
+nano .env
+make check
+make setup
+curl -I http://127.0.0.1:8080/app</code></pre></figure>
+<p>В .env укажи настоящий https://bot.example.com/admin. Пример для Caddy, установленного на самом хосте как системная служба. Замени домен и добавь блок в /etc/caddy/Caddyfile, сохранив другие сайты. Сертификат Caddy получает автоматически при доступном домене и портах.</p>
+<figure><figcaption>Caddyfile<button type="button">Копировать</button></figcaption><pre><code>bot.example.com {
+    reverse_proxy 127.0.0.1:8080
+}</code></pre></figure>
+<figure><figcaption>Linux<button type="button">Копировать</button></figcaption><pre><code>sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl -I https://bot.example.com/app
+curl -i https://bot.example.com/api/me</code></pre></figure>
+<p>У /app ожидается 200, у /api/me без подписи — 401. Если прокси сам в контейнере, его localhost указывает на него самого. Подключи его к общей сети и используй panel:8080. Не кэшируй /api/*, передавай заголовки и тело webhook без изменения.</p>
+<div class="warning"><b>Важно</b>Один BOT_TOKEN должен обслуживать один процесс polling. Перед запуском на сервере останови локального бота или используй другой токен. Для переноса существующих данных отдельно перенеси PostgreSQL. Git передаёт код, база и .env остаются на старой машине.</div>
+</section>
+<section id="map"><h2><a href="#map"><em>06</em>Карта кода</a></h2>
+<p>У Darkvion два независимых процесса Python. Bot получает события Telegram через long polling. Panel принимает HTTP-запросы от браузера. Они обмениваются данными через общую PostgreSQL. Если bot выключен, страница всё ещё может открываться, но подтверждения Stars перестанут обрабатываться.</p>
+<div class="matrix"><table><thead>
+<tr><th>Путь от корня</th><th>За что отвечает</th></tr>
+</thead><tbody>
+<tr><td>docker-compose.yml</td><td>Четыре сервиса, сеть, порты и тома. PostgreSQL 17, Redis 8, bot, panel.</td></tr>
+<tr><td>Dockerfile</td><td>Двухэтапная сборка. Python 3.12, Poetry 2.5.1, зависимости из pyproject.toml и poetry.lock. Исходники app копируются в образ.</td></tr>
+<tr><td>Makefile</td><td>Короткие команды для Docker. В Windows используется cmd.exe. В рецептах Make нужен настоящий символ табуляции.</td></tr>
+<tr><td>app/main.py</td><td>Создание Bot и Dispatcher, RedisStorage, middleware, локализация, регистрация роутеров, запуск polling. При старте снимает webhook самого Telegram с сохранением ожидающих обновлений.</td></tr>
+<tr><td>app/handlers/routers.py</td><td>Порядок обработки. Узкий обработчик размещай перед общим, иначе общий может принять событие раньше.</td></tr>
+<tr><td>app/handlers/user/ и admin/</td><td>Команды пользователей, кнопки, настройки, платежи и административный вход.</td></tr>
+<tr><td>app/handlers/bc_events/</td><td>События подключённых личных диалогов. Новые, отредактированные, удалённые сообщения и команды.</td></tr>
+<tr><td>app/middlewares/di.py</td><td>На событие создаёт сессию БД, передаёт репозитории в обработчик, обновляет активность, фиксирует изменения. Здесь же ограничения и исключения для оплаты.</td></tr>
+<tr><td>app/ui/, keyboards/, callbacks/</td><td>Представление ответов бота, клавиатуры и данные нажатий. Для текстов смотри app/locales/ru и en.</td></tr>
+<tr><td>app/database/</td><td>base.py содержит общие поля, session.py создаёт пул, models описывают таблицы, repositories выполняют повторяющиеся запросы.</td></tr>
+<tr><td>app/panel/__main__.py</td><td>aiohttp, проверка Telegram, HTTP-маршруты, статистика, настройки и профили. Ищи create_app().</td></tr>
+<tr><td>app/panel/static/</td><td>Обычные HTML, CSS и JavaScript без этапа npm build. Здесь два интерфейса Telegram и магазин.</td></tr>
+<tr><td>app/premium.py и app/panel/billing.py</td><td>Цены, сроки, активация, счета, проверка внешней оплаты и отчёты.</td></tr>
+<tr><td>migrations/versions/ и tests/</td><td>История схемы PostgreSQL и проверки поведения.</td></tr>
+</tbody></table></div>
+<h3>Как читать незнакомую функцию</h3>
+<p>Открой корень в VS Code. Найди видимую надпись через Ctrl+Shift+F. Затем ищи имя функции, обработчик клика, путь fetch и его регистрацию в create_app(). В Python посмотри select или update и открой соответствующую модель. Этот маршрут работает в обе стороны.</p>
+<figure><figcaption>Поиск в Git · без дополнительных инструментов<button type="button">Копировать</button></figcaption><pre><code>git grep -n &quot;profileCard&quot; -- app
+git grep -n &quot;notify_on_edit&quot; -- app
+git grep -n &quot;create_invoice_link&quot; -- app</code></pre></figure>
+</section>
+<section id="web"><h2><a href="#web"><em>07</em>Правки в WebApp</a></h2>
+<div class="matrix"><table><thead>
+<tr><th>Адрес</th><th>Разметка</th><th>Логика и стили</th></tr>
+</thead><tbody>
+<tr><td>/app и /app/</td><td>app.html</td><td>app.js, premium.js, app.css</td></tr>
+<tr><td>/app#profile</td><td>article#account в app.html</td><td>showPage(), profileCard(), openSettings() в app.js</td></tr>
+<tr><td>/admin и /</td><td>index.html внутри app/panel/static</td><td>panel.js, style.css</td></tr>
+<tr><td>/premium</td><td>store.html</td><td>store.js, app.css и локальные стили магазина</td></tr>
+<tr><td>index.html в корне</td><td>Этот справочник</td><td>Открывается с диска, в образ приложения не копируется</td></tr>
+</tbody></table></div>
+<p>Все файлы первых четырёх строк лежат в app/panel/static/. Открывай пользовательскую страницу через /app. Сервер при импорте собирает USER_PAGE, заменяет комментарии lucide и plans на символы и JSON тарифов. Если открыть app.html напрямую, эта подстановка не произойдёт.</p>
+<h3>Первая правка за пять минут</h3>
+<p>В app.js найди функцию render() и внутри неё текст «Добро пожаловать». Замени обе версии в t(). Первое значение русское, второе английское. Сохрани файл в UTF-8. Для изменения только заголовка первого слайда добавь в конец app.css правило ниже. Нумерация step начинается с нуля.</p>
+<figure><figcaption>app.css<button type="button">Копировать</button></figcaption><pre><code>body[data-step=&quot;0&quot;] h1 span {
+  color: #ff6578;
+  letter-spacing: -.04em;
+}</code></pre></figure>
+<p>В app.html увеличь ?v= у изменённых внешних файлов, например app.js?v=6 → app.js?v=7. Если меняешь общий app.css, проверь также store.html. Выполни пересборку и заново открой Mini App.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose up -d --build panel
+curl.exe -I http://127.0.0.1:8080/app</code></pre></figure>
+<h3>Кнопки, иконки и анимация</h3>
+<p>В app.js функция node(tag,text,cls) создаёт DOM-элемент и записывает текст через textContent. button(label,action,symbol,cls) связывает кнопку с функцией. sheet(title,...items) открывает общий dialog. toast(text) выводит короткое подтверждение. Вставь пример в ветку step===0 после заполнения content.</p>
+<figure><figcaption>app.js · внутри render()<button type="button">Копировать</button></figcaption><pre><code>content.append(button(t(&#x27;Подсказка&#x27;,&#x27;Tip&#x27;), () =&gt; {
+  sheet(t(&#x27;Управление&#x27;,&#x27;Controls&#x27;),
+    node(&#x27;p&#x27;,t(&#x27;Листайте влево, чтобы продолжить.&#x27;,&#x27;Swipe left to continue.&#x27;)));
+}, &#x27;info&#x27;, &#x27;details&#x27;));</code></pre></figure>
+<p>Иконки находятся в icons.svg. Возьми геометрию Lucide из SVG, оберни внутренние path в symbol с уникальным id и viewBox=&quot;0 0 24 24&quot;. Сохрани лицензию. Пользовательский drawIcon копирует элементы из шаблона, админский icon использует ссылку /static/icons.svg#id.</p>
+<p>Щит находится в app.html. Один #engraving рисуется несколько раз с разными смещениями и цветами для эффекта гравировки. app.js задаёт pathLength и анимирует strokeDasharray. В app.css ищи .crest, .shine, .orbit и @keyframes. Для плавности меняй transform и opacity. Сохраняй prefers-reduced-motion и проверяй высоту на узких экранах.</p>
+</section>
+<section id="pages"><h2><a href="#pages"><em>08</em>Новые страницы</a></h2>
+<h3>Вариант A · пятый слайд</h3>
+<p>Добавим «Помощь» после Premium. Порядок важен. У Premium сохранится индекс 3, поэтому go(3) из профиля и проверки step===3 в premium.js продолжат работать. Все правки в этом примере относятся к app/panel/static/app.js.</p>
+<p>1. В render() в массиве slides поставь запятую после строки crown и допиши последнюю строку перед закрывающей скобкой массива. circle-help уже есть в icons.svg.</p>
+<figure><figcaption>JavaScript · элемент массива<button type="button">Копировать</button></figcaption><pre><code>[&#x27;circle-help&#x27;,t(&#x27;Помощь&#x27;,&#x27;Help&#x27;),t(&#x27;Остались вопросы?&#x27;,&#x27;Questions?&#x27;)]</code></pre></figure>
+<p>2. Найди последнюю ветку с showPlans(content). Замени её целиком, начиная с закрывающей скобки предыдущей ветки. Убедись, что код построения nav идёт сразу после фрагмента.</p>
+<figure><figcaption>JavaScript · конец выбора содержимого<button type="button">Копировать</button></figcaption><pre><code>} else if (step===3) {
+  showPlans(content);
+} else {
+  content.append(
+    node(&#x27;p&#x27;,t(&#x27;Откройте справку по подключению.&#x27;,&#x27;Get connection help.&#x27;)),
+    button(t(&#x27;Справка&#x27;,&#x27;Help&#x27;),help,&#x27;circle-help&#x27;,&#x27;details&#x27;)
+  );
+}</code></pre></figure>
+<p>3. В render() замени строку kicker.prepend и строку с текстом кнопки #next следующими выражениями на их прежних местах. Оставь специальную обработку заголовка Premium в step===3.</p>
+<figure><figcaption>JavaScript · номер и подпись<button type="button">Копировать</button></figcaption><pre><code>kicker.prepend(node(&#x27;span&#x27;,String(step+1).padStart(2,&#x27;0&#x27;)+&#x27; / &#x27;+String(slides.length).padStart(2,&#x27;0&#x27;)));
+
+$(&#x27;#next span&#x27;).textContent=step===slides.length-1
+  ? t(&#x27;В начало&#x27;,&#x27;Start over&#x27;)
+  : step ? t(&#x27;Далее&#x27;,&#x27;Next&#x27;) : t(&#x27;Как подключить&#x27;,&#x27;How to connect&#x27;);</code></pre></figure>
+<p>4. В go(index) замени первые две проверки index===4 и index&gt;3. После render() количество точек всегда равно количеству слайдов.</p>
+<figure><figcaption>JavaScript · начало go<button type="button">Копировать</button></figcaption><pre><code>const count=$(&#x27;nav&#x27;).childElementCount;
+if (index===count) index=0;
+if (index&lt;0 || index&gt;=count) return;</code></pre></figure>
+<div class="check"><b>Проверка</b>Пересобери panel. Должны появиться пять точек. Проверь переход 4 → 5 → 1, кнопки назад, свайп, стрелки клавиатуры, смену языка, открытие справки и переход из профиля на Premium. При вставке слайда в середину дополнительно пересмотри все числовые индексы и вызовы go().</div>
+<h3>Вариант B · отдельный адрес</h3>
+<p>Для самостоятельной публичной страницы создай app/panel/static/faq.html. Ниже минимальный рабочий файл. Он не получает профиль и не содержит секретов.</p>
+<figure><figcaption>faq.html<button type="button">Копировать</button></figcaption><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;ru&quot;&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Помощь Darkvion&lt;/title&gt;
+&lt;h1&gt;Как подключить бота?&lt;/h1&gt;
+&lt;p&gt;Откройте настройки Telegram и выберите автоматизацию чатов.&lt;/p&gt;
+&lt;a href=&quot;/app&quot;&gt;Вернуться в приложение&lt;/a&gt;
+&lt;/html&gt;</code></pre></figure>
+<p>В app/panel/__main__.py перед create_app() добавь обработчик. Затем внутри create_app() рядом с маршрутом /app до return app зарегистрируй его строкой из отдельного блока.</p>
+<figure><figcaption>Python · обработчик<button type="button">Копировать</button></figcaption><pre><code>async def faq(request: web.Request) -&gt; web.FileResponse:
+    return web.FileResponse(STATIC / &quot;faq.html&quot;)</code></pre></figure>
+<figure><figcaption>Python · регистрация внутри create_app<button type="button">Копировать</button></figcaption><pre><code>    app.router.add_get(&quot;/faq&quot;, faq)</code></pre></figure>
+<p>В существующую ветку render() можно добавить <code>content.append(button(&#x27;FAQ&#x27;,()=&gt;location.assign(&#x27;/faq&#x27;),&#x27;info&#x27;,&#x27;details&#x27;))</code>. После сборки проверь /faq в браузере. Для личных экранов удобнее оставить документ /app загруженным и переключать блоки как #profile. Фрагмент адреса после # читает JS. Сервер его не видит. При отдельной загрузке не рассчитывай на автоматический перенос initData.</p>
+<h3>Вариант C · новый раздел админки</h3>
+<p>В app/panel/static/index.html добавь внутрь nav#sections кнопку <code>&lt;button data-tab=&quot;manual&quot;&gt;Памятка&lt;/button&gt;</code>. Название попадёт в labels из текста кнопки. Помести рядом с блоком #project отдельный скрытый блок <code>&lt;section id=&quot;manual&quot; hidden&gt;Инструкция оператора&lt;/section&gt;</code>.</p>
+<p>В panel.js в load() рядом с переключением #project добавь <code>$(&#x27;#manual&#x27;).hidden = tab!==&#x27;manual&#x27;;</code>. В объект с подзаголовками добавь ключ manual. Перед условием tab===&#x27;display&#x27; внутри try добавь <code>if (tab===&#x27;manual&#x27;) { statusText.textContent=&#x27;&#x27;; return; }</code>. Это исключит запросы к чужим разделам. Стили задавай через #manual в style.css. Проверь возврат из раздела и мобильное меню.</p>
+</section>
+<section id="api"><h2><a href="#api"><em>09</em>Данные и права доступа</a></h2>
+<h3>Откуда приходит профиль</h3>
+<p>Telegram передаёт window.Telegram.WebApp.initData. В app.js функция profileRequest() отправляет строку в X-Telegram-Init-Data. В app/panel/__main__.py функция telegram_user_id() проверяет подпись токеном бота и время авторизации. Допустимый возраст — 1800 секунд, допуск вперёд — 30 секунд. Затем profile_user() ищет запись по users.telegram_id и проверяет ограничения.</p>
+<p>Ответ GET попадает в переменную me. profileCard() формирует карточку. Настройки вызывают save(), затем PATCH и Object.assign(me, ответ). Для аватара выполняется отдельный запрос. При 204 остаются инициалы. После истечения подписи закрой приложение и снова открой его из бота.</p>
+<div class="warning"><b>Важно</b>Никогда не принимай ID текущего пользователя, роль, сумму или признак оплаты на веру из JavaScript. initDataUnsafe подходит для подсказок интерфейсу. Доступ подтверждает сервер. Для административных методов authorize требует OWNER_ID даже при role=admin.</div>
+<h3>Справочник HTTP</h3>
+<p>GET читает данные, PATCH меняет разрешённые поля, POST создаёт счёт или принимает событие. Обозначения {uid}, {peer}, {mid} заменяй соответствующими идентификаторами. Все пути начинаются с /api.</p>
+<div class="matrix"><table><thead>
+<tr><th>Маршрут</th><th>Кто и что получает</th></tr>
+</thead><tbody>
+<tr><td>GET /api/me</td><td>Пользователь. Имя, username, Telegram ID, язык, уведомления, префикс, даты, число сохранённых сообщений и bot_username.</td></tr>
+<tr><td>PATCH /api/me</td><td>language_code ru/en, notify_on_delete и notify_on_edit как boolean, command_prefix как один видимый символ или null для сброса.</td></tr>
+<tr><td>GET /api/me/avatar</td><td>Собственное фото JPEG либо 204. Заголовок авторизации нужен и для картинок.</td></tr>
+<tr><td>GET /api/me/premium</td><td>Оплаченные действующие и будущие периоды plan, start, end. При отсутствии вернётся [].</td></tr>
+<tr><td>GET /api/me/premium/report</td><td>Только активный тариф. daily содержит пары из даты и количества. У Ultra есть hourly из 24 чисел.</td></tr>
+<tr><td>POST /api/me/premium/{plan}</td><td>Счёт Stars для Plus, Pro или Ultra. В ответе url.</td></tr>
+<tr><td>GET /api/users</td><td>Владелец. Поиск q, offset, scope=team, filter=blocked, allowed, admins или today, sort=activity, old или name. Ответ total, items, more. До 30 записей.</td></tr>
+<tr><td>PATCH /api/users/{uid}</td><td>Редактирование локального профиля. Имя, фамилия, username, role admin/user, язык, блокировка, уведомления. Защита владельца проверяется на сервере.</td></tr>
+<tr><td>GET /api/users/{uid}/avatar</td><td>Фото выбранного пользователя для админки.</td></tr>
+<tr><td>GET /api/users/{uid}/chats</td><td>Список диалогов по последней сохранённой записи. before ограничивает выдачу по внутреннему id.</td></tr>
+<tr><td>GET /api/users/{uid}/chats/{peer}</td><td>Сообщения конкретного диалога, пагинация before. peer — ID собеседника.</td></tr>
+<tr><td>GET /api/users/{uid}/chats/{peer}/{mid}/file</td><td>Вложение по ID записи. Для миниатюры добавь ?preview=1.</td></tr>
+<tr><td>GET /api/stats</td><td>days=1h, 3h, 6h, 12h, 1, 3, 7, 14, 30, 90, 180 или 365. date=YYYY-MM-DD имеет приоритет и даёт 24 часовых интервала UTC.</td></tr>
+<tr><td>GET и PATCH /api/settings</td><td>Глобальный maintenance_mode. Для изменения отправляй JSON с логическим значением.</td></tr>
+<tr><td>GET /api/store</td><td>Публичные тарифы и имя бота для сайта при включённом Crypto Pay.</td></tr>
+<tr><td>POST /api/store/{plan}</td><td>Подписанный объект Telegram Login Widget в JSON. В ответе ссылка на CryptoBot.</td></tr>
+<tr><td>POST /api/crypto/webhook</td><td>Уведомление от Crypto Pay с подписью. Браузер эту точку не вызывает.</td></tr>
+</tbody></table></div>
+<h3>Практика · добавить поле без миграции</h3>
+<p>Например, вывести дату изменения записи. Поле updated_at уже есть в app/database/base.py. В my_profile() после result[&quot;last_activity&quot;] добавь строку ниже. Новая информация попадёт и в GET, и в PATCH.</p>
+<figure><figcaption>Python · внутри блока сессии<button type="button">Копировать</button></figcaption><pre><code>result[&quot;updated_at&quot;] = user.updated_at.isoformat()</code></pre></figure>
+<p>В profileCard() ниже строки с last_activity, где уже определены time и detail, добавь отображение. Это дата любого обновления строки, включая активность. Для отдельной даты изменения настроек понадобится собственная колонка.</p>
+<figure><figcaption>app.js<button type="button">Копировать</button></figcaption><pre><code>if (me.updated_at) {
+  detail(&#x27;clock-3&#x27;,t(&#x27;Запись обновлена&#x27;,&#x27;Record updated&#x27;),
+         time.format(new Date(me.updated_at)));
+}</code></pre></figure>
+<p>При изменении формы ответа поправь тестовые объекты пользователя в tests/test_panel.py. Добавь updated_at с датой и проверку результата. Для новых редактируемых значений дополнительно опиши проверку типа и диапазона в PATCH. Одна лишь кнопка ничего в БД не запишет.</p>
+<h3>Практика · свой защищённый GET</h3>
+<p>Если данные тяжёлые, вынеси их в отдельный маршрут. Пример считает фотографии владельца в сохранённых сообщениях. Вставь функцию в app/panel/__main__.py до create_app(). Все показанные импорты уже есть в этом файле.</p>
+<figure><figcaption>Python<button type="button">Копировать</button></figcaption><pre><code>async def my_photos(request: web.Request) -&gt; web.Response:
+    uid = telegram_user_id(request.headers.get(&quot;X-Telegram-Init-Data&quot;, &quot;&quot;))
+    async with async_session() as session:
+        await profile_user(session, uid)
+        count = await session.scalar(
+            select(func.count()).select_from(Message).where(
+                Message.telegram_id == uid, Message.content_type == &quot;photo&quot;
+            )
+        )
+    return web.json_response({&quot;count&quot;: count}, headers={&quot;Cache-Control&quot;: &quot;no-store&quot;})</code></pre></figure>
+<p>Зарегистрируй <code>app.router.add_get(&quot;/api/me/photos&quot;, my_photos)</code> внутри create_app(). В app.js добавь функцию ниже, а в profileCard() после создания info вставь <code>info.append(button(t(&#x27;Фото&#x27;,&#x27;Photos&#x27;),showPhotos,&#x27;files&#x27;))</code>. Если запрос не удался, функция покажет сообщение через существующий problem().</p>
+<figure><figcaption>JavaScript<button type="button">Копировать</button></figcaption><pre><code>async function showPhotos() {
+  try {
+    const response = await fetch(&#x27;/api/me/photos&#x27;, {
+      headers: {&#x27;X-Telegram-Init-Data&#x27;: tg?.initData || &#x27;&#x27;}
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const data = await response.json();
+    toast(t(&#x27;Фотографий&#x27;,&#x27;Photos&#x27;) + &#x27; · &#x27; + data.count);
+  } catch (error) {
+    toast(problem(error.message));
+  }
+}</code></pre></figure>
+<div class="check"><b>Проверка</b>Проверь отсутствие подписи (401), блокировку (403), отсутствие профиля (404), техработы (503) и два разных тестовых аккаунта. У каждого должен быть свой счётчик. Для тестов подписанных запросов ориентируйся на signed() в tests/test_panel.py с подставным токеном.</div>
+</section>
+<section id="admin"><h2><a href="#admin"><em>10</em>Админка и диалоги</a></h2>
+<h3>Как устроены разделы</h3>
+<p>В panel.js navigate() меняет раздел, load() выбирает запросы и прерывает устаревшие через AbortController, request() подставляет /api/ и заголовки. При передаче своих headers сохрани ...headers, иначе потеряется авторизация. Данные посетителей вставляй через node и textContent, избегай innerHTML с пользовательским вводом.</p>
+<div class="matrix"><table><thead>
+<tr><th>Раздел</th><th>Где менять</th></tr>
+</thead><tbody>
+<tr><td>Статистика и аналитика</td><td>dashboard(), plot(), drawMessages(), prepareReport(). Серверная часть stats() и stats_window(). Выбор интервалов хранится в periods, выпадающий компонент называется picker().</td></tr>
+<tr><td>Пользователи и администраторы</td><td>row(), details(), controls() и edit_user(). Выдача команды использует scope=team. Изменения имени действуют только на данные проекта.</td></tr>
+<tr><td>Диалоги</td><td>conversation() получает страницы, messageBubble() строит пузырь и контекстное меню, formattedText() размечает текст, previewObserver() откладывает загрузку вложений.</td></tr>
+<tr><td>Настройки</td><td>GET/PATCH settings и SettingRepository. Режим техработ ограничивает интерфейс и обычные действия. Это не полная остановка обработчиков Business или платежей.</td></tr>
+<tr><td>Отображение</td><td>preferences() и applyPreferences(). В localStorage по ключу darkvion сохраняются motion, compact, period и showLeaders. Эти параметры локальны для устройства.</td></tr>
+</tbody></table></div>
+<h3>Почему графики могут расходиться</h3>
+<p>Регистрации считаются по User.created_at. График входящих фильтрует сообщения, в которых ID получателя совпадает с владельцем записи. Лидеры считаются по всем сохранённым сообщениям за период. stored отражает весь архив. В Premium отчёт ограничен конкретным аккаунтом, включает оба направления и использует UTC. При отсутствии событий daily может быть пустым, нули дорисовывает браузер.</p>
+<p>Чтобы добавить, например, 60 дней, добавь строку &quot;60&quot; в допустимые периоды stats_window(), запись в periods и соответствующие варианты периода по умолчанию в index.html админки. Для коротких окон WINDOWS хранит пару «число интервалов, длительность в минутах». Проверь выбранную дату отдельно.</p>
+<h3>Новый тип сообщения</h3>
+<p>Проследи путь от app/handlers/bc_events/new_messages.py к MessageRepository.save_message(), затем к app/panel/messages.py. Проверь поля message_data, добавь подпись в LABELS, извлечение данных в describe() и отрисовку в messageBubble(). Для вложений проверь download_file(), обработку отсутствующего файла и действие долгого нажатия. В БД может быть лишь ссылка Telegram на файл. Доступность файла в будущем не гарантирована.</p>
+</section>
+<section id="bot"><h2><a href="#bot"><em>11</em>Команды и события</a></h2>
+<h3>Добавь команду бота /ping</h3>
+<p>Создай app/handlers/user/ping.py. Декоратор сообщает aiogram, какие сообщения подходят функции. Аргумент event содержит сообщение. Для ответа с произвольным пользовательским текстом экранируй HTML или передавай parse_mode=None.</p>
+<figure><figcaption>Python<button type="button">Копировать</button></figcaption><pre><code>from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import Message
+
+ping_router = Router(name=&quot;ping&quot;)
+
+@ping_router.message(Command(&quot;ping&quot;), F.chat.type == &quot;private&quot;)
+async def ping(event: Message) -&gt; None:
+    await event.answer(&quot;Pong&quot;)</code></pre></figure>
+<p>В app/handlers/routers.py добавь <code>from .user.ping import ping_router</code> и помести ping_router в all_routers до unknown_event_router. Для появления в меню добавь BotCommand в оба списка app/utils/bot_commands.py. Для перевода используй второй аргумент i18n: I18nContext и вызов i18n(&#x27;ping-text&#x27;), добавив ключ в app/locales/ru/main.ftl и app/locales/en/main.ftl.</p>
+<h3>Как проходят команды в личных чатах</h3>
+<p>Напиши .calc 2+2 в подключённом личном диалоге от имени владельца подключения. Фильтр app/filters/is_dot_command.py пропускает исходящий текст известной команды от владельца, проверяет блокировку и режим обслуживания. Исключаются пересылки и сообщения от ботов. По умолчанию работают . и !. Настройка профиля заменяет их одним печатным непробельным символом.</p>
+<div class="matrix"><table><thead>
+<tr><th>Пример</th><th>Результат</th></tr>
+</thead><tbody>
+<tr><td>.calc 2 + 2</td><td>Бот пытается отредактировать сообщение в диалоге на 4. Не заменяй парсер калькулятора на eval.</td></tr>
+<tr><td>!rand 1 10 -tb</td><td>Ответ приходит в личку с ботом. Исходная команда остаётся видимой в диалоге.</td></tr>
+<tr><td>.upper HELLO --lower</td><td>Локальный флаг TextCommand переводит текст в нижний регистр.</td></tr>
+<tr><td>.upper -- -test</td><td>После отдельного -- остаток строки считается аргументом, включая текст с дефисом.</td></tr>
+<tr><td>.help --to-bot</td><td>Список зарегистрированных команд и глобальных флагов отправляется пользователю.</td></tr>
+</tbody></table></div>
+<p>В app/commands/parser.py имя начинается с латинской буквы, далее допускаются латинские буквы, цифры и подчёркивания, максимум 32 знака. commands.py в bc_events собирает CommandContext, проверяет аргументы и вызывает execute(). result.py выбирает редактирование или отправку в личку. Если редактирование запрещено, бот пытается вернуть результат в личку. Роутер команд сохраняет сообщение сам и должен стоять до общего обработчика новых сообщений.</p>
+<h3>Добавь .length с параметром и флагом</h3>
+<p>В конец app/commands/simple.py вставь класс. Импорты BaseCommand, CommandContext и Flag там уже есть. По умолчанию считаются символы Python, при -w — слова. Составные эмодзи могут занимать несколько символов.</p>
+<figure><figcaption>Python<button type="button">Копировать</button></figcaption><pre><code>class LengthCommand(BaseCommand):
+    name = &#x27;length&#x27;
+    usage = &#x27;length Hello world&#x27;
+    description = &#x27;cmd-length-desc&#x27;
+    args_required = True
+    words = Flag(&#x27;-w&#x27;, &#x27;--words&#x27;, &#x27;flag-words-desc&#x27;)
+    flags = (words,)
+
+    async def execute(self, ctx: CommandContext) -&gt; str:
+        value = ctx.args.split() if self.words in ctx.flags else ctx.args
+        return str(len(value))</code></pre></figure>
+<p>В app/commands/__init__.py добавь LengthCommand в импорт из .simple, затем LengthCommand(), в список build_command_registry(). В каждый main.ftl добавь два ключа, для английского файла переведи значения.</p>
+<figure><figcaption>Fluent · ru/main.ftl<button type="button">Копировать</button></figcaption><pre><code>cmd-length-desc = Подсчитать символы или слова
+flag-words-desc = Считать слова</code></pre></figure>
+<p>Пересобери bot, проверь .help, .length Hello world (11), .length Hello world -w -tb (2 в личку) и пустой ввод. Для новой ошибки используй CommandError с ключом перевода. Не выбирай короткий флаг -tb для другой цели.</p>
+<h3>Сохранение событий</h3>
+<p>Redis хранит соответствие business_connection_id владельцу. app/utils/bc_cache.py кэширует его на 86400 секунд и при отсутствии запрашивает Telegram. Создание, изменение и удаление обрабатывают разные файлы в bc_events. При правке уведомлений проверяй edited_messages.py, deleted_messages.py и настройки notify_on_edit, notify_on_delete. Изменение подписи переключателя в WebApp не меняет логику обработчиков.</p>
+</section>
+<section id="db"><h2><a href="#db"><em>12</em>База и миграции</a></h2>
+<div class="matrix"><table><thead>
+<tr><th>Таблица</th><th>Что в ней лежит</th></tr>
+</thead><tbody>
+<tr><td>users</td><td>id — внутренний ключ. telegram_id — уникальный ID Telegram. Имя, язык, role, настройки уведомлений, command_prefix, is_blocked, last_activity.</td></tr>
+<tr><td>messages</td><td>telegram_id указывает владельца подключения. Внутренний id отличается от telegram_message_id. sender_data, recipient_data и message_data содержат JSONB.</td></tr>
+<tr><td>settings</td><td>Глобальный флаг maintenance_mode.</td></tr>
+<tr><td>payments</td><td>reference, владелец, тариф, валюта и сумма в целых единицах, invoice_id, charge, reserved_at, starts_at, ends_at, refunded_at.</td></tr>
+<tr><td>alembic_version</td><td>Применённая ревизия схемы. Не изменяй её вручную для обхода ошибок.</td></tr>
+</tbody></table></div>
+<h3>Безопасный просмотр</h3>
+<p>Возьми реальные DATABASE_USERNAME и DATABASE_NAME из .env. В примерах ниже оба значения равны darkvion. Точка с запятой в конце SQL завершает запрос. Для выхода из psql используй \q.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose exec database psql -U darkvion -d darkvion</code></pre></figure>
+<figure><figcaption>psql<button type="button">Копировать</button></figcaption><pre><code>\dt
+\d users
+SELECT count(*) FROM users;
+SELECT content_type, count(*) FROM messages GROUP BY content_type;
+\q</code></pre></figure>
+<h3>Новое поле в таблице</h3>
+<p>Пример для тестовой базы. Добавь в класс User в app/database/models/user.py строку <code>display_name: Mapped[str | None] = mapped_column(String(64), nullable=True)</code>. У старых записей значение будет NULL. Новую модель в отдельном файле нужно также импортировать в app/database/models/__init__.py, иначе Alembic может её не увидеть.</p>
+<p>Сначала сравни current и heads, обнови отстающую базу на прежней версии кода. Затем после правки модели пересобери образ. Папка migrations подключена к bot как том, поэтому новый файл появится на диске. На Linux пользователю контейнера UID 1000 нужны права записи в эту папку.</p>
+<figure><figcaption>Тестовая среда<button type="button">Копировать</button></figcaption><pre><code>docker compose build bot
+make migration m=&quot;add display name&quot;</code></pre></figure>
+<p>Открой созданную ревизию в migrations/versions/. Проверь down_revision, upgrade и downgrade. В примере ожидается только добавление display_name и его удаление при откате. Если Alembic предлагает удалить другие таблицы или распознал переименование как удаление, остановись и исправь миграцию до применения.</p>
+<figure><figcaption>После проверки<button type="button">Копировать</button></figcaption><pre><code>make migrate
+make migration-current
+make migration-check
+make deploy</code></pre></figure>
+<p>В my_profile добавь новое поле в ответ, разреши PATCH только для строки до 64 знаков либо null, добавь отображение и тесты. Включи модель и файл ревизии в один коммит. Изменения текстов, CSS, цен для будущих счетов и переменных окружения сами по себе миграции не требуют.</p>
+<p><code>make migration-history</code> показывает историю, <code>make migration-heads</code> — конечные ревизии, <code>make migration-sql</code> — SQL от начала до head. <code>make rollback n=1</code> вызывает downgrade последней миграции и может удалить данные. Для продакшена сначала проверь восстановление на копии. Откат Git сам схему не меняет.</p>
+<h3>Резервная копия и пробное восстановление</h3>
+<p>Выполняй из корня проекта в CMD или Bash. pg_dump пишет бинарный архив внутри контейнера, docker compose cp переносит его без перекодирования. Замени дату в имени и храни итоговый файл вне Git на защищённом носителе.</p>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose exec -T database pg_dump -U darkvion -d darkvion -Fc -f /tmp/darkvion-2026-12-19.dump
+docker compose cp database:/tmp/darkvion-2026-12-19.dump ../darkvion-2026-12-19.dump</code></pre></figure>
+<p>На тестовом сервере используй пустую БД с отдельным именем. Команды предполагают наличие той же роли и права создания БД. Не подключай к копии рабочий polling. Проверь количество пользователей, платежей и ревизию.</p>
+<figure><figcaption>Проверка копии<button type="button">Копировать</button></figcaption><pre><code>docker compose cp ../darkvion-2026-12-19.dump database:/tmp/restore.dump
+docker compose exec -T database createdb -U darkvion darkvion_restore
+docker compose exec -T database pg_restore -U darkvion --exit-on-error --no-owner -d darkvion_restore /tmp/restore.dump
+docker compose exec -T database psql -U darkvion -d darkvion_restore -c &quot;SELECT count(*) FROM users&quot;</code></pre></figure>
+<p>Копия PostgreSQL не содержит Redis, .env, ролей всего кластера или файлов Telegram. Для переезда останови запись перед финальной копией, восстанови её в чистую базу назначения, примени недостающие миграции и только затем запускай новый bot.</p>
+</section>
+<section id="pay"><h2><a href="#pay"><em>13</em>Premium и платежи</a></h2>
+<h3>Что именно покупает пользователь</h3>
+<p>Тарифы задаёт PLANS в app/premium.py. Поле days определяет глубину отчёта. Длительность доступа задаёт PERIOD, сейчас это 30 дней для каждого тарифа. Автопродления нет. Повторная оплата ставит следующий период в очередь даже при смене тарифа.</p>
+<div class="matrix"><table><thead>
+<tr><th>Тариф</th><th>Stars / USDT</th><th>Что даёт</th></tr>
+</thead><tbody>
+<tr><td>Plus</td><td>99 / 2</td><td>Дневная статистика за 7 дней</td></tr>
+<tr><td>Pro</td><td>199 / 4</td><td>30 дней и кнопки скачивания и копирования CSV</td></tr>
+<tr><td>Ultra</td><td>349 / 7</td><td>90 дней, CSV и суммарная активность по часам UTC</td></tr>
+</tbody></table></div>
+<p>Чтобы поменять цену Pro на 249 Stars, измени только значение stars в словаре Pro, обнови ожидаемую сумму в tests/test_premium.py и цены в README. Затем make deploy. Не меняй сумму уже созданных записей. Счёт проверяется по цене, зафиксированной при его создании. В текущей модели цены целые. Дробные USDT требуют изменения хранения и проверки суммы.</p>
+<p>При добавлении тарифа проверь showPlans(), benefit(), checkoutSheet(), showReport() в premium.js, внешнюю карточку в store.js, report() в billing.py и старые покупки. Иконки сейчас выбираются по индексу из трёх значений. Не удаляй ключ действующего тарифа из PLANS без миграции исторических данных. Экспорт CSV формируется в браузере из полученного отчёта. Скрытая кнопка не запрещает человеку сохранить доступные ему данные самостоятельно.</p>
+<h3>Telegram Stars внутри Mini App</h3>
+<p>1. Кнопка вызывает buy() в premium.js. POST /api/me/premium/Plus передаёт серверу выбор плана. Пользователь берётся из подписанного initData. Сервер сохраняет заказ и создаёт ссылку через create_invoice_link с валютой XTR и пустым provider_token.</p>
+<p>2. Telegram открывает openInvoice. В app/handlers/user/payments.py обработчик checkout() проверяет владельца, сумму, валюту, блокировки, техработы и возраст заказа. Счёт принимается один раз в пределах 15 минут. У Telegram короткий срок ответа на pre_checkout_query, поэтому bot должен работать постоянно.</p>
+<p>3. Только successful_payment даёт основание активировать период. paid() сверяет квитанцию и вызывает activate(). Запись блокируется на время обработки, а доступ продлевается от конца последнего оплаченного периода. Повторное событие не должно начислить второй срок.</p>
+<p>4. После paid или pending клиент опрашивает /api/me/premium. Это проверка серверного результата. Отмена окна ничего не начисляет. Если проверка на экране закончилась раньше зачисления, открой профиль заново.</p>
+<div class="warning"><b>Важно</b>Для цифровых услуг внутри Mini App используются Stars. Для теста пользуйся имитациями в tests/test_premium.py или отдельным тестовым окружением Telegram. Обычный бот с боевым токеном создаёт настоящие счета. Возврат денег и изменение строки БД — разные операции.</div>
+<h3>CryptoBot на отдельном сайте</h3>
+<p>1. В @CryptoBot создай приложение Crypto Pay и запиши его токен в CRYPTO_PAY_TOKEN. Используется основной API https://pay.crypt.bot/api/createInvoice. Не публикуй токен и не клади его в JS.</p>
+<p>2. В @BotFather через /setdomain привяжи к тому же боту домен сайта без пути. В Crypto Pay включи webhook на https://bot.example.com/api/crypto/webhook, заменив домен. Прокси должен сохранить исходные байты POST и заголовок crypto-pay-api-signature.</p>
+<p>3. После make setup проверь /api/store. В ответе должны быть username и планы. Пользователь сначала запускает /start, затем в обычном браузере на /premium входит через Telegram Login Widget. login_id() проверяет подпись и свежесть до 15 минут. В Mini App используется другой механизм авторизации.</p>
+<p>4. POST /api/store/Pro создаёт счёт USDT на 900 секунд. В браузер возвращается ссылка bot_invoice_url. Храни её как персональную. При включённой защите разрешено до шести новых заказов за минуту на пользователя суммарно по двум способам.</p>
+<p>5. crypto_webhook() проверяет подпись исходного тела, тип события invoice_paid, payload, invoice_id, статус paid, актив и сумму. После activate() пользователь видит доступ в том же профиле. Уведомления Crypto Pay не зависят от Telegram polling.</p>
+<h3>Деньги списались, доступа нет</h3>
+<p>Сначала запиши ID пользователя, провайдера, время, валюту и сумму. Не проси секретные ключи. Посмотри логи обоих сервисов и выполненный запрос только для нужного пользователя. В psql замени 123456789 на его Telegram ID.</p>
+<figure><figcaption>psql · только чтение<button type="button">Копировать</button></figcaption><pre><code>SELECT id, plan, currency, amount, invoice_id, created_at, reserved_at,
+       charge IS NOT NULL AS confirmed, starts_at, ends_at, refunded_at
+FROM payments WHERE telegram_id = 123456789
+ORDER BY id DESC LIMIT 10;</code></pre></figure>
+<div class="matrix"><table><thead>
+<tr><th>Что видно</th><th>Как действовать</th></tr>
+</thead><tbody>
+<tr><td>Нет записи</td><td>Проверь бота, авторизацию, выбранную БД и применение миграции 71e502348acf. Сверь ID покупателя.</td></tr>
+<tr><td>reserved_at заполнено</td><td>Stars допустили к оплате. Это ещё не квитанция. Проверь successful_payment и polling.</td></tr>
+<tr><td>confirmed=false для USDT</td><td>Сверь invoice_id с Crypto Pay, проверь URL и ответ webhook. Восстанови доставку через провайдера. Автоматической фоновой сверки в коде нет.</td></tr>
+<tr><td>starts_at в будущем</td><td>Уже оплачен другой период. Новый станет доступен по очереди. Сравни время в UTC.</td></tr>
+<tr><td>Есть refunded_at</td><td>Получено событие возврата. Период исключается из доступа. Будущие периоды автоматически не сдвигаются.</td></tr>
+<tr><td>Период активен</td><td>Проверь /api/me/premium и /report в том же аккаунте. Обнови подпись повторным входом.</td></tr>
+</tbody></table></div>
+<p>Если требуется возврат Stars, сверь владельца и telegram_payment_charge_id (поле charge), используй официальный refundStarPayment и проверь refunded_payment. Встроенной кнопки возврата в админке нет. Для Crypto Pay автоматический возврат здесь не реализован. Не проси повторно оплатить подтверждённый счёт, не подделывай webhook и не проставляй charge вручную.</p>
+</section>
+<section id="git"><h2><a href="#git"><em>14</em>Тесты и GitHub</a></h2>
+<h3>Ежедневный цикл</h3>
+<p>Перед началом проверь статус и переключись на актуальную main с чистым рабочим деревом. Если уже есть несохранённые правки, сначала создай для них отдельную ветку и закоммить нужные файлы. Ниже пример для новой задачи.</p>
+<figure><figcaption>Git<button type="button">Копировать</button></figcaption><pre><code>git switch main
+git pull --ff-only origin main
+git switch -c feature/profile-title</code></pre></figure>
+<p>После правки проверь diff. Для изменения зависимостей используй Poetry версии из Dockerfile, обновляй pyproject.toml и poetry.lock вместе. Установка пакета вручную в работающий контейнер пропадёт после пересборки.</p>
+<h3>Автотесты без установки Python</h3>
+<p>Dockerfile копирует app и alembic.ini. Каталог tests нужно подключить отдельно. Выполняй команды из корня с подготовленным .env. Запускается отдельный процесс unittest без второго polling. Для новых интеграционных тестов с записью используй только тестовую БД.</p>
+<figure><figcaption>Windows CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose build bot
+docker compose run --rm -T --no-deps -v &quot;%CD%/tests:/app/tests:ro&quot; bot python -m unittest discover -s tests -v</code></pre></figure>
+<figure><figcaption>Linux или PowerShell<button type="button">Копировать</button></figcaption><pre><code>docker compose run --rm -T --no-deps -v &quot;${PWD}/tests:/app/tests:ro&quot; bot python -m unittest discover -s tests -v</code></pre></figure>
+<p>При настроенном Python 3.12 и Poetry выполни <code>poetry install --no-root</code>, затем <code>poetry run python -m unittest discover -s tests -v</code>. Адреса database и redis разрешаются внутри сети Compose. Для подключения с хоста нужны отдельно настроенные тестовые сервисы. Внутренние порты БД по умолчанию не опубликованы.</p>
+<div class="matrix"><table><thead>
+<tr><th>Проверка</th><th>Что проверить после правок</th></tr>
+</thead><tbody>
+<tr><td>tests/test_commands.py</td><td>Разбор команды, вычисления и флаги</td></tr>
+<tr><td>tests/test_panel.py</td><td>Подпись, права, маршруты, профиль и режим обслуживания</td></tr>
+<tr><td>tests/test_premium.py</td><td>Сумма, валюта, повтор оплаты, подпись и возврат</td></tr>
+<tr><td>Браузер</td><td>F12 → Console и Network. Проверь ошибки, ответ API и загруженную версию JS. При наличии Node можно выполнить node --check app/panel/static/app.js.</td></tr>
+<tr><td>Телефон</td><td>320×568, обычный смартфон и широкий экран. Проверь кнопки, свайп, модальные окна, клавиатуру, назад, RU/EN и режим сокращения движения.</td></tr>
+<tr><td>Telegram</td><td>Владелец и обычный тестовый пользователь. Проверь /start, /app, /admin, настройки после перезапуска, команды и отсутствие доступа к чужим данным.</td></tr>
+</tbody></table></div>
+<h3>Отправка на GitHub</h3>
+<p>Вместо app.js подставь точные имена изменённых файлов. Просмотри содержимое индекса перед коммитом. Не добавляй токены и архивы.</p>
+<figure><figcaption>Git<button type="button">Копировать</button></figcaption><pre><code>git status -sb
+git diff
+git add app/panel/static/app.js
+git diff --cached --check
+git diff --cached
+git commit -m &quot;Update profile title&quot;
+git push -u origin feature/profile-title</code></pre></figure>
+<p>Открой Pull Request из feature/profile-title в main, проверь изменения и объедини ветки. После слияния на сервере обнови чистую main и выполни make setup. Для небольших изменений WebApp без миграций достаточно пересобрать panel. Публикация в GitHub сама контейнеры не обновляет.</p>
+<p>Если обнаружил ошибку в уже опубликованном обычном коммите, сделай исправление в новой ветке или <code>git revert ХЕШ</code> после проверки diff. Миграции и платежи требуют отдельного плана. При отклонённом push изучи git fetch origin и git log --oneline --graph --all -15. Не перезаписывай чужую историю принудительной отправкой.</p>
+</section>
+<section id="errors"><h2><a href="#errors"><em>15</em>Диагностика</a></h2>
+<h3>Сначала определи слой</h3>
+<figure><figcaption>CMD<button type="button">Копировать</button></figcaption><pre><code>docker compose ps --all
+docker compose logs --tail=80 bot panel
+docker compose logs --tail=40 database redis
+curl.exe -I http://127.0.0.1:8080/app
+git log -1 --oneline</code></pre></figure>
+<div class="matrix"><table><thead>
+<tr><th>Симптом</th><th>Первая проверка</th></tr>
+</thead><tbody>
+<tr><td>make не является командой</td><td>Открой новый CMD, выполни where make. До установки выполняй эквиваленты из главы запуска.</td></tr>
+<tr><td>dockerDesktopLinuxEngine или npipe</td><td>Запусти Docker Desktop в режиме Linux containers, дождись Server в docker version. Проверь docker context ls.</td></tr>
+<tr><td>role postgres does not exist</td><td>Сверь DATABASE_USERNAME и DATABASE_NAME. printenv POSTGRES_USER показывает текущее окружение контейнера. Роли создавались при первой инициализации тома. Найди старые учётные данные или резервную копию. Сохрани том.</td></tr>
+<tr><td>relation does not exist или UndefinedColumn</td><td>Сверь make migration-current, make migration-heads и целевую базу. После резервной копии выполни make setup.</td></tr>
+<tr><td>Alembic не может создать ревизию</td><td>Проверь права записи migrations/versions, наличие bind mount, версию собранного образа и импорт модели. Не выставляй права 777.</td></tr>
+<tr><td>TelegramUnauthorizedError после смены токена</td><td>Проверь BOT_TOKEN, пересоздай bot и panel, открой новую кнопку. Для нового бота повтори /start, подключение Business и привязку домена. Отдельная база нужна, если проекты должны быть изолированы.</td></tr>
+<tr><td>TelegramConflictError</td><td>Второй polling на ПК, VPS или в другой копии проекта. Оставь только один процесс для токена.</td></tr>
+<tr><td>Сайт локально доступен, публично 502</td><td>Проверь http://127.0.0.1:8080, работу туннеля, TLS и upstream прокси. В контейнере panel слушает 0.0.0.0:8080, снаружи опубликован только адрес 127.0.0.1.</td></tr>
+<tr><td>Страница старая или пустая</td><td>Проверь git log, пересборку panel, путь /app, версии ?v=, консоль JS, запросы static и подстановку plans в USER_PAGE.</td></tr>
+<tr><td>HTTP 400 или 401</td><td>Проверь тело, разрешённые поля, подпись, время сервера и совпадение токена. Прямой заход из браузера не даёт Telegram initData.</td></tr>
+<tr><td>HTTP 403 или 404</td><td>Проверь OWNER_ID, блокировку, активный тариф, регистрацию /start, точность URL и настройку Crypto Pay для магазина.</td></tr>
+<tr><td>HTTP 429, 502 или 503</td><td>Подожди после частых счетов, проверь доступность Telegram или Crypto Pay, maintenance_mode и логи panel.</td></tr>
+<tr><td>HTTP 500</td><td>Найди конец traceback и первую строку с файлом проекта. Проверь миграции, имена полей и типы значений. Перед передачей лога скрывай секреты.</td></tr>
+<tr><td>.calc не срабатывает</td><td>Проверь Business Mode, права на выбранный чат, автора сообщения, префикс профиля, отсутствие пересылки и порядок роутеров. Попробуй .help -tb с текущим префиксом.</td></tr>
+<tr><td>Изменил стиль админки, пользовательская страница прежняя</td><td>У админки style.css, у пользователя app.css. Проверь загрузку нужного файла во вкладке Network.</td></tr>
+</tbody></table></div>
+<div class="check"><b>Проверка</b>Финальная проверка после выпуска. Вижу правильный коммит, применённую ревизию, четыре работающих сервиса и ответ на /start. Профиль показывает мой ID, обычный пользователь не может открыть данные владельца, а боевые платежи не использовались для отладки.</div>
+</section>
+<footer>Сверено с кодом <a href="https://github.com/exdm333/darkvion/tree/cb0fe2b">cb0fe2b</a> · <a href="#top">В начало ↑</a><p>Первоисточники · <a href="https://core.telegram.org/bots/webapps">Mini Apps</a> · <a href="https://core.telegram.org/bots/payments-stars">Telegram Stars</a> · <a href="https://help.crypt.bot/crypto-pay-api">Crypto Pay</a> · <a href="https://docs.docker.com/compose/">Docker Compose</a> · <a href="https://alembic.sqlalchemy.org/en/latest/tutorial.html">Alembic</a></p></footer>
+</article></main>
+<script>
+const $=s=>document.querySelector(s);
+const chapters=[...document.querySelectorAll('section')];
+const links=[...document.querySelectorAll('nav a')];
+const input=$('input');
+const norm=s=>s.toLowerCase().replaceAll('ё','е');
+const texts=chapters.map(c=>norm(c.textContent));
+function track(){
+  const range=document.documentElement.scrollHeight-innerHeight;
+  $('#progress').style.width=(range>0?100*scrollY/range:0)+'%';
+  const visible=chapters.filter(c=>!c.hidden);
+  const current=visible.filter(c=>c.getBoundingClientRect().top<=112).pop() || visible[0];
+  links.forEach(a=>a.classList.toggle('current',a.hash==='#'+current?.id));
+}
+function search(){
+  const query=norm(input.value.trim());
+  const words=query.split(/\s+/);
+  let count=0;
+  chapters.forEach((c,i)=>{
+    const hit=words.every(word=>texts[i].includes(word));
+    c.hidden=links[i].hidden=!hit;
+    if(hit) count++;
+  });
+  document.querySelectorAll('nav small').forEach(el=>{
+    let next=el.nextElementSibling;
+    while(next && next.hidden && next.tagName==='A')next=next.nextElementSibling;
+    el.hidden=next?.tagName!=='A';
+  });
+  $('#intro').hidden=!!query;
+  $('#result').hidden=!query;
+  $('#result').textContent=count?'Подходящих глав — '+count+'. Для поиска строки в главе нажми Ctrl+F.':'Ничего не найдено. Сократи запрос или нажми Esc.';
+  window.scrollTo(0,0);
+  track();
+}
+function menu(open){
+  document.body.classList.toggle('open',open);
+  $('#menu').setAttribute('aria-expanded',String(open));
+}
+$('#menu').onclick=()=>menu(true);
+$('#veil').onclick=()=>menu(false);
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=()=>{
+  menu(false);
+  if(input.value){input.value='';search();}
+});
+input.oninput=search;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){menu(false);if(input.value){input.value='';search();}input.blur();}
+  if(e.key==='/' && document.activeElement!==input){e.preventDefault();menu(false);input.focus();}
+});
+$('header #print').onclick=()=>window.print();
+document.querySelectorAll('figcaption button').forEach(button=>{
+  button.onclick=async()=>{
+    const code=button.closest('figure').querySelector('code');
+    try{
+      await navigator.clipboard.writeText(code.textContent);
+    }catch{
+      const range=document.createRange();
+      range.selectNodeContents(code);
+      const selection=getSelection();
+      selection.removeAllRanges();selection.addRange(range);
+      if(!document.execCommand('copy')){button.textContent='Нажми Ctrl+C';return;}
+      selection.removeAllRanges();
+    }
+    button.textContent='Скопировано';
+    setTimeout(()=>button.textContent='Копировать',1600);
+  };
+});
+addEventListener('scroll',track,{passive:true});
+addEventListener('hashchange',()=>{if(location.hash && document.getElementById(location.hash.slice(1))?.hidden){input.value='';search();document.getElementById(location.hash.slice(1)).scrollIntoView();}});
+track();
+</script>
+</body></html>
