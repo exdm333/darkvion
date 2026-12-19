@@ -117,9 +117,10 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
 
     @patch('app.core.settings.ADMIN_WEBAPP_URL', 'https://example.org/admin')
     async def test_help_button(self):
+        self.bot.me = AsyncMock(return_value=SimpleNamespace(username='example_bot'))
         await self.dispatch('.help')
         markup = self.bot.edit_message_text.await_args.kwargs['reply_markup']
-        self.assertEqual(markup.inline_keyboard[0][0].url, 'https://example.org/app?view=commands')
+        self.assertEqual(markup.inline_keyboard[0][0].url, 'https://t.me/example_bot?startapp=commands')
 
     @patch('app.core.settings.ADMIN_WEBAPP_URL', 'https://example.org/admin')
     async def test_help_and_errors(self):

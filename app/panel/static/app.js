@@ -68,6 +68,10 @@ async function profileRequest(changes) {
     headers:{'X-Telegram-Init-Data':tg.initData,'Content-Type':'application/json'},
     body:changes ? JSON.stringify(changes) : undefined
   });
+  if (!changes && response.status===404) {
+    const data=await response.json();
+    if (data.registration_required) return data;
+  }
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
@@ -246,6 +250,7 @@ function profileCard() {
 }
 
 function showPage() {
+  if (!launch.hidden) return;
   const active=location.hash==='#profile';
   if (modal.open) modal.close();
   account.hidden=!active;
@@ -427,7 +432,7 @@ $('#close').onclick=()=>modal.close();
 modal.onclose=()=>{notice.textContent='';syncBack();};
 back?.onClick(previous);
 document.onkeydown=event=>{
-  if (modal.open) return;
+  if (!launch.hidden || modal.open) return;
   if (main.hidden) {
     if (event.key==='Escape') previous();
     return;
@@ -474,8 +479,11 @@ main.onpointerup=event=>{
   if (Math.abs(dx)>48 && Math.abs(dx)>1.4*Math.abs(dy)) go(step-Math.sign(dx));
 };
 
-// Telegram appends its own launch fragment. Read the destination from the query.
-const destination=new URLSearchParams(location.search).get('view');
+// The launch parameter controls navigation only. /api/me checks signed initData.
+const launch=$('#launch');
+const params=new URLSearchParams(location.search);
+const startParam=tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
+const destination=startParam==='commands'?'commands':params.get('view');
 if (['profile','commands','settings'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
   history.replaceState(null,'',location.pathname+'#'+(destination==='settings'?'profile':destination));
 } else if (['connect','pin','premium'].includes(destination)) {
@@ -486,21 +494,54 @@ render();
 tg?.ready();
 tg?.expand();
 if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor('#0f0f12');
-if (tg?.initData) {
-  pending=true;
-  profileRequest().then(data=>{
-    me=data;
-    refreshPremium();
-    en=me.language_code==='en';
-    render();
-  }).catch(error=>{errorStatus=error.message;}).finally(()=>{
-    pending=false;
-    if (!account.hidden) {
-      profileCard();
-      if (destination==='settings' && !modal.open) openSettings();
-    }
-    if (!guide.hidden) renderGuide();
-    if (!inbox.hidden) renderInbox();
-  });
+function launchMessage(title,text,username) {
+  launch.hidden=false;
+  $('header').hidden=main.hidden=true;
+  back?.hide();
+  $('#launch h2').textContent=title;
+  $('#launch p').textContent=text;
+  const actions=$('#launchActions');
+  actions.replaceChildren();
+  if (username && /^[A-Za-z0-9_]+$/.test(username)) {
+    const link=node('a',ui.registerBot,'open-settings');
+    link.prepend(icon('send'));
+    link.href='https://t.me/'+username+'?start=commands';
+    if (tg?.openTelegramLink) link.onclick=event=>{
+      event.preventDefault();
+      tg.openTelegramLink(link.href);
+      tg.close();
+    };
+    actions.append(link);
+  }
+  if (!pending) actions.append(button(ui.recheck,checkRegistration,'refresh-cw'));
 }
-showPage();
+
+async function checkRegistration() {
+  pending=true;
+  launchMessage('Darkvion',ui.loading);
+  let data;
+  try {
+    data=await profileRequest();
+  } catch (error) {
+    errorStatus=error.message;
+  } finally {
+    pending=false;
+  }
+  if (!data) return launchMessage('Darkvion',problem(errorStatus));
+  if (data.registration_required) {
+    if (!data.bot_username) return launchMessage('Darkvion',ui.offline);
+    return launchMessage(ui.registerTitle,ui.registerText,data.bot_username);
+  }
+  me=data;
+  en=me.language_code==='en';
+  launch.hidden=true;
+  $('header').hidden=false;
+  render();
+  showPage();
+  if (destination==='settings' && !account.hidden) openSettings();
+  refreshPremium();
+}
+
+if (tg?.initData) checkRegistration();
+else if (startParam==='commands') launchMessage('Darkvion',ui.startBot);
+else showPage();

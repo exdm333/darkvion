@@ -406,6 +406,18 @@ async def my_avatar(request: web.Request) -> web.Response:
     return await avatar_response(request, uid)
 
 
+async def get_profile(request: web.Request) -> web.Response:
+    try:
+        return await my_profile(request)
+    except web.HTTPNotFound:
+        # Only a valid Telegram launch with no matching user needs registration.
+        username = await request.app[IDENTITY].get()
+        return web.json_response(
+            {"registration_required": True, "bot_username": username},
+            status=404, headers={"Cache-Control": "private, no-store"},
+        )
+
+
 async def my_profile(request: web.Request) -> web.Response:
     uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
     changes = {}
@@ -483,7 +495,7 @@ def create_app() -> web.Application:
     app.router.add_get("/admin", index)
     app.router.add_get("/app", user_app)
     app.router.add_get("/app/", user_app)
-    app.router.add_get("/api/me", my_profile)
+    app.router.add_get("/api/me", get_profile)
     app.router.add_get("/api/me/avatar", my_avatar)
     app.router.add_patch("/api/me", my_profile)
     app.router.add_get("/api/users", users)

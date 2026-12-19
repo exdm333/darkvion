@@ -128,3 +128,7 @@ web-loadFile = Open attachment
 web-fileError = Could not load the attachment. It may be unavailable or larger than 20 MB.
 web-saveFile = Download file
 web-emptyMessage = No text
+web-registerTitle = You’re not registered yet
+web-registerText = Open the Darkvion bot and tap Start. The bot will send you a button to open the command guide.
+web-registerBot = Open bot
+web-recheck = Check again

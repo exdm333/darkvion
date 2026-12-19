@@ -211,6 +211,26 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                             {"command_prefix": ".."}, {"command_prefix": " "}, {"language_code": "other"}, {"notify_on_edit": 1}, {}):
                 self.assertEqual((await client.patch("/api/me", headers=headers, json=payload)).status, 400)
 
+    async def test_registration_required_for_signed_visitor(self, settings):
+        from unittest.mock import AsyncMock
+        from aiohttp.test_utils import TestClient, TestServer
+        from app.panel.__main__ import BotIdentity, create_app
+
+        with patch("app.panel.__main__.async_session") as sessions, \
+                patch.object(BotIdentity, "get", AsyncMock(return_value="example_bot")):
+            session = sessions.begin.return_value.__aenter__.return_value
+            session.scalar.return_value = None
+            async with TestClient(TestServer(create_app())) as client:
+                headers = {"X-Telegram-Init-Data": signed(43)}
+                response = await client.get("/api/me?telegram_id=42&bot_username=fake", headers=headers)
+                self.assertEqual(response.status, 404)
+                self.assertEqual(await response.json(), {
+                    "registration_required": True, "bot_username": "example_bot",
+                })
+                self.assertIn("no-store", response.headers["Cache-Control"])
+                self.assertIn(43, session.scalar.await_args.args[0].compile().params.values())
+                session.add.assert_not_called()
+
     async def test_own_preferences(self, settings):
         from datetime import datetime, timezone
         from types import SimpleNamespace
@@ -282,7 +302,7 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         repo.exists_user.return_value = True
         with patch("app.core.settings.ADMIN_WEBAPP_URL", "https://example.org/admin"):
             for command, suffix in (("/start", ""), ("/app", ""), ("/profile", "?view=profile"),
-                                    ("/help", "?view=commands"), ("/notifications", "?view=notifications")):
+                                    ("/start commands", "?view=commands"), ("/help", "?view=commands"), ("/notifications", "?view=notifications")):
                 event.text = command
                 await cmd_start(event, lambda key, **kwargs: key, repo, AsyncMock())
                 markup = event.answer.await_args.kwargs["reply_markup"]

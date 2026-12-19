@@ -36,7 +36,8 @@ async def cmd_start(
     if not settings.ADMIN_WEBAPP_URL:
         await event.answer(i18n('app-unavailable'))
         return
-    command = (event.text or event.caption).split()[0].split('@')[0][1:]
-    page = PAGES[command]
+    parts = (event.text or event.caption).split()
+    command = parts[0].split('@')[0][1:]
+    page = 'commands' if command == 'start' and parts[1:] == ['commands'] else PAGES[command]
     label = i18n('app-' + page) if page else i18n('start-btn-app')
     await event.answer('Darkvion', reply_markup=app_button(label, page))

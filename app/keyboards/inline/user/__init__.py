@@ -1,5 +1,7 @@
 from urllib.parse import urlencode, urljoin
 
+from aiogram import Bot
+from aiogram.utils.deep_linking import create_startapp_link
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from ....core import settings
@@ -12,9 +14,13 @@ def app_url(page: str = '') -> str:
     return url
 
 
-def app_button(label: str, page: str = '', *, business: bool = False) -> InlineKeyboardMarkup:
-    url = app_url(page)
-    # Telegram doesn't allow web_app buttons on behalf of a Business account.
-    button = (InlineKeyboardButton(text=label, url=url) if business else
-              InlineKeyboardButton(text=label, web_app=WebAppInfo(url=url)))
+def app_button(label: str, page: str = '') -> InlineKeyboardMarkup:
+    button = InlineKeyboardButton(text=label, web_app=WebAppInfo(url=app_url(page)))
     return InlineKeyboardMarkup(inline_keyboard=[[button]])
+
+
+async def business_app_button(bot: Bot, label: str, page: str) -> InlineKeyboardMarkup:
+    # Business messages only support URL buttons. Telegram resolves startapp
+    # to the bot's Main Mini App for the person who taps it.
+    url = await create_startapp_link(bot, page)
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=label, url=url)]])

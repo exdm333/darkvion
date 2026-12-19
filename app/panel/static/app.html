@@ -5,16 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=11">
+  <link rel="stylesheet" href="/static/app.css?v=12">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/premium.js?v=2"></script>
   <script defer src="/static/guide.js?v=2"></script>
   <script defer src="/static/inbox.js?v=1"></script>
-  <script defer src="/static/app.js?v=10"></script>
+  <script defer src="/static/app.js?v=11"></script>
 </head>
 <body>
   <template id="icons"><!-- lucide --></template>
+  <article id="launch" hidden aria-live="polite">
+    <div class="launch-card">
+      <svg data-icon="shield-half"></svg>
+      <h2>Darkvion</h2>
+      <p></p>
+      <div id="launchActions"></div>
+    </div>
+  </article>
   <header>
     <button id="home"><svg data-icon="shield-half"></svg>Darkvion</button>
     <button id="openGuide"><svg data-icon="square-terminal"></svg><span></span></button>

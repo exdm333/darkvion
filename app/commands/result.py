@@ -1,7 +1,7 @@
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Message
 
-from ..keyboards.inline.user import app_button
+from ..keyboards.inline.user import app_button, business_app_button
 from .base import CommandContext
 from .flag import TO_BOT
 
@@ -17,12 +17,12 @@ async def send_result(
     command = ctx.registry.get(ctx.name)
     page = command.page if success else None
     payload = {'text': result, 'parse_mode': None}
-    if page:
-        payload['text'] = 'Darkvion'
-        payload['reply_markup'] = app_button(result, page, business=True)
     notices = []
     if success and not command.private_status and result is not None and TO_BOT not in ctx.flags:
         try:
+            if page:
+                payload['text'] = 'Darkvion'
+                payload['reply_markup'] = await business_app_button(ctx.bot, result, page)
             edited = await ctx.bot.edit_message_text(
                 business_connection_id=event.business_connection_id,
                 chat_id=event.chat.id,

@@ -280,3 +280,13 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 .event-version b{font-size:13px;color:var(--pink)}
 .event-version p{margin:0;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
 .event-version :is(img,video,audio){width:100%;max-height:52vh;object-fit:contain;border-radius:12px}
+
+/* Telegram launch and registration */
+#launch{width:min(100%,440px);margin:auto;padding:24px;overflow:auto;text-align:center}
+.launch-card{padding:30px 20px 20px;background:linear-gradient(155deg,#ff485c14,transparent 55%),var(--panel);border-radius:24px;animation:enter .35s ease}
+.launch-card>svg{width:64px;height:64px;color:var(--red);filter:drop-shadow(0 6px 18px #ff485c55)}
+.launch-card h2{margin:18px 0 10px;font-size:23px}
+.launch-card p{font-size:15px;line-height:1.55;margin:0;color:#c3bec5}
+#launchActions{display:grid;gap:8px}
+#launchActions:not(:empty){margin-top:22px}
+#launchActions .action{background:var(--field);color:#dad7dc}
