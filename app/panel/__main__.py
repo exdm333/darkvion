@@ -211,7 +211,8 @@ async def conversations(request: web.Request) -> web.Response:
             item.update(peer=str(person["telegram_id"]), name=name, username=person.get("username"),
                         count=row["count"])
         else:
-            item.update(outgoing=row.outgoing, type=row.content_type,
+            item.update(date=row.message_data.get("sent_at") or item["date"],
+                        outgoing=row.outgoing, type=row.content_type,
                         label=LABELS.get(row.content_type, row.content_type),
                         number=row.telegram_message_id,
                         text=row.message_text or row.message_data.get("caption"),

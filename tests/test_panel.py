@@ -131,3 +131,9 @@ class SavedMessages(unittest.TestCase):
         photo = dict(file_id="file", file_unique_id="unique", width=100, height=100)
         self.assertEqual(extract(photo=[photo], caption="x"*900)["caption"], "x"*900)
         self.assertEqual(extract(new_chat_title="Title")["details"], "Title")
+
+        entity = dict(type="bold", offset=2, length=3)
+        data = extract(text="🌙тест", entities=[entity])
+        self.assertEqual(data["formatting"], [entity])
+        self.assertEqual(data["sent_at"], "1970-01-01T03:25:45+00:00")
+        self.assertEqual(extract(photo=[photo], caption="🌙тест", caption_entities=[entity])["formatting"], [entity])

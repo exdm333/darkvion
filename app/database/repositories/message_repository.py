@@ -250,6 +250,16 @@ class MessageRepository:
                 value = message.model_dump(mode="json", include={kind}, exclude_none=True).get(kind)
                 metadata["details"] = service_text(kind, value)
 
+        metadata["sent_at"] = message.date.isoformat()
+        entities = message.entities or message.caption_entities
+        if entities:
+            metadata["formatting"] = [
+                {"type": e.type, "offset": e.offset, "length": e.length}
+                for e in entities if e.type in {
+                    "bold", "italic", "underline", "strikethrough", "code", "pre",
+                    "blockquote", "expandable_blockquote", "spoiler",
+                }
+            ]
         if message.caption:
             metadata["caption"] = message.caption
         if message.has_protected_content:

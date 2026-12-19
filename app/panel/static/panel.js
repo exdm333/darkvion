@@ -127,6 +127,62 @@ const sheet = $('#message-actions');
 const extensions = {'image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','video/mp4':'mp4',
   'video/webm':'webm','audio/mpeg':'mp3','audio/ogg':'ogg','audio/mp4':'m4a','audio/wav':'wav',
   'application/x-tgsticker':'tgs'};
+const chatClock = new Intl.DateTimeFormat('ru', {hour:'2-digit',minute:'2-digit'});
+function dayLabel(date) {
+  const now = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(now.getDate()-1);
+  if (date.toDateString()===now.toDateString()) return 'Сегодня';
+  if (date.toDateString()===yesterday.toDateString()) return 'Вчера';
+  return date.toLocaleDateString('ru',{day:'numeric',month:'long',
+    year:date.getFullYear()===now.getFullYear()?undefined:'numeric'});
+}
+
+// Telegram offsets and JS string slices both use UTF-16 code units.
+function formattedText(text, entities=[]) {
+  const root = node('div','','message-text');
+  root.dir='auto';
+  const tags = new Map(Object.entries({bold:'strong',italic:'i',underline:'u',strikethrough:'s',
+    code:'code',pre:'pre',blockquote:'blockquote',expandable_blockquote:'blockquote',spoiler:'button'}));
+  const stack = [{el:root,end:text.length}];
+  let cursor=0;
+  function advance(end) {
+    const parent=stack.at(-1);
+    parent.el.append(text.slice(cursor,end));
+    cursor=end;
+  }
+  for (const {type,offset,length} of [...entities].sort((a,b)=>a.offset-b.offset || b.length-a.length)) {
+    if (!tags.has(type) || offset<cursor || length<=0) continue;
+    while (stack.length>1 && offset>=stack.at(-1).end) {
+      advance(stack.at(-1).end);
+      stack.pop();
+    }
+    if (offset+length>stack.at(-1).end) continue;
+    advance(offset);
+    const el=node(tags.get(type));
+    if (type==='spoiler') {
+      el.className='spoiler';
+      el.setAttribute('aria-label','Показать скрытый текст');
+      el.onclick=()=>el.replaceWith(...el.childNodes);
+    }
+    stack.at(-1).el.append(el);
+    stack.push({el,end:offset+length});
+  }
+  while (stack.length) {
+    advance(stack.at(-1).end);
+    stack.pop();
+  }
+  return root;
+}
+
+function fileSummary(m) {
+  const seconds=m.duration;
+  const size=m.file_size;
+  return [seconds!=null && Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),
+    size && (size<1048576 ? Math.ceil(size/1024)+' КБ' : (size/1048576).toFixed(1)+' МБ')
+  ].filter(Boolean).join(' · ');
+}
+
 function messageBubble(item, path, signal, previews) {
   const m = item.meta;
   const el = node('div','',item.outgoing?'bubble sent':'bubble received');
@@ -141,31 +197,84 @@ function messageBubble(item, path, signal, previews) {
     message.push(String(value));
     el.append(node('div',value));
   };
-  if (m.reply_to) el.append(node('small','Ответ на №'+m.reply_to));
-  if (item.type!=='text') el.append(node('b',item.label));
+  if (m.reply_to) {
+    const quote=node('div','Ответ на сообщение №'+m.reply_to,'quote');
+    quote.dataset.reply=m.reply_to;
+    el.append(quote);
+  }
   if (picture) {
     const img = node('img');
     img.alt = item.label;
     img.draggable = false;
     img.dataset.url = file+(m.preview?'?preview=1':'');
+    if (item.type==='sticker') el.classList.add('sticker');
     el.append(img);
     previews.observe(img);
+  } else if (m.mime || m.phone_number) {
+    const card=node('div','','attachment');
+    const badge=node('span');
+    badge.append(icon(m.phone_number?'user-round':playable?'play':'files'));
+    const info=node('div');
+    const title=m.phone_number ? [m.first_name,m.last_name].filter(Boolean).join(' ') :
+      m.title || m.file_name || item.label;
+    const subtitle=m.phone_number || [m.performer,fileSummary(m)].filter(Boolean).join(' · ');
+    info.append(node('strong',title || item.label),node('small',subtitle));
+    card.append(badge,info);
+    el.append(card);
+    message.push(title,subtitle);
+    if (playable) {
+      const play=node('button','','attachment-play');
+      play.setAttribute('aria-label','Воспроизвести');
+      badge.replaceWith(play);
+      play.append(icon('play'));
+      play.onclick=async ()=>{
+        if (sheet.open) return;
+        play.disabled=true;
+        const media=node(m.mime.split('/')[0],'',item.type==='video_note'?'round':'');
+        const fail=()=>{
+          info.querySelector('small').textContent='Просмотр недоступен';
+          media.remove();
+          play.disabled=false;
+          play.hidden=false;
+        };
+        try {
+          const data=await fetchMedia(file,signal);
+          if (signal.aborted) return;
+          const url=URL.createObjectURL(data);
+          signal.addEventListener('abort',()=>{ media.pause(); URL.revokeObjectURL(url); },{once:true});
+          media.controls=true;
+          media.playsInline=true;
+          media.onerror=fail;
+          media.src=url;
+          card.after(media);
+          play.hidden=true;
+          media.play().catch(()=>{});
+        } catch { fail(); }
+      };
+    }
+  } else if (m.question) {
+    el.append(node('strong',m.question),node('small',m.is_closed?'Опрос завершён':'Опрос'));
+    message.push(m.question);
+    for (const option of m.options || []) {
+      el.append(node('div',option,'poll-option'));
+      message.push(option);
+    }
+    content('Голосов: '+m.total_voter_count);
+  } else if (item.type!=='text') {
+    el.append(node('strong',item.label));
+    for (const value of [m.title,m.performer,m.file_name]) content(value);
   }
-  if (m.phone_number) content([m.first_name,m.last_name].filter(Boolean).join(' '));
-  for (const value of [m.phone_number,m.title,m.performer,m.address,coords,m.file_name,m.details]) content(value);
-  if (m.emoji) content([m.emoji,m.value,m.set_name].filter(v=>v!=null).join(' · '));
-  if (m.question) {
-    content(m.question);
-    for (const option of m.options || []) content('• '+option);
-    content('Голосов: '+m.total_voter_count+(m.is_closed?' · Завершён':''));
+  for (const value of [m.address,coords,m.details]) content(value);
+  if (m.emoji && item.type!=='sticker') content([m.emoji,m.value,m.set_name].filter(v=>v!=null).join(' · '));
+  if (item.text) {
+    message.push(item.text);
+    el.append(formattedText(item.text,m.formatting));
   }
-  if (m.duration || m.file_size) content([m.duration && m.duration+' с',m.file_size && Math.ceil(m.file_size/1024)+' КБ'].filter(Boolean).join(' · '));
-  content(item.text);
   const bottom = node('div','','bubble-foot');
   const more = node('button');
   more.setAttribute('aria-label','Действия с сообщением');
   more.append(icon('ellipsis'));
-  bottom.append(node('time',dates.format(new Date(item.date))),more);
+  bottom.append(node('time',chatClock.format(new Date(item.date))),more);
   el.append(bottom);
 
   function open() {
@@ -250,7 +359,7 @@ function messageBubble(item, path, signal, previews) {
   let timer, start;
   function cancel() { clearTimeout(timer); }
   el.onpointerdown = event => {
-    if (!event.isPrimary || event.button!==0) return;
+    if (!event.isPrimary || event.button!==0 || event.target.closest('audio,video')) return;
     start = [event.clientX,event.clientY];
     cancel();
     timer = setTimeout(open,480);
@@ -322,7 +431,30 @@ function conversation(root,user,peer=null) {
   }
 
   const previews = previewObserver(feed,signal);
-  const bubble = item => messageBubble(item,path,signal,previews);
+  const messages = new Map();
+  function prepend(items) {
+    const fragment = document.createDocumentFragment();
+    let lastDay;
+    for (const item of items) {
+      const day=dayLabel(new Date(item.date));
+      if (day!==lastDay) fragment.append(node('div',day,'day'));
+      lastDay=day;
+      messages.set(String(item.number),item);
+      fragment.append(messageBubble(item,path,signal,previews));
+    }
+    const first=button.nextElementSibling;
+    if (first?.matches('.day') && first.textContent===lastDay) first.remove();
+    button.after(fragment);
+    for (const quote of feed.querySelectorAll('[data-reply]')) {
+      const original=messages.get(quote.dataset.reply);
+      if (!original) continue;
+      const sender=original.outgoing ? user.first_name : peer.name || peer.username;
+      quote.replaceChildren(node('strong',sender || 'Ответ'),
+        node('span',original.meta.formatting?.some(e=>e.type==='spoiler') ? 'Скрытый текст' :
+          original.text || original.meta.title || original.label));
+      delete quote.dataset.reply;
+    }
+  }
 
   async function page() {
     button.disabled = true;
@@ -331,9 +463,9 @@ function conversation(root,user,peer=null) {
     try {
       const data = await request(path+(before?'?before='+before:''),{signal});
       if (signal.aborted) return;
-      const anchor = button.nextElementSibling;
+      const anchor = feed.querySelector('.bubble');
       const previous = anchor?.offsetTop;
-      if (peer) button.after(...data.items.reverse().map(bubble));
+      if (peer) prepend(data.items.reverse());
       else feed.append(...data.items.map(contact));
       button.hidden = !data.more;
       button.textContent = peer?'Ранее':'Ещё диалоги';
@@ -554,7 +686,7 @@ function plot(data,series) {
     place(last*(event.clientX-rect.left)/rect.width);
   }
   graph.onpointerdown = event => {
-    if (!event.isPrimary || event.button!==0) return;
+    if (!event.isPrimary || event.button!==0 || event.target.closest('audio,video')) return;
     graph.setPointerCapture(event.pointerId);
     track(event);
   };

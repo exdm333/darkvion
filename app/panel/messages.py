@@ -79,7 +79,7 @@ def describe(kind, data):
     info = {key: data[key] for key in (
         "file_name", "file_size", "duration", "title", "performer", "emoji", "set_name",
         "latitude", "longitude", "address", "first_name", "last_name", "phone_number",
-        "value", "question", "options", "total_voter_count", "is_closed", "reply_to", "details",
+        "value", "question", "options", "total_voter_count", "is_closed", "reply_to", "details", "formatting",
     ) if data.get(key) is not None}
     if data.get("raw_data"):
         try:
