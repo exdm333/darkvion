@@ -288,3 +288,16 @@ web-quoteHint = Цена пересчитывается по курсу Crypto P
 web-quoteChanged = Курс или цена изменились. Проверьте сумму и подтвердите ещё раз.
 web-onlyUsdt = Сейчас доступна только оплата в USDT.
 web-selectPlan = Выберите тариф
+
+web-supportTitle = Поддержка
+web-supportIntro = Сообщение получит владелец Darkvion. Не отправляйте пароли, токены или коды входа.
+web-supportMessage = Ваше сообщение
+web-supportSend = Отправить обращение
+web-supportSent = Обращение отправлено.
+web-supportHistory = Мои обращения
+web-supportEmpty = У вас пока нет обращений.
+web-supportOpen = Открыто
+web-supportClosed = Закрыто
+web-supportMore = Показать ещё
+web-supportRetry = Повторить загрузку
+web-supportError = Не удалось отправить обращение. Текст остался в форме, попробуйте ещё раз.
