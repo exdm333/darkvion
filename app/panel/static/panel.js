@@ -478,7 +478,7 @@ function row(user, index) {
 const headers = {'X-Telegram-Init-Data': tg?.initData || ''};
 const labels = Object.fromEntries([...document.querySelectorAll('nav button')].map(b=>[b.dataset.tab,b.textContent]));
 const fmt = n => n.toLocaleString('ru');
-let tab = 'home', controller, timer;
+let tab = new URLSearchParams(location.search).get('view')==='support'?'support':'home', controller, timer;
 
 async function request(path, options) {
   const res = await fetch('/api/' + path, {headers, ...options});
@@ -1049,6 +1049,8 @@ async function load(append=false) {
   $('#settings').hidden = tab!=='display';
   $('#project').hidden = tab!=='settings';
   $('#broadcast').hidden=tab!=='broadcast';
+  $('#support').hidden=tab!=='support';
+  if (tab!=='support') clearSupportAdmin();
   $('#promos').hidden=tab!=='promos';
   $('#payments').hidden=tab!=='payments';
   $('#calendar').hidden = !overview;
@@ -1067,7 +1069,7 @@ async function load(append=false) {
   $('#subtitle').textContent = {
     home:'Аудитория и активность Telegram-бота',analytics:'Типы входящих и отчёт по интервалам',
     people:'Профили, роли и уведомления',team:'Владелец и администраторы бота',
-    broadcast:'Сообщения пользователям Telegram',promos:'Подписки в подарок и скидки на Premium',payments:'Оплата подписок Darkvion Premium',
+    support:'Обращения из пользовательского вебаппа',broadcast:'Сообщения пользователям Telegram',promos:'Подписки в подарок и скидки на Premium',payments:'Оплата подписок Darkvion Premium',
     settings:'Управление работой бота',display:'Внешний вид панели на этом устройстве'
   }[tab];
   $('h1').textContent = labels[tab];
@@ -1084,6 +1086,7 @@ async function load(append=false) {
     list.replaceChildren();
   }
   try {
+    if (tab==='support') await loadSupportAdmin();
     if (tab==='broadcast') await loadBroadcast(signal);
     if (tab==='promos') await loadPromos(signal);
     if (tab==='payments') await loadPayments(signal);
