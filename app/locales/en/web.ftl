@@ -288,3 +288,16 @@ web-quoteHint = Prices are checked against the Crypto Pay rate when you create t
 web-quoteChanged = The price or exchange rate changed. Check the amount and confirm again.
 web-onlyUsdt = Only USDT is available right now.
 web-selectPlan = Select a plan
+
+web-supportTitle = Support
+web-supportIntro = Your message goes to the owner of Darkvion. Do not send passwords, tokens, or login codes.
+web-supportMessage = Your message
+web-supportSend = Send request
+web-supportSent = Request sent.
+web-supportHistory = My requests
+web-supportEmpty = No support requests yet.
+web-supportOpen = Open
+web-supportClosed = Closed
+web-supportMore = Show more
+web-supportRetry = Retry loading
+web-supportError = Could not send your request. Your message is still in the form; please try again.
