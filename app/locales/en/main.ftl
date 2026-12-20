@@ -104,3 +104,6 @@ app-edit-count = Message edited · Edits: { $count }
 
 automation-enabled = Darkvion is connected to Chat Automation. The bot works in your selected chats with the permissions you granted.
 automation-disabled = Darkvion is disconnected from Chat Automation. The bot no longer receives new messages from those chats.
+
+support-answered = Darkvion support replied to request #{ $ticket }.
+support-read = Open chat

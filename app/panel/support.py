@@ -2,6 +2,7 @@ import asyncio
 import logging
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from urllib.parse import urljoin, urlsplit
 from uuid import UUID
 
@@ -14,8 +15,9 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..core import settings
-from ..database.models import SupportMessage, User
+from ..database.models import SupportMessage, SupportReply, User
 from ..database.session import async_session
+from .localization import panel_fluent
 
 LOG = logging.getLogger(__name__)
 PRIVATE = {"Cache-Control": "private, no-store"}
@@ -57,6 +59,39 @@ async def json_object(request, keys):
     return data
 
 
+async def message_input(request):
+    data = await json_object(request, {"body", "client_id"})
+    body = data["body"]
+    if not isinstance(body, str) or not 1 <= len(body := body.strip()) <= MAX_BODY:
+        raise web.HTTPBadRequest()
+    if "\x00" in body:
+        raise web.HTTPBadRequest()
+    try:
+        body.encode("utf-8")
+        client_id = UUID(data["client_id"])
+    except (TypeError, ValueError, AttributeError):
+        raise web.HTTPBadRequest() from None
+    return body, client_id
+
+
+def ticket_id(request):
+    value = int(request.match_info["item"])
+    if not 0 < value <= 2147483647:
+        raise web.HTTPNotFound()
+    return value
+
+
+def author_name(user):
+    if not user:
+        return ""
+    return " ".join(filter(None, (user.first_name, user.last_name)))
+
+
+def reply_item(row):
+    return {"id": row.id, "body": row.body, "from_admin": row.from_admin,
+            "created_at": row.created_at.isoformat()}
+
+
 def list_query(request, scope):
     before = request.query.get("before")
     if before is not None:
@@ -67,8 +102,22 @@ def list_query(request, scope):
     return scope.order_by(SupportMessage.id.desc()).limit(PAGE_SIZE + 1)
 
 
-def items_response(rows, *, admin=False):
-    items = [support_item(row, admin=admin) for row in rows[:PAGE_SIZE]]
+async def items_response(session, request, scope, *, admin=False):
+    # One latest reply per ticket, including old requests without any replies.
+    last = select(SupportReply.id).where(SupportReply.ticket_id == SupportMessage.id).order_by(
+        SupportReply.id.desc()).limit(1).correlate(SupportMessage).scalar_subquery()
+    scope = scope.add_columns(SupportReply).outerjoin(SupportReply, SupportReply.id == last)
+    if admin:
+        scope = scope.add_columns(User).outerjoin(User, User.telegram_id == SupportMessage.telegram_id)
+    rows = (await session.execute(list_query(request, scope))).all()
+    items = []
+    for row in rows[:PAGE_SIZE]:
+        item = support_item(row[0], admin=admin)
+        if row[1]:
+            item["latest"] = reply_item(row[1])
+        if admin:
+            item["name"] = author_name(row[2])
+        items.append(item)
     return web.json_response(
         {"items": items, "next": items[-1]["id"] if len(rows) > PAGE_SIZE else None}, headers=PRIVATE,
     )
@@ -80,22 +129,11 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
         async with async_session() as session:
             await profile_user(session, uid)
             scope = select(SupportMessage).where(SupportMessage.telegram_id == uid)
-            rows = (await session.scalars(list_query(request, scope))).all()
-        return items_response(rows)
+            return await items_response(session, request, scope)
 
     async def submit(request):
         uid = telegram_user_id(request.headers.get(AUTH, ""))
-        data = await json_object(request, {"body", "client_id"})
-        body = data["body"]
-        if not isinstance(body, str) or not 1 <= len(body := body.strip()) <= MAX_BODY:
-            raise web.HTTPBadRequest()
-        if "\x00" in body:
-            raise web.HTTPBadRequest()
-        try:
-            body.encode("utf-8")
-            client_id = UUID(data["client_id"])
-        except (TypeError, ValueError, AttributeError):
-            raise web.HTTPBadRequest() from None
+        body, client_id = await message_input(request)
         async with async_session.begin() as session:
             # Serialize quota and idempotency checks for this sender across panel instances.
             await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())
@@ -130,62 +168,140 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
         elif status == "closed":
             scope = scope.where(SupportMessage.closed_at.is_not(None))
         async with async_session() as session:
-            rows = (await session.scalars(list_query(request, scope))).all()
-        return items_response(rows, admin=True)
+            return await items_response(session, request, scope, admin=True)
 
-    async def change_status(request):
+    async def conversation(request, *, admin):
+        raw = request.headers.get(AUTH, "")
+        if admin:
+            authorize(raw)
+        else:
+            uid = telegram_user_id(raw)
+        item_id = ticket_id(request)
+        writing = request.method == "POST"
+        if writing:
+            body, client_id = await message_input(request)
+        async with async_session.begin() as session:
+            query = select(SupportMessage).where(SupportMessage.id == item_id)
+            if not admin:
+                await profile_user(session, uid)
+                query = query.where(SupportMessage.telegram_id == uid)
+            # Closing and replying take the same row lock, including across panel replicas.
+            ticket = await session.scalar(query.with_for_update() if writing else query)
+            if ticket is None:
+                raise web.HTTPNotFound()
+            replies = select(SupportReply).where(SupportReply.ticket_id == item_id)
+            if writing:
+                if ticket.closed_at:
+                    raise web.HTTPConflict()
+                existing = await session.scalar(replies.where(
+                    SupportReply.from_admin == admin, SupportReply.client_id == client_id))
+                if existing:
+                    if existing.body != body:
+                        raise web.HTTPConflict()
+                    return web.json_response(reply_item(existing), headers=PRIVATE)
+                if not admin:
+                    recent = await session.scalar(select(func.count()).select_from(SupportReply).where(
+                        SupportReply.ticket_id == item_id, ~SupportReply.from_admin,
+                        SupportReply.created_at >= now() - timedelta(minutes=1)))
+                    if recent >= 15:
+                        raise web.HTTPTooManyRequests(headers={"Retry-After": "60"})
+                reply = SupportReply(ticket_id=item_id, from_admin=admin, client_id=client_id, body=body)
+                session.add(reply)
+                await session.flush()
+                return web.json_response(reply_item(reply), status=201, headers=PRIVATE)
+
+            cursor = request.query.get("after", "0")
+            if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 10 or int(cursor) > 2147483647:
+                raise web.HTTPBadRequest()
+            rows = (await session.scalars(replies.where(SupportReply.id > int(cursor))
+                    .order_by(SupportReply.id).limit(PAGE_SIZE + 1))).all()
+            result = {
+                "closed_at": ticket.closed_at.isoformat() if ticket.closed_at else None,
+                "messages": [reply_item(row) for row in rows[:PAGE_SIZE]],
+                "more": len(rows) > PAGE_SIZE,
+            }
+            if "after" not in request.query:
+                result["ticket"] = support_item(ticket, admin=admin)
+                if admin:
+                    user = await session.scalar(select(User).where(User.telegram_id == ticket.telegram_id))
+                    result["ticket"].update(name=author_name(user), username=user.username if user else None)
+            return web.json_response(result, headers=PRIVATE)
+
+    async def close_ticket(request):
         authorize(request.headers.get(AUTH, ""))
-        item_id = int(request.match_info["item"])
-        if not 0 < item_id <= 2147483647:
-            raise web.HTTPNotFound()
+        item_id = ticket_id(request)
         data = await json_object(request, {"status"})
-        if data["status"] not in ("open", "closed"):
+        if data["status"] != "closed":
             raise web.HTTPBadRequest()
         async with async_session.begin() as session:
             row = await session.get(SupportMessage, item_id, with_for_update=True)
             if row is None:
                 raise web.HTTPNotFound()
-            row.closed_at = (row.closed_at or now()) if data["status"] == "closed" else None
+            row.closed_at = row.closed_at or now()
             item = support_item(row, admin=True)
         return web.json_response(item, headers=PRIVATE)
 
     app.router.add_get("/api/me/support", own_messages)
     app.router.add_post("/api/me/support", submit)
     app.router.add_get("/api/admin/support", admin_messages)
-    app.router.add_patch(r"/api/admin/support/{item:[0-9]{1,10}}", change_status)
+    suffix = r"/{item:[0-9]{1,10}}"
+    for role in ("me", "admin"):
+        path = f"/api/{role}/support" + suffix
+        handler = partial(conversation, admin=role == "admin")
+        app.router.add_get(path, handler)
+        app.router.add_post(path, handler)
+    app.router.add_patch("/api/admin/support" + suffix, close_ticket)
     if worker:
         app.cleanup_ctx.append(notification_context)
 
 
-def notification_keyboard():
+def notification_keyboard(path, label):
     try:
         url = urlsplit(settings.ADMIN_WEBAPP_URL)
     except ValueError:
         return None
     if url.scheme != "https" or not url.netloc:
         return None
-    link = urljoin(settings.ADMIN_WEBAPP_URL, "/admin?view=support")
+    link = urljoin(settings.ADMIN_WEBAPP_URL, path)
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Открыть поддержку", web_app=WebAppInfo(url=link)),
+        InlineKeyboardButton(text=label, web_app=WebAppInfo(url=link)),
     ]])
+
+
+def pending_notice(model):
+    return select(model).where(
+        model.notified_at.is_(None), model.notification_attempts < MAX_ATTEMPTS,
+        model.next_notification_at <= now(),
+    ).order_by(model.next_notification_at, model.id).limit(1).with_for_update(skip_locked=True)
 
 
 async def notify_one(bot):
     async with async_session.begin() as session:
-        row = await session.scalar(select(SupportMessage).where(
-            SupportMessage.notified_at.is_(None),
-            SupportMessage.notification_attempts < MAX_ATTEMPTS,
-            SupportMessage.next_notification_at <= now(),
-        ).order_by(SupportMessage.next_notification_at, SupportMessage.id).limit(1)
-            .with_for_update(skip_locked=True))
+        ticket = row = await session.scalar(pending_notice(SupportMessage))
         if row is None:
-            return False
+            row = await session.scalar(pending_notice(SupportReply))
+            if row is None:
+                return False
+            ticket = await session.get(SupportMessage, row.ticket_id)
+        user = await session.scalar(select(User).where(User.telegram_id == ticket.telegram_id))
+        if isinstance(row, SupportReply) and row.from_admin:
+            recipient = ticket.telegram_id
+            lang = "en" if user and user.language_code == "en" else "ru"
+            text = panel_fluent().get("support-answered", lang, ticket=str(ticket.id))
+            keyboard = notification_keyboard(f"/app?view=support/{ticket.id}",
+                                             panel_fluent().get("support-read", lang))
+        else:
+            recipient = settings.OWNER_ID
+            title = "Новое обращение" if row is ticket else "Новое сообщение в обращении"
+            name = author_name(user) or "Пользователь"
+            handle = f" (@{user.username})" if user and user.username else ""
+            text = f"{title} Darkvion №{ticket.id}\n{name}{handle}\nTelegram ID: {ticket.telegram_id}"
+            keyboard = notification_keyboard(f"/admin?view=support&ticket={ticket.id}", "Открыть чат")
         row.notification_attempts += 1
         delay = 15 * 2 ** (row.notification_attempts - 1)
         try:
             async with asyncio.timeout(5):
-                await bot.send_message(settings.OWNER_ID, f"Новое обращение Darkvion №{row.id}.",
-                                       reply_markup=notification_keyboard())
+                await bot.send_message(recipient, text, reply_markup=keyboard, parse_mode=None)
         except TelegramRetryAfter as exc:
             delay = max(delay, exc.retry_after)
         except (TelegramAPIError, ClientError, TimeoutError):

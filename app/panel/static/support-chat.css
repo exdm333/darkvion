@@ -1,0 +1,49 @@
+/* Shared conversation surface for the two Telegram WebApps. */
+#supportPage.in-chat{display:flex;flex-direction:column;overflow:hidden}
+#supportPage.in-chat #supportContent{display:flex;flex-direction:column;flex:1;min-height:0}
+#supportThread{width:min(100%,820px);margin:auto}
+#supportBack{font-size:14px;font-weight:650;color:var(--pink);padding:10px 0;margin-bottom:8px}
+main:has(#supportThread:not([hidden])) .heading{display:none}
+#supportChat{display:flex;height:clamp(340px,100dvh - var(--bar) - 125px,860px)}
+.ticket-chat{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  border-radius:22px;background:var(--panel);animation:ticket-in .36s var(--ease)}
+.ticket-head,.ticket-composer,.ticket-confirm,.ticket-closed{display:flex;align-items:center;gap:10px;padding:15px;flex:none}
+.ticket-head{justify-content:space-between}
+.ticket-identity{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.ticket-identity b{font-size:16px;letter-spacing:-.3px}
+.ticket-identity small,.ticket-identity button{color:var(--muted);font-size:12px;gap:5px;text-align:left;overflow-wrap:anywhere}
+.ticket-identity svg{width:14px;height:14px}
+.ticket-state{padding:6px 10px;background:var(--tint);color:var(--pink);font-weight:650;font-size:12px;border-radius:12px}
+.ticket-state.closed{background:var(--field);color:var(--muted)}
+.ticket-log{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--bg);border-radius:16px;margin:0 6px;padding:13px;
+  display:flex;flex-direction:column;gap:9px;align-items:flex-start}
+.ticket-bubble{flex:none;max-width:86%;padding:11px 14px;line-height:1.5;font-size:15px;
+  border-radius:17px 17px 17px 5px;background:var(--field);overflow-wrap:anywhere;animation:ticket-in .32s var(--ease)}
+.ticket-bubble>div{white-space:pre-wrap;user-select:text}
+.ticket-bubble.mine{align-self:flex-end;background:var(--tint);border-radius:17px 17px 5px 17px}
+.ticket-bubble small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
+.ticket-bubble.mine small{color:#e6a1ac;text-align:right}
+.ticket-composer{margin:0;padding:12px;align-items:flex-end}
+.ticket-composer textarea{margin:0;resize:none;font:inherit;font-size:16px;line-height:22px;min-height:46px;max-height:106px;flex:1;
+  background:var(--field);color:inherit;caret-color:var(--pink);border:0;outline:none;border-radius:16px;padding:12px 14px;min-width:0}
+.ticket-composer button{background:#d32e45;color:white;width:46px;height:46px;flex:none;justify-content:center;border-radius:16px}
+.ticket-composer button:disabled{background:var(--field);color:var(--muted)}
+.ticket-composer button svg{width:20px;height:20px}
+.ticket-status:empty{display:none}
+.ticket-status,.ticket-closed{color:var(--muted);font-size:13px;text-align:center;padding:12px;justify-content:center}
+.ticket-chat>.ticket-close{align-self:center;margin:0 0 10px}
+.ticket-close,.ticket-confirm button{font-size:13px;font-weight:650;padding:9px 14px;background:var(--field);border-radius:12px}
+.ticket-chat .ticket-close{color:var(--pink);background:var(--tint)}
+.ticket-confirm{flex-wrap:wrap;font-size:13px;justify-content:center;padding-top:0}
+.ticket-chat:has(.ticket-confirm:not([hidden]))>.ticket-close{display:none}
+@keyframes ticket-in{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:800px){
+  #supportChat{height:max(280px,100dvh - var(--bar) - 155px - env(safe-area-inset-bottom))}
+}
+@media(max-height:550px){
+  .ticket-head,.ticket-closed,.ticket-composer{padding:8px}
+  .ticket-composer textarea{max-height:68px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ticket-chat,.ticket-bubble{animation:none}
+}

@@ -1182,6 +1182,7 @@ dialog.onclose = () => {
 tg?.BackButton?.onClick(() => {
   if (sheet.open) sheet.close();
   else if (chatBack) chatBack();
+  else if (tab==='support' && supportTicket) showSupportTicket(null);
   else dialog.close();
 });
 load();

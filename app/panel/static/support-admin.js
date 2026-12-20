@@ -2,7 +2,38 @@ let supportAdminRead, supportAdminNext=null;
 const supportAdminMore=document.getElementById('supportAdminMore');
 supportAdminMore.onclick=()=>loadSupportAdmin(true);
 
+const supportTicketParam=new URLSearchParams(location.search).get('ticket');
+let supportTicket=/^[1-9][0-9]{0,9}$/.test(supportTicketParam)?supportTicketParam:null;
+let ownerChat;
+
+function showSupportTicket(id) {
+  supportTicket=id;
+  const url=new URL(location.href);
+  if (id) {
+    url.searchParams.set('view','support');
+    url.searchParams.set('ticket',id);
+  } else url.searchParams.delete('ticket');
+  history.replaceState(null,'',url);
+  loadSupportAdmin();
+  window.scrollTo(0,0);
+}
+
+document.getElementById('supportBack').onclick=()=>showSupportTicket(null);
+
 function clearSupportAdmin() {
+  if (ownerChat) {
+    ownerChat.stop();
+    ownerChat=undefined;
+    tg?.BackButton?.hide();
+    $('#supportThread').hidden=true;
+  }
+  if (tab!=='support' && supportTicket) {
+    supportTicket=null;
+    const url=new URL(location.href);
+    url.searchParams.delete('ticket');
+    url.searchParams.delete('view');
+    history.replaceState(null,'',url);
+  }
   supportAdminRead?.abort();
   supportAdminNext=null;
   $('#supportAdminList').replaceChildren();
@@ -16,39 +47,37 @@ function supportAdminRow(item) {
   const open=item.status==='open';
   const state=node('span',open?'Открыто':'Закрыто','support-state');
   if (open) state.classList.add('open');
-  summary.append(node('h3','№'+item.id),state,node('small',dates.format(new Date(item.created_at))));
-  const profile=node('button','ID '+item.telegram_id,'support-author');
+  const latest=item.latest||item;
+  summary.append(node('h3','№'+item.id),state,node('small',dates.format(new Date(latest.created_at))));
+  const profile=node('button',(item.name?item.name+' · ':'')+'ID '+item.telegram_id,'support-author');
   profile.prepend(icon('user-round'));
   profile.append(icon('arrow-up-right'));
   profile.setAttribute('aria-label','Найти пользователя по Telegram ID '+item.telegram_id);
   profile.onclick=()=>navigate('people',String(item.telegram_id));
-  const text=node('div',item.body,'support-ticket-text');
+  const text=node('div',(latest.from_admin?'Вы: ':'')+latest.body,'support-ticket-text');
   text.dir='auto';
   const actions=node('div','','line');
   const delivery={sent:'Уведомление отправлено',pending:'Уведомление в очереди',failed:'Уведомление не доставлено'};
   actions.append(node('small',delivery[item.notification]));
-  const toggle=node('button',open?'Закрыть':'Открыть снова','support-toggle');
-  toggle.prepend(icon(open?'check':'refresh-cw'));
-  toggle.type='button';
-  toggle.onclick=async ()=>{
-    toggle.disabled=true;
-    try {
-      await request('admin/support/'+item.id,{method:'PATCH',
-        headers:{...headers,'Content-Type':'application/json'},
-        body:JSON.stringify({status:open?'closed':'open'})});
-      if (tab==='support') await loadSupportAdmin();
-    } catch (error) {
-      if (row.isConnected) $('#supportAdminStatus').textContent=error.message;
-    } finally {toggle.disabled=false;}
-  };
-  actions.append(toggle);
+  const view=node('button',open?'Открыть чат':'История','support-toggle');
+  view.prepend(icon('messages-square'));
+  view.onclick=()=>showSupportTicket(item.id);
+  actions.append(view);
   row.append(summary,profile,text,actions);
   return row;
 }
 
 async function loadSupportAdmin(append=false) {
   if (append && !supportAdminNext) return;
+  if (supportTicket && ownerChat) return ownerChat.refresh();
   if (!append) clearSupportAdmin();
+  $('#supportThread').hidden=!supportTicket;
+  $('#supportInbox').hidden=!!supportTicket;
+  if (supportTicket) {
+    tg?.BackButton?.show();
+    ownerChat=supportChat($('#supportChat'),supportTicket,true);
+    return;
+  }
   supportAdminRead?.abort();
   supportAdminRead=new AbortController();
   const {signal}=supportAdminRead;

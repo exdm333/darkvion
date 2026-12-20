@@ -305,7 +305,7 @@ function renderPage() {
   const commands=location.hash==='#commands';
   guide.hidden=!commands;
   inbox.hidden=!/^#notifications(\/\d{1,10})?$/.test(location.hash);
-  supportPage.hidden=location.hash!=='#support';
+  supportPage.hidden=!/^#support(\/\d{1,10})?$/.test(location.hash);
   main.hidden=!subscriptionsPage.hidden || active || settings || commands || !inbox.hidden || !supportPage.hidden;
   if (!main.hidden) positionSlide();
   if (supportPage.hidden) clearSupport();
@@ -527,6 +527,9 @@ function previous() {
     else if (!settingsPage.hidden) {
       history.replaceState(null,'','#profile');
       showPage();
+    } else if (!supportPage.hidden && location.hash.includes('/')) {
+      history.replaceState(null,'','#support');
+      showPage();
     } else if (!inbox.hidden && location.hash.includes('/')) {
       history.replaceState(null,'','#notifications');
       showPage();
@@ -607,7 +610,7 @@ const params=new URLSearchParams(location.search);
 const startParam=tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
 const appPath=location.pathname+(mirrorId?'?mirror='+encodeURIComponent(mirrorId):'');
 const destination=startParam==='commands'?'commands':params.get('view');
-if (['profile','commands','settings','premium','support'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
+if (['profile','commands','settings','premium'].includes(destination) || /^(support|notifications)(\/\d{1,10})?$/.test(destination)) {
   history.replaceState(null,'',appPath+'#'+destination);
 } else if (['connect','pin'].includes(destination)) {
   step=['','connect','pin'].indexOf(destination);

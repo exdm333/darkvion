@@ -375,8 +375,11 @@ curl.exe -I http://127.0.0.1:8080/app</code></pre></figure>
 <div class="matrix"><table><thead>
 <tr><th>Маршрут</th><th>Кто и что получает</th></tr>
 </thead><tbody>
-<tr><td>GET /api/me</td><td>Пользователь. Имя, username, Telegram ID, язык, уведомления, префикс, даты, число сохранённых сообщений и bot_username.</td></tr>
+<tr><td>GET /api/me</td><td>Пользователь. Имя, username, Telegram ID, язык, уведомления, префикс, даты и bot_username.</td></tr>
 <tr><td>PATCH /api/me</td><td>language_code ru/en, notify_on_delete и notify_on_edit как boolean, command_prefix как один видимый символ или null для сброса.</td></tr>
+<tr><td>GET и POST /api/me/support</td><td>Список своих обращений или создание чата. POST принимает body и client_id (UUID). Для повторной отправки того же сообщения используй тот же UUID.</td></tr>
+<tr><td>GET и POST /api/me/support/{id}</td><td>История или новое сообщение в своём чате. GET с after возвращает ответы после указанного ID. При more=true продолжи с последнего ID.</td></tr>
+<tr><td>/api/admin/support</td><td>Только для владельца. GET со status=open, closed или all. По пути /{id} можно читать чат и отправлять ответы. PATCH с {"status":"closed"} навсегда закрывает запись для обоих участников.</td></tr>
 <tr><td>GET /api/me/avatar</td><td>Собственное фото JPEG либо 204. Заголовок авторизации нужен и для картинок.</td></tr>
 <tr><td>GET /api/me/premium</td><td>Оплаченные действующие и будущие периоды plan, start, end. При отсутствии вернётся [].</td></tr>
 <tr><td>GET /api/me/premium/report</td><td>Только активный тариф. daily содержит пары из даты и количества. У Ultra есть hourly из 24 чисел.</td></tr>
@@ -520,6 +523,7 @@ flag-words-desc = Считать слова</code></pre></figure>
 <tr><th>Таблица</th><th>Что в ней лежит</th></tr>
 </thead><tbody>
 <tr><td>users</td><td>id — внутренний ключ. telegram_id — уникальный ID Telegram. Имя, язык, role, настройки уведомлений, command_prefix, is_blocked, last_activity.</td></tr>
+<tr><td>support_messages и support_replies</td><td>Первое сообщение и статус обращения хранятся в support_messages. Миграция 91d493fd4a71 добавляет ответы. Уведомления и API находятся в app/panel/support.py. Обе страницы используют support-chat.js и support-chat.css.</td></tr>
 <tr><td>automation</td><td>Миграция 57bd1da9fc12. Последнее состояние автоматизации для каждой пары пользователя и бота. Время подключения приходит от Telegram, отключение фиксируется при получении события. До первого события в карточке будет «Нет данных».</td></tr>
 <tr><td>notifications</td><td>Миграция 2bde35f818ff создаёт журнал. Миграция 23cad8b6a51e связывает новые правки одного сообщения с одной карточкой и оповещением в Telegram. В таблице хранятся события, версии сообщений и сохранённые фото и видео до 20 МБ. Автоочистки нет. В профиле открой «Уведомления». Файл интерфейса — app/panel/static/inbox.js, запросы к /api/me/notifications обрабатывает app/panel/notifications.py.</td></tr>
 <tr><td>messages</td><td>telegram_id указывает владельца подключения. Внутренний id отличается от telegram_message_id. sender_data, recipient_data и message_data содержат JSONB.</td></tr>

@@ -1,4 +1,5 @@
 import json
+from functools import cache
 from pathlib import Path
 
 from aiogram_i18n.cores import FluentRuntimeCore
@@ -9,11 +10,19 @@ from ..commands import ModeCommand, build_command_registry
 from ..premium import PLANS
 
 
-def web_messages() -> str:
-    """Render the public web.ftl subset with the bot's Fluent runtime."""
-    root = Path(__file__).parents[1] / "locales"
+root = Path(__file__).parents[1] / "locales"
+
+
+@cache
+def panel_fluent() -> FluentRuntimeCore:
     core = FluentRuntimeCore(path=root / "{locale}", default_locale="ru")
     core.locales.update(core.find_locales())
+    return core
+
+
+def web_messages() -> str:
+    """Render the public web.ftl subset with the bot's Fluent runtime."""
+    core = panel_fluent()
     registry = build_command_registry()
     messages = {}
     for locale in ("ru", "en"):

@@ -1,5 +1,5 @@
 const supportPage=document.getElementById('supportPage');
-let supportRead, supportDraft='', supportKey, supportSubmitting=false;
+let userChat, supportRead, supportDraft='', supportKey, supportSubmitting=false;
 
 function openSupport() {
   if (!supportPage.hidden) return;
@@ -7,7 +7,15 @@ function openSupport() {
   showPage();
 }
 
+function openTicket(id) {
+  history.pushState({fromSlides:true},'','#support/'+id);
+  showPage();
+}
+
 function clearSupport() {
+  userChat?.stop();
+  userChat=undefined;
+  supportPage.classList.remove('in-chat');
   supportRead?.abort();
   supportPage.querySelector('#supportContent').replaceChildren();
 }
@@ -32,6 +40,12 @@ function renderSupport() {
     return;
   }
 
+  const id=location.hash.split('/')[1];
+  if (id) {
+    supportPage.classList.add('in-chat');
+    userChat=supportChat(root,id);
+    return;
+  }
   const form=node('form');
   const label=node('label',ui.supportMessage);
   label.htmlFor='supportMessage';
@@ -80,13 +94,18 @@ function renderSupport() {
       if (!append) list.replaceChildren();
       const formatter=new Intl.DateTimeFormat(en?'en':'ru',{dateStyle:'short',timeStyle:'short'});
       list.append(...result.items.map(item=>{
-        const entry=node('div','','support-entry');
-        const text=node('p',item.body);
+        const entry=node('button','','support-entry');
+        entry.onclick=()=>openTicket(item.id);
+        const last=item.latest||item;
+        const text=node('span',last.body,'support-preview');
         text.dir='auto';
-        const meta=node('small','#'+item.id+' · '+formatter.format(new Date(item.created_at)));
+        const meta=node('small','#'+item.id+' · '+formatter.format(new Date(last.created_at)));
         const open=item.status==='open';
         meta.append(node('b',open?ui.supportOpen:ui.supportClosed,open?'active':''));
-        entry.append(meta,text);
+        const author=last.from_admin?ui.supportTitle:ui.supportYou;
+        const preview=node('span','','support-snippet');
+        preview.append(node('b',author),text,icon('chevron-right'));
+        entry.append(meta,preview);
         return entry;
       }));
       next=result.next;
@@ -112,15 +131,16 @@ function renderSupport() {
     feedback.textContent='';
     let sent=false;
     try {
-      await supportFetch('',{method:'POST',headers:{'Content-Type':'application/json'},
+      const ticket=await supportFetch('',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({body,client_id:supportKey}),signal:AbortSignal.timeout(12000)});
       sent=true;
       supportKey=undefined;
       supportDraft=field.value='';
       feedback.textContent=ui.supportSent;
-      if (root.contains(form)) await load();
+      if (root.contains(form)) openTicket(ticket.id);
     } catch (error) {
-      feedback.textContent=['401','403','429','503'].includes(error.message)?problem(error.message):ui.supportError;
+      feedback.textContent=error.message==='429'?ui.supportQuota:
+        ['401','403','503'].includes(error.message)?problem(error.message):ui.supportError;
     } finally {
       field.disabled=supportSubmitting=false;
       updateCount();

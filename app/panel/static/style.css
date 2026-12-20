@@ -474,9 +474,9 @@ article:has(.thread)>.tabs {margin-top:16px;clear:both}
 .support-state,.support-author,.support-toggle,#supportAdminMore {padding:9px 12px;color:var(--pink);background:var(--tint);font-size:13px;font-weight:650;gap:7px;border-radius:11px}
 .support-state {font-size:12px;padding:4px 8px;border-radius:8px}
 .support-state:not(.open),.support-author {background:var(--field);color:#dadbe1}
-.support-author {align-self:flex-start;padding:7px 10px}
+.support-author {align-self:flex-start;max-width:100%;overflow-wrap:anywhere;text-align:left;padding:7px 10px}
 .support-author svg {width:15px;color:var(--pink)}
-.support-ticket-text {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin-bottom:5px}
+.support-ticket-text {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin-bottom:5px}
 #supportAdminMore {margin:16px auto}
 #supportAdminStatus:not(:empty) {padding:24px;border-radius:18px;background:var(--panel)}
 
