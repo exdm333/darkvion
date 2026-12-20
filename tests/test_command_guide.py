@@ -12,6 +12,14 @@ class CommandGuideTests(unittest.TestCase):
         self.assertEqual(messages["ru"]["botCommands"].keys(), messages["en"]["botCommands"].keys())
         for locale, strings in messages.items():
             with self.subTest(locale=locale):
+                for key in ("guideDemo", "guideReplay", "guideStars", "inboxQuiet", "guideTyping"):
+                    self.assertTrue(strings[key])
+                for mode in ("kawaii", "tsundere", "yandere"):
+                    self.assertTrue(strings["modeSamples"][mode])
+                    self.assertNotIn("cmd-", strings["modeSamples"][mode])
+                for label in strings["appButtons"].values():
+                    self.assertTrue(label)
+                    self.assertFalse(label.startswith(("app-", "start-btn-")))
                 entries = strings["commandList"]
                 self.assertEqual([item["name"] for item in entries], list(registry.commands))
                 self.assertEqual([item["name"] for item in entries if item["mode"]], list(MODES))

@@ -244,7 +244,7 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 
 /* Command reference */
 #openGuide,#leaveGuide{border-radius:10px}
-#guide{width:min(100%,680px);margin:0 auto;min-height:0;display:flex;flex-direction:column;padding:4px min(4%,24px) 0;animation:enter .35s ease}
+#guide{flex:1;width:min(100%,680px);margin:0 auto;min-height:0;display:flex;flex-direction:column;padding:4px min(4%,24px) 0;animation:enter .35s ease}
 #guideCount{color:var(--pink);background:var(--tint);border-radius:10px;font-size:14px;text-align:center;padding:6px}
 .guide-search,#filters{display:flex;align-items:center;background:var(--field);border-radius:13px;flex:none}
 .guide-search{padding:0 14px;gap:10px;color:var(--muted)}
@@ -252,21 +252,59 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 #filters{margin:10px 0 4px;padding:4px;justify-content:space-between}
 #filters button{flex:auto;border-radius:10px;font-size:clamp(12px,3.4vw,14px);height:36px;color:var(--muted);transition:background .22s,color .22s}
 #filters [aria-pressed=true]{color:var(--pink);background:var(--tint)}
-#guideResults{min-height:0;overflow:auto;overscroll-behavior:contain}
+#guideResults{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 #guideResults h3:first-child{margin-top:0}
-#guideResults h3{margin:18px 4px 10px;font-size:16px}
-#guideResults p{font-size:14px;line-height:1.55;color:var(--muted);margin:0 0 12px}
-#guideResults .guide-intro{padding:14px;background:var(--tint);border-radius:14px;color:#e4c6ce}
-.guide-intro button{display:flex;color:var(--pink);margin-top:8px;font-weight:600}
-.guide-card{background:var(--panel);margin-bottom:8px;border-radius:15px;animation:enter .24s ease backwards}
-.guide-toggle,.guide-example{width:100%;justify-content:space-between;text-align:left;padding:15px 16px}
-.guide-toggle span span{display:block;color:#ceced6;font-size:14px;line-height:1.45;margin-top:5px}
-.guide-toggle code{font-size:16px;color:var(--pink);font-weight:600}
-.guide-toggle svg{color:var(--muted);transition:transform .28s}
-.guide-toggle[aria-expanded=true] svg{transform:rotate(90deg);color:var(--pink)}
-.guide-details{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s ease,opacity .28s}
-.guide-details>div{overflow:hidden;padding-inline:16px}
-.guide-toggle[aria-expanded=true]+.guide-details{grid-template-rows:1fr;opacity:1}
+#guideResults h3{display:flex;align-items:center;justify-content:space-between;margin:19px 3px 10px;font-size:16px}
+#guideResults h3 button{color:var(--pink);font-size:12px;gap:3px;padding:7px 9px;border-radius:10px;background:var(--tint)}
+#guideResults h3 svg{width:13px;height:13px}
+#guideResults p{font-size:13px;line-height:1.55;color:var(--muted);margin:0 0 12px}
+#guideResults .guide-intro{margin:0 3px 13px}
+#guideResults>.action{width:100%;margin:5px 0}
+.guide-bar,.guide-row,.demo-top{display:flex;align-items:center;gap:8px}
+.guide-bar{flex:none}
+.guide-search{flex:1;min-width:0}
+#guideStars,.guide-star{color:var(--muted);height:44px;width:40px;flex:none}
+#guideStars{width:44px;background:var(--field);border-radius:13px}
+#guideStars[aria-pressed=true]{background:var(--tint)}
+:is(#guideStars,.guide-star)[aria-pressed=true] svg{color:var(--pink);fill:var(--accent-fill);animation:enter .22s}
+.guide-card{background:var(--panel);margin-bottom:8px;border-radius:16px;animation:enter .24s ease backwards}
+.guide-row{gap:0;padding-right:4px}
+.guide-toggle{flex:1;text-align:left;padding:14px 0 14px 12px;min-width:0}
+.guide-toggle>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.guide-toggle span span{display:block;color:#b9b8c2;font-size:13px;line-height:1.4;margin-top:3px}
+.guide-toggle code{font-size:16px;font-weight:600;color:#fff}
+.guide-toggle>svg:first-child{width:37px;height:37px;padding:9px;color:var(--pink);background:var(--tint);border-radius:12px}
+.guide-toggle>svg:last-child,.guide-star svg{width:17px;height:17px;color:var(--muted);transition:transform .28s}
+.expanded .guide-toggle>svg:last-child{transform:rotate(90deg);color:var(--pink)}
+.guide-details{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .35s ease,opacity .28s}
+.guide-details>div{overflow:hidden;padding-inline:12px;min-width:0}
+.guide-card.expanded .guide-details{grid-template-rows:1fr;opacity:1}
+.guide-example{width:100%;justify-content:space-between;text-align:left}
+.guide-samples{display:block;color:var(--muted);font-size:12px;margin-bottom:8px}
+.guide-demo{background:radial-gradient(ellipse at 100% 0%,var(--tint),transparent 80%),#101014;border-radius:14px;margin-bottom:12px;padding:12px;text-align:left;overflow-wrap:anywhere}
+.demo-top{justify-content:space-between;color:#dddbe1;font-size:13px}
+.demo-top button{font-size:12px;color:var(--pink);gap:5px;padding:6px 0}
+.demo-top svg{width:14px;height:14px}
+.demo-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px;font-size:14px}
+.demo-input,.demo-bubble{border-radius:13px;padding:9px 12px;line-height:1.45;width:fit-content;max-width:95%}
+.demo-input{justify-self:end;font-family:monospace;background:#71213577;border-bottom-right-radius:4px;animation:enter .38s .16s backwards}
+.demo-input small,.demo-result small{display:block;color:#b6b3be;margin:0 0 5px;font-size:12px;line-height:1.35}
+.demo-result{animation:enter .42s .74s backwards}
+.demo-bubble{background:#242429;border-bottom-left-radius:4px;white-space:pre-wrap}
+.demo-edited{justify-self:end;text-align:right}
+.demo-edited .demo-bubble{margin-left:auto;background:#71213577;border-radius:13px 13px 4px 13px}
+.demo-bubble.demo-link{color:var(--pink);background:var(--tint);border-radius:10px}
+.demo-status svg{animation:demoPulse .8s .8s ease-in-out 4 alternate}
+@keyframes demoPulse{to{opacity:.35}}
+.demo-bubble svg{width:16px;height:16px;vertical-align:middle;color:var(--pink);margin-right:7px}
+.demo-bubble span{animation:letter-in .16s backwards}
+@keyframes letter-in{from{opacity:0}}
+.demo-bubble[data-mode=bold]{font-weight:800}
+.demo-bubble[data-mode=italic]{font-style:italic}
+.demo-bubble[data-mode=underline]{text-decoration:underline}
+.demo-bubble[data-mode=monospace]{font-family:monospace}
+.guide-empty{display:grid;justify-items:center;gap:15px;text-align:center;padding:32px;color:var(--pink)}
+.guide-empty svg{width:32px;height:32px}
 .guide-example{padding:12px;background:var(--field);border-radius:10px;margin-bottom:8px;font-size:14px;overflow-wrap:anywhere}
 .guide-example svg{width:17px;color:var(--pink)}
 .guide-example:last-child{margin-bottom:16px}
@@ -380,3 +418,20 @@ a.author-field,.author-field svg{color:var(--pink)}
 .coordinate-actions a,.event-version>.action{white-space:normal;min-width:0}
 .event-version .event-caption{line-height:1.45;text-align:left;user-select:text}
 .event-version :is(img,video,audio),.attachment-tile,.event-poll{animation:enter .35s ease backwards}
+
+/* Centered inbox states */
+#inbox{display:flex;flex-direction:column}
+#inbox>.page-head{flex:none}
+#events{flex:none}
+#events:has(>.inbox-state:only-child){flex:1;align-items:center}
+.inbox-state{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px 12px;animation:enter .4s ease backwards}
+.inbox-state strong{font-size:19px;letter-spacing:-.4px}
+.inbox-state p{margin:0;max-width:31ch;color:#b6b3be;font-size:14px;line-height:1.55}
+.state-mark{position:relative;display:grid;place-items:center;width:76px;height:76px;margin:18px 0 25px;border-radius:26px;color:var(--pink);background:var(--tint);box-shadow:0 0 65px #ff485c25}
+.state-mark:before,.state-mark:after{content:"";position:absolute;inset:-12px;background:var(--tint);border-radius:34px;opacity:.5;animation:inboxPulse 3s ease-in-out infinite}
+.state-mark:after{inset:-24px;border-radius:42px;opacity:.22;animation-delay:.45s}
+.state-mark svg{width:34px;height:34px;animation:inboxBell 4s ease-in-out infinite;transform-origin:50% 15%}
+.waiting .state-mark svg{transform-origin:center;animation:inboxSpin 1.4s linear infinite}
+@keyframes inboxPulse{50%{transform:scale(.91);opacity:.12}}
+@keyframes inboxBell{6%,14%{transform:rotate(10deg)}10%,18%{transform:rotate(-9deg)}0%,24%,100%{transform:rotate(0)}}
+@keyframes inboxSpin{to{transform:rotate(360deg)}}

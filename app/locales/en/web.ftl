@@ -232,3 +232,22 @@ web-kind-community_chat_joined = Community chat joined
 web-kind-user_shared = User shared
 web-kind-unknown = Unknown type
 web-kind-any = Message
+
+# Command catalogue and inbox states
+web-guideStars = Favorites
+web-guideStar = Add to favorites
+web-guideUnstar = Remove from favorites
+web-guideNoStars = Tap the star next to a command to save it here.
+web-guideMore = Show more
+web-guideDemo = Chat preview
+web-guideReplay = Replay
+web-guideReply = Reply to
+web-guideNext = Next message
+web-guideHello = Hello
+web-guideTyping = typing… · 10 s
+web-guideResult = Result
+web-guideSamples = Tap to copy
+web-guideSupport = Contact the administrator about a payment
+web-inboxQuiet = No notifications yet
+web-guideEdited = After editing
+web-guideStatus = The other person sees

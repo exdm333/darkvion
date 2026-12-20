@@ -262,6 +262,15 @@ function eventVersion(event,version,index,signal) {
   return card;
 }
 
+function inboxState(title,description='',loading=false) {
+  const box=node('div','','inbox-state'+(loading?' waiting':''));
+  const mark=node('div','','state-mark');
+  mark.append(icon(loading?'refresh-cw':'bell-ring'));
+  box.append(mark,node('strong',title));
+  if (description) box.append(node('p',description));
+  return box;
+}
+
 function renderInbox() {
   clearInbox();
   inbox.scrollTop=0;
@@ -272,14 +281,14 @@ function renderInbox() {
   $('#refreshInbox').onclick=renderInbox;
   const root=$('#events');
   if (!me) {
-    root.append(node('p',pending?ui.loading:problem(errorStatus)));
+    root.append(inboxState(pending?ui.loading:problem(errorStatus),'',pending));
     return;
   }
   inboxRequest=new AbortController();
   const {signal}=inboxRequest;
   const id=location.hash.split('/')[1];
   async function load(before) {
-    const status=node('p',ui.loading);
+    const status=before?node('p',ui.loading):inboxState(ui.loading,'',true);
     root.append(status);
     try {
       const path=id?'/'+id:before?'?before='+before:'';
@@ -294,7 +303,7 @@ function renderInbox() {
         }
         return;
       }
-      if (!data.items.length && !before) root.append(node('p',ui.emptyInbox));
+      if (!data.items.length && !before) root.append(inboxState(ui.inboxQuiet,ui.emptyInbox));
       for (const event of data.items) {
         const row=button('',()=>openInbox(event.id),null,'event-row');
         row.append(eventHeading(event),icon('chevron-right'));
@@ -305,7 +314,10 @@ function renderInbox() {
         root.append(more);
       }
     } catch (error) {
-      if (!signal.aborted) status.textContent=error.message==='404'?ui.eventMissing:problem(error.message);
+      if (signal.aborted) return;
+      const message=error.message==='404'?ui.eventMissing:problem(error.message);
+      if (before) status.textContent=message;
+      else root.replaceChildren(inboxState(message));
     }
   }
   load();

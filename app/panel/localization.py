@@ -31,6 +31,17 @@ def web_messages() -> str:
                 }
             else:
                 strings[key.removeprefix("web-")] = core.get(key, locale)
+        # Preview the actual localized replies without executing commands.
+        strings["modeSamples"] = {
+            "kawaii": strings["guideHello"] + " " + core.get("cmd-kawaii-1", locale),
+            "tsundere": core.get("cmd-tsundere-hello", locale),
+            "yandere": core.get("cmd-yandere-hello", locale),
+        }
+        strings["appButtons"] = {
+            page: core.get("app-" + page, locale)
+            for page in ("commands", "profile", "connect", "settings", "notifications", "pin", "premium")
+        }
+        strings["appButtons"]["start"] = core.get("start-btn-app", locale)
         strings["commandList"] = [
             {
                 "name": command.name,

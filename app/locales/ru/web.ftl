@@ -232,3 +232,22 @@ web-kind-community_chat_joined = Вход в сообщество
 web-kind-user_shared = Передан пользователь
 web-kind-unknown = Неизвестный тип
 web-kind-any = Сообщение
+
+# Command catalogue and inbox states
+web-guideStars = Избранное
+web-guideStar = В избранное
+web-guideUnstar = Убрать из избранного
+web-guideNoStars = Нажмите на звезду рядом с командой, чтобы сохранить её здесь.
+web-guideMore = Показать ещё
+web-guideDemo = Пример в чате
+web-guideReplay = Повторить
+web-guideReply = В ответ на
+web-guideNext = Следующее сообщение
+web-guideHello = Привет
+web-guideTyping = печатает… · 10 с
+web-guideResult = Результат
+web-guideSamples = Нажмите, чтобы скопировать
+web-guideSupport = Связаться с администратором по оплате
+web-inboxQuiet = Пока нет уведомлений
+web-guideEdited = После редактирования
+web-guideStatus = Собеседник видит
