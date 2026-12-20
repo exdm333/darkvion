@@ -468,3 +468,11 @@ article:has(.thread)>.tabs {margin-top:16px;clear:both}
 .promo-row input,.promo-row svg{flex:none}
 #newPromo .trigger{justify-content:space-between}
 @media(max-width:850px){#promos{grid-template-columns:minmax(0,1fr)}}
+
+#support .support-toolbar{justify-content:flex-start;gap:10px;margin-bottom:12px}
+#supportFilter{font:inherit;color:inherit;background:#26252b;padding:7px 10px;border:1px solid #ffffff24;border-radius:9px}
+#supportAdminList{display:grid;gap:10px}
+#supportAdminList .support-ticket{display:grid;gap:8px;padding:12px;border:1px solid #ffffff1a;border-radius:12px;min-width:0}
+#supportAdminList .support-ticket-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#supportAdminList .support-ticket .line{flex-wrap:wrap;gap:8px}
+#supportAdminMore{margin-top:12px}
