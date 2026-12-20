@@ -5,8 +5,19 @@ const statusLine=document.querySelector('#status');
 const submit=document.querySelector('.buy');
 const invoice=document.querySelector('#invoice');
 let login,selected,prices;
+function storeAmount(name) {
+  return discount?(prices[name]*(100-discount.percent)/100).toFixed(2):String(prices[name]);
+}
+function refreshStore() {
+  document.querySelector('#promo').replaceChildren(promoField(true));
+  for (const card of document.querySelectorAll('.store-plan')) {
+    card.querySelector('strong').textContent=storeAmount(card.dataset.plan)+' USDT';
+    if (card.dataset.plan===selected) card.click();
+  }
+}
 function signedIn(user) {
   login=user;
+  refreshStore();
   statusLine.textContent=ui.subscriber+' '+user.first_name+' · Telegram ID '+user.id;
   submit.hidden=false;
 }
@@ -20,6 +31,7 @@ async function loadStore() {
   statusLine.textContent=ui.storeLogin;
   for (const [name,plan] of Object.entries(plans)) {
     const card=document.createElement('button');
+    card.dataset.plan=name;
     card.className='store-plan '+name;
     const label=document.createElement('span');
     label.textContent=name;
@@ -48,10 +60,11 @@ async function loadStore() {
 }
 submit.onclick=async()=>{
   submit.disabled=true;
+  document.querySelector('#promo').inert=true;
   const name=selected;
   try {
     const result=await fetch('/api/store/'+name,{method:'POST',
-      headers:{'Content-Type':'application/json','X-Expected-Amount':String(prices[name])},body:JSON.stringify(login)});
+      headers:{'Content-Type':'application/json','X-Expected-Amount':storeAmount(name),...(discount?{'X-Promo-Code':discount.code}:{})},body:JSON.stringify(login)});
     if (!result.ok) throw new Error(String(result.status));
     const data=await result.json();
     if (name!==selected) return;
@@ -60,8 +73,8 @@ submit.onclick=async()=>{
     submit.hidden=true;
     statusLine.textContent=name+' · ID '+login.id+' · '+ui.expires;
   } catch (error) {
-    statusLine.textContent=error.message==='409'?ui.priceChanged:error.message==='404'?ui.startBot:
+    statusLine.textContent=error.message==='422'?ui.promoError:error.message==='409'?ui.priceChanged:error.message==='404'?ui.startBot:
       error.message==='401'?ui.retryLogin:ui.invoiceError;
-  } finally {submit.disabled=false;}
+  } finally {submit.disabled=false;document.querySelector('#promo').inert=false;}
 };
 loadStore().catch(()=>statusLine.textContent=ui.storeUnavailable);

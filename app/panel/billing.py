@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from ..core import settings
 from ..database.models import Message, Payment, User
 from ..database.session import async_session
+from .promos import available, discounted, setup_promos
 from ..premium import PLANS, find_order, order, subscriptions
 from ..services.crypto_bot_pay import crypto_invoice, crypto_webhook
 from ..services.telegram_stars_pay import stars_invoice
@@ -40,6 +41,8 @@ async def report(session, uid: int, plan: str) -> dict:
 
 
 def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
+    setup_promos(app, authorize, telegram_user_id, profile_user, login_id)
+
     async def manage(request):
         authorize(request.headers.get("X-Telegram-Init-Data", ""))
         async with async_session.begin() as session:
@@ -94,7 +97,15 @@ def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
             await profile_user(session, uid)
             method = await get_method(session, "usdt" if crypto else "stars")
             payment.amount = method["prices"][plan]
-            if not method["enabled"] or request.headers.get("X-Expected-Amount") != str(payment.amount):
+            expected = str(payment.amount)
+            if code := request.headers.get("X-Promo-Code"):
+                promo = await available(session, uid, code)
+                if not promo.percent:
+                    raise web.HTTPUnprocessableEntity()
+                payment.promo_id = promo.id
+                payment.amount = discounted(payment.amount, promo.percent, crypto)
+                expected = f"{payment.amount:.2f}" if crypto else str(payment.amount)
+            if not method["enabled"] or request.headers.get("X-Expected-Amount") != expected:
                 raise web.HTTPConflict()
             # Bound unpaid invoice creation per signed-in account across providers.
             await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())

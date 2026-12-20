@@ -6,14 +6,15 @@ from pathlib import Path
 class Config(BaseSettings):
     # bot
     BOT_TOKEN: Secret[str]
+    MIRROR_KEY: Secret[str] | None = None
     OWNER_ID: int
     ADMIN_WEBAPP_URL: str = ""
     WEBAPP_TRUST_PROXY: bool = False
     CRYPTO_PAY_TOKEN: Secret[str] | None = None
 
-    @field_validator("CRYPTO_PAY_TOKEN")
+    @field_validator("CRYPTO_PAY_TOKEN", "MIRROR_KEY")
     @classmethod
-    def optional_crypto_token(cls, value):
+    def optional_secret(cls, value):
         return value if value and value.get_secret_value().strip() else None
 
     # database

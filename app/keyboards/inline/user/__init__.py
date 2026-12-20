@@ -5,12 +5,16 @@ from aiogram.utils.deep_linking import create_startapp_link
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from ....core import settings
+from ....services.mirrors import current_bot
 
 
 def app_url(page: str = '') -> str:
     url = urljoin(settings.ADMIN_WEBAPP_URL, '/app')
-    if page:
-        url += '?' + urlencode({'view': page})
+    query = {'view': page} if page else {}
+    if current_bot.get():
+        query['mirror'] = current_bot.get()
+    if query:
+        url += '?' + urlencode(query)
     return url
 
 

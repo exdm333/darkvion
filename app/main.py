@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .core import settings, setup_logger
 from .utils import set_commands
+from .services.mirrors import manage_workers
 from .middlewares import (
     DIMiddleware,
     I18nManager
@@ -73,6 +74,19 @@ async def main() -> None:
     i18n.setup(dp)
     dp.include_routers(*all_routers)
     dp.startup.register(on_startup)
+    workers = None
+
+    async def start_workers():
+        nonlocal workers
+        workers = asyncio.create_task(manage_workers(dp, bot.default))
+
+    async def stop_workers():
+        if workers:
+            workers.cancel()
+            await asyncio.gather(workers, return_exceptions=True)
+
+    dp.startup.register(start_workers)
+    dp.shutdown.register(stop_workers)
     dp.shutdown.register(dp['command_registry'].get('fake').close)
     dp.shutdown.register(on_shutdown)
 

@@ -65,7 +65,7 @@ async function profileRequest(changes,signal) {
   const response=await fetch('/api/me',{
     signal,method:changes?'PATCH':'GET',
     headers:{
-      'X-Telegram-Init-Data':tg.initData,'Content-Type':'application/json',
+      ...appHeaders(),'Content-Type':'application/json',
       'X-WebApp-Platform':tg.platform || '',
       'X-WebApp-Screen':screen.width+'x'+screen.height,
       'X-WebApp-Scale':String(Number(window.devicePixelRatio.toFixed(3))),
@@ -210,7 +210,7 @@ let avatarImage;
 
 async function loadAvatar(placeholder) {
   try {
-    const response=await fetch('/api/me/avatar',{headers:{'X-Telegram-Init-Data':tg.initData}});
+    const response=await fetch('/api/me/avatar',{headers:appHeaders()});
     if (response.status!==200) return;
     const url=URL.createObjectURL(await response.blob());
     try {
@@ -265,6 +265,8 @@ function profileCard() {
   const open=button(settingsTitle(),openSettings,'settings','open-settings');
   root.replaceChildren(identity,info,
     button(ui.notifications,()=>openInbox(),'bell-ring','open-settings'),open);
+  if (!mirrorId) root.append(button(ui.mirror,openMirror,'bot','open-settings'));
+  else root.append(node('div',ui.mirrorPrivacy,'mirror-note'));
 }
 
 function showPage() {
@@ -360,6 +362,7 @@ function connectionGuide() {
 }
 
 function connect(content) {
+  if (mirrorId) content.append(node('div',ui.mirrorPrivacy,'mirror-note'));
   const handle=me?.bot_username?'@'+me.bot_username:null;
   const actions=node('div','','actions');
   if (handle) actions.append(button(handle,()=>copy(handle),'copy'));
@@ -530,12 +533,13 @@ main.onpointerup=event=>{
 const launch=$('#launch');
 const params=new URLSearchParams(location.search);
 const startParam=tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
+const appPath=location.pathname+(mirrorId?'?mirror='+encodeURIComponent(mirrorId):'');
 const destination=startParam==='commands'?'commands':params.get('view');
 if (['profile','commands','settings'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
-  history.replaceState(null,'',location.pathname+'#'+destination);
+  history.replaceState(null,'',appPath+'#'+destination);
 } else if (['connect','pin','premium'].includes(destination)) {
   step=['','connect','pin','premium'].indexOf(destination);
-  history.replaceState(null,'',location.pathname);
+  history.replaceState(null,'',appPath);
 }
 render();
 tg?.ready();

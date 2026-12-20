@@ -7,6 +7,11 @@ from aiogram.exceptions import TelegramAPIError
 from aiohttp import ClientError, web
 
 from ..core import settings
+from ..database.models import Mirror
+from ..database.session import async_session
+from ..services.mirrors import decrypt
+from cryptography.fernet import InvalidToken
+from sqlalchemy import select
 from ..database.message_details import service_text
 
 LABELS = {
@@ -99,7 +104,15 @@ async def download_file(kind, data, preview):
     if not file_id:
         raise web.HTTPNotFound()
     try:
-        async with SLOTS, asyncio.timeout(35), Bot(settings.BOT_TOKEN.get_secret_value()) as bot:
+        token = settings.BOT_TOKEN.get_secret_value()
+        if data.get("mirror_id"):
+            async with async_session() as session:
+                encrypted = await session.scalar(select(Mirror.encrypted).where(
+                    Mirror.bot_id == data["mirror_id"], Mirror.enabled))
+            if not encrypted:
+                raise web.HTTPNotFound()
+            token = decrypt(encrypted)
+        async with SLOTS, asyncio.timeout(35), Bot(token) as bot:
             file = await bot.get_file(file_id)
             if not file.file_path:
                 raise web.HTTPNotFound()
@@ -112,5 +125,5 @@ async def download_file(kind, data, preview):
                 "Cache-Control": "private, no-store", "Content-Disposition": "attachment",
                 "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'",
             })
-    except (TimeoutError, TelegramAPIError, ClientError, ValueError):
+    except (InvalidToken, TimeoutError, TelegramAPIError, ClientError, ValueError):
         raise web.HTTPBadGateway() from None

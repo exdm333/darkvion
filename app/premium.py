@@ -31,7 +31,7 @@ def matches(payment: Payment | None, uid: int, currency: str, amount: int) -> bo
             and not payment.charge and not payment.refunded_at)
 
 
-async def activate(session: AsyncSession, payment: Payment, charge: str) -> None:
+async def activate(session: AsyncSession, payment: Payment, charge: str, duration: timedelta = PERIOD) -> None:
     # Serialize purchases across both providers, including simultaneous payments.
     uid = payment.telegram_id
     await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())
@@ -40,7 +40,7 @@ async def activate(session: AsyncSession, payment: Payment, charge: str) -> None
     now = datetime.now(timezone.utc)
     payment.charge = charge
     payment.starts_at = max(last or now, now)
-    payment.ends_at = payment.starts_at + PERIOD
+    payment.ends_at = payment.starts_at + duration
 
 
 async def subscriptions(session: AsyncSession, uid: int) -> list[Payment]:

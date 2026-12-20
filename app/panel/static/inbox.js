@@ -27,7 +27,7 @@ function clearInbox() {
 
 async function eventRequest(path,signal) {
   const response=await fetch('/api/me/notifications'+path,{
-    headers:{'X-Telegram-Init-Data':tg.initData},signal,cache:'no-store'
+    headers:appHeaders(),signal,cache:'no-store'
   });
   if (!response.ok) throw new Error(String(response.status));
   return response;

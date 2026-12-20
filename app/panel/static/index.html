@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion · Управление</title>
-  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=5">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script defer src="/static/profile.js?v=1"></script>
-  <script defer src="/static/operations.js?v=1"></script>
-  <script defer src="/static/panel.js?v=5"></script>
+  <script defer src="/static/operations.js?v=2"></script>
+  <script defer src="/static/panel.js?v=6"></script>
 </head>
 <body>
 <main>
@@ -30,6 +30,7 @@
     <button data-tab="team"><svg><use href="/static/icons.svg#shield-check"/></svg>Администраторы</button>
     <button data-tab="broadcast"><svg><use href="/static/icons.svg#megaphone"/></svg>Рассылка</button>
     <small>Система</small>
+    <button data-tab="promos"><svg><use href="/static/icons.svg#badge-check"/></svg>Промокоды</button>
     <button data-tab="payments"><svg><use href="/static/icons.svg#credit-card"/></svg>Способы оплаты</button>
     <button data-tab="settings"><svg><use href="/static/icons.svg#settings"/></svg>Настройки</button>
     <button data-tab="display"><svg><use href="/static/icons.svg#layers"/></svg>Отображение</button>
@@ -81,6 +82,29 @@
         <div id="counters"></div>
         <button id="stopLetter">Остановить</button>
       </div>
+    </div>
+  </section>
+  <section class="operations" id="promos" hidden>
+    <form class="card" id="newPromo">
+      <h3>Новый промокод</h3>
+      <div class="line"><input id="promoName" placeholder="DARKVION" aria-label="Код" required maxlength="32" pattern="[a-zA-Z0-9_\-]{4,32}"><button type="button" id="generatePromo">Создать код</button></div>
+      <small>4–32 символа · латиница, цифры, дефис и подчёркивание</small>
+      <div id="promoKind"></div>
+      <div id="promoPlan"></div>
+      <label class="option-field" id="giftDays">Дней подписки<input type="number" min="1" max="3650" required value="30"></label>
+      <label class="option-field" id="discountSize" hidden>Скидка на любой тариф, %<input type="number" min="1" max="99" value="15" disabled required></label>
+      <div class="promo-limits">
+        <label class="option-field">Активаций<input id="promoUses" type="number" min="1" max="1000000" required value="10"></label>
+        <label class="option-field">Срок, дней<input id="promoValid" type="number" min="1" max="3650" required value="30"></label>
+      </div>
+      <small>Одна активация на пользователя. Срок отсчитывается с момента создания.</small>
+      <button class="accent-action" type="submit">Добавить промокод</button>
+      <div role="status" id="promoFeedback"></div>
+    </form>
+    <div class="card">
+      <h3>Промокоды <small id="promoCount"></small></h3>
+      <input id="promoFilter" placeholder="Поиск по коду" aria-label="Поиск по коду">
+      <div id="promoList"></div>
     </div>
   </section>
   <section class="operations" id="payments" hidden>

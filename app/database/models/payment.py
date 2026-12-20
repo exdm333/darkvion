@@ -1,6 +1,7 @@
+from decimal import Decimal
 from datetime import datetime
 
-from sqlalchemy import Column, Table, BigInteger, DateTime, ForeignKey, String
+from sqlalchemy import Numeric, Column, Table, BigInteger, DateTime, ForeignKey, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,7 +15,8 @@ class Payment(Base):
     reference: Mapped[str] = mapped_column(String(48), unique=True)
     plan: Mapped[str] = mapped_column(String(12))
     currency: Mapped[str] = mapped_column(String(8))
-    amount: Mapped[int]  # Whole Stars or whole USDT
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    promo_id: Mapped[int | None] = mapped_column(ForeignKey("promos.id"), index=True)
     invoice_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     charge: Mapped[str | None] = mapped_column(String(256), unique=True)
     reserved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

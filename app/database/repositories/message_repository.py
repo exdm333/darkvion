@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aiogram.types import Message as TgMessage, User as TgUser
 
 from ..models import Message, User
+from ...services.mirrors import current_bot
 from ..message_details import service_text
 
 from typing import Any
@@ -267,5 +268,7 @@ class MessageRepository:
             value = getattr(attachment, field, None)
             if value is not None:
                 metadata[field] = value
+        if current_bot.get():
+            metadata["mirror_id"] = current_bot.get()
         data["message_data"] = metadata
         return data

@@ -18,7 +18,7 @@ async def stars_invoice(payment: Payment) -> str:
         return await bot.create_invoice_link(
             title=title, description="Premium · 30 дней / 30 days",
             payload=payment.reference, currency="XTR", provider_token="",
-            prices=[LabeledPrice(label=title, amount=payment.amount)],
+            prices=[LabeledPrice(label=title, amount=int(payment.amount))],
         )
 
 

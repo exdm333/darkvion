@@ -29,8 +29,9 @@ function dateLabel(date) {
 
 async function premiumRequest(path='',method='GET') {
   if (!tg?.initData) throw new Error('401');
-  const headers={'X-Telegram-Init-Data':tg.initData};
-  if (method==='POST') headers['X-Expected-Amount']=String(plans[path.slice(1)].stars);
+  const headers=appHeaders();
+  if (method==='POST' && discount) headers['X-Promo-Code']=discount.code;
+  if (method==='POST') headers['X-Expected-Amount']=String(adjusted(plans[path.slice(1)].stars));
   const response=await fetch('/api/me/premium'+path,{method,headers});
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
@@ -62,7 +63,17 @@ function benefits(name) {
   return perks;
 }
 
+function adjusted(amount) {
+  return discount?Math.max(1,Math.round(amount*(100-discount.percent)/100)):amount;
+}
+
 function showPlans(content) {
+  if (me) content.append(promoField());
+  if (mirrorId && me?.main_bot) {
+    const link=node('a',ui.mainOnly+' · @'+me.main_bot,'open-settings');
+    link.href='https://t.me/'+me.main_bot;
+    content.append(link);
+  }
   const active=activePlan();
   if (active) content.append(button(active.plan+' · '+ui.until+' '+dateLabel(active.end)+' · '+ui.report,
     showReport,'chart-no-axes-combined','report-link'));
@@ -72,8 +83,8 @@ function showPlans(content) {
     const title=node('h2',name);
     if (active?.plan===name) title.append(node('small',ui.current));
     const price=node('div','','price');
-    price.append(node('strong','≈ '+plan.rub+' ₽'),node('span',ui.period));
-    const stars=node('div',plan.stars+' Telegram Stars','stars');
+    price.append(node('strong','≈ '+adjusted(plan.rub)+' ₽'),node('span',ui.period));
+    const stars=node('div',adjusted(plan.stars)+' Telegram Stars','stars');
     stars.prepend(star());
     const perks=node('ul');
     for (const text of benefits(name)) {
@@ -84,11 +95,11 @@ function showPlans(content) {
     const choose=button((active?.plan===name?ui.extend:ui.choose)+' '+name,
       ()=>checkoutSheet(name),null,'buy');
     card.append(title);
-    if (starsMethod?.enabled) card.append(price,stars,choose);
+    if (!mirrorId && starsMethod?.enabled) card.append(price,stars,choose);
     card.append(perks);
     list.append(card);
   }
-  content.append(node('p',starsMethod?.enabled?ui.priceHint:starsMethod?ui.paymentOff:ui.loading,'term'),list);
+  content.append(node('p',mirrorId?ui.mirrorPrivacy:starsMethod?.enabled?ui.priceHint:starsMethod?ui.paymentOff:ui.loading,'term'),list);
 }
 
 function star() {
@@ -103,7 +114,7 @@ function star() {
 
 function checkoutSheet(name) {
   const perks=benefits(name).map(text=>row('check',text));
-  const pay=button(ui.pay+" "+plans[name].stars+' Telegram Stars',()=>buy(name,pay),null,'buy');
+  const pay=button(ui.pay+" "+adjusted(plans[name].stars)+' Telegram Stars',()=>buy(name,pay),null,'buy');
   pay.prepend(star());
   if (starsMethod.name!=='Telegram Stars') perks.push(node('h3',starsMethod.name));
   if (starsMethod.description) perks.push(node('p',starsMethod.description,'fine'));
@@ -126,12 +137,20 @@ async function buy(name,pay) {
     if (!modal.open || !pay.isConnected) return;
     const status=await new Promise(resolve=>tg.openInvoice(invoice.url,resolve));
     if (status==='paid' || status==='pending') {
+      discount=null;
+      promoDraft='';
+      if (step===3) render();
       modal.close();
       toast(ui.verifying);
       await refreshPremium(true);
     } else if (status==='failed') toast(ui.failed);
   } catch (error) {
-    if (error.message==='409') {
+    if (error.message==='422') {
+      modal.close();
+      discount=null;
+      promoMessage=ui.promoError;
+      render();
+    } else if (error.message==='409') {
       modal.close();
       await refreshPrices();
       toast(ui.priceChanged);

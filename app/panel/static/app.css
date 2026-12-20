@@ -460,3 +460,16 @@ a.author-field,.author-field svg{color:var(--pink)}
 @keyframes inboxPulse{50%{transform:scale(.91);opacity:.12}}
 @keyframes inboxBell{6%,14%{transform:rotate(10deg)}10%,18%{transform:rotate(-9deg)}0%,24%,100%{transform:rotate(0)}}
 @keyframes inboxSpin{to{transform:rotate(360deg)}}
+
+.promo-box{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px;background:var(--panel);border-radius:15px;margin:0 auto 14px;animation:enter .35s ease}
+.promo-box input,.mirror-panel input{background:#101014;border:0;border-radius:10px;color:inherit;font:inherit;font-size:16px;min-width:0;width:100%;padding:12px}
+.promo-box input{text-transform:uppercase}
+.promo-box input::placeholder{text-transform:none}
+.promo-box button{color:var(--pink);background:var(--tint);padding:10px;border-radius:10px;font-size:14px}
+.promo-box small{grid-column:1/-1;color:var(--pink);line-height:1.45;text-align:left;padding:4px}
+.promo-box small:empty{display:none}
+.mirror-panel{display:grid;gap:12px;animation:enter .3s ease}
+.mirror-panel .fine,.mirror-panel .buy{margin:0;line-height:1.5}
+.mirror-panel a,.mirror-note{color:var(--pink);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.mirror-panel a{padding:10px;background:var(--tint);border-radius:12px}
+.mirror-panel [role=status]{font-size:14px;color:var(--pink)}

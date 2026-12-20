@@ -19,6 +19,7 @@ from ..cache import redis
 from .visits import last_visit, remember_visit
 from .billing import setup_billing
 from .broadcast import setup_broadcast
+from .mirrors import mirror, mirror_context, setup_mirrors, signed_launch
 from .notifications import setup_notifications
 from .localization import web_messages
 from .messages import LABELS, describe, download_file
@@ -37,7 +38,7 @@ def verified_launch(raw: str):
     if not token or not raw:
         raise web.HTTPUnauthorized()
     try:
-        data = safe_parse_webapp_init_data(token, raw)
+        data = signed_launch(mirror.get().bot_id, raw) if mirror.get() else safe_parse_webapp_init_data(token, raw)
     except (ValueError, TypeError, KeyError, OverflowError):
         raise web.HTTPUnauthorized() from None
     if not -30 <= time() - data.auth_date.timestamp() <= 1800:
@@ -52,7 +53,7 @@ def telegram_user_id(raw: str) -> int:
 
 
 def authorize(raw: str) -> None:
-    if telegram_user_id(raw) != settings.OWNER_ID:
+    if mirror.get() or telegram_user_id(raw) != settings.OWNER_ID:
         raise web.HTTPForbidden()
 
 
@@ -446,7 +447,7 @@ async def user_summary(request: web.Request) -> web.Response:
     totals = {}
     plans = []
     for payment in payments:
-        totals[payment.currency] = totals.get(payment.currency, 0) + payment.amount
+        totals[payment.currency] = totals.get(payment.currency, 0) + float(payment.amount)
         if payment.ends_at > now:
             plans.append({"name": payment.plan, "active": payment.starts_at <= now,
                           "start": payment.starts_at.isoformat(), "end": payment.ends_at.isoformat()})
@@ -466,7 +467,7 @@ async def get_profile(request: web.Request) -> web.Response:
         return await my_profile(request)
     except web.HTTPNotFound:
         # Only a valid Telegram launch with no matching user needs registration.
-        username = await request.app[IDENTITY].get()
+        username = mirror.get().username if mirror.get() else await request.app[IDENTITY].get()
         return web.json_response(
             {"registration_required": True, "bot_username": username},
             status=404, headers={"Cache-Control": "private, no-store"},
@@ -510,7 +511,9 @@ async def my_profile(request: web.Request) -> web.Response:
                 select(func.count()).select_from(Message).where(Message.telegram_id == uid)
             )
     if request.method == "GET":
-        result["bot_username"] = await request.app[IDENTITY].get()
+        result["bot_username"] = mirror.get().username if mirror.get() else await request.app[IDENTITY].get()
+        if mirror.get():
+            result["main_bot"] = await request.app[IDENTITY].get()
         await remember_visit(request, uid, launch)
     return web.json_response(result, headers={"Cache-Control": "private, no-store"})
 
@@ -544,12 +547,13 @@ async def cleanup(app: web.Application) -> None:
 
 
 def create_app() -> web.Application:
-    app = web.Application()
+    app = web.Application(middlewares=[mirror_context])
     app[AVATARS] = AvatarCache()
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
     app[IDENTITY] = BotIdentity()
     setup_billing(app, telegram_user_id, profile_user, IDENTITY, authorize)
     setup_broadcast(app, authorize)
+    setup_mirrors(app, telegram_user_id, profile_user)
     setup_notifications(app, telegram_user_id, profile_user, avatar_response)
     app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)

@@ -250,3 +250,77 @@ async function loadBroadcast(signal) {
   }
   await poll();
 }
+
+let promoPanel;
+function promoEditor() {
+  const form=$('#newPromo'), name=$('#promoName'), feedback=$('#promoFeedback');
+  const list=$('#promoList'), search=$('#promoFilter');
+  let codes=[];
+  function changeKind(value) {
+    const gift=value==='gift';
+    $('#promoPlan').hidden=$('#giftDays').hidden=$('#giftDays input').disabled=!gift;
+    $('#discountSize').hidden=$('#discountSize input').disabled=gift;
+  }
+  const kind=picker($('#promoKind'),'Тип',changeKind,new Map([['gift','Подарочная подписка'],['discount','Скидка на покупку']]));
+  const plan=picker($('#promoPlan'),'Тариф',()=>{},new Map(['Plus','Pro','Ultra'].map(k=>[k,k])));
+  form.querySelectorAll('.picker button').forEach(button=>button.type='button');
+  kind.select('gift');
+  plan.select('Plus');
+  $('#generatePromo').onclick=()=>{
+    name.value=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+  };
+  function render() {
+    list.replaceChildren();
+    $('#promoCount').textContent=codes.length;
+    for (const item of codes.filter(i=>i.code.includes(search.value.trim().toUpperCase()))) {
+      const row=node('div','','promo-row');
+      const title=node('button',item.code);
+      title.append(icon('copy'));
+      title.onclick=async()=>{
+        try {await navigator.clipboard.writeText(item.code);title.textContent='Скопировано';setTimeout(render,1200);}
+        catch {window.prompt('Скопируйте код',item.code);}
+      };
+      const switcher=node('input');
+      switcher.type='checkbox';
+      switcher.checked=item.enabled;
+      switcher.ariaLabel='Доступность '+item.code;
+      switcher.onchange=()=>write('PATCH',{code:item.code,enabled:switcher.checked});
+      const heading=node('div','','line');
+      heading.append(title,switcher);
+      const end=new Date(item.expires);
+      const state=end<=new Date()?'Истёк':!item.enabled?'Отключён':item.used+item.pending>=item.uses?'Лимит исчерпан':'Действует';
+      const reward=item.percent?'Скидка '+item.percent+'%':item.plan+' · '+item.days+' дн.';
+      row.append(heading,node('div',reward+' · '+state),
+        node('small','Активации '+item.used+' / '+item.uses+' · В резерве '+item.pending+' · До '+dates.format(end)));
+      list.append(row);
+    }
+    if (!list.childElementCount) list.append(node('small',codes.length?'Ничего не найдено':'Здесь появятся созданные коды'));
+  }
+  search.oninput=render;
+  async function write(method,data) {
+    form.inert=list.inert=true;
+    feedback.textContent='';
+    try {
+      const res=await fetch('/api/promos',{method,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(data)});
+      if (!res.ok) throw Error(res.status===409?'Код уже существует':'Не удалось сохранить. Проверьте данные и доступ.');
+      codes=await res.json();
+      if (method==='POST') {
+        name.value=search.value='';
+        feedback.textContent='Промокод создан';
+      }
+    } catch (e) {feedback.textContent=e.message;}
+    finally {form.inert=list.inert=false;render();}
+  }
+  form.onsubmit=event=>{
+    event.preventDefault();
+    write('POST',{code:name.value,kind:kind.value,plan:plan.value,days:$('#giftDays input').valueAsNumber,
+      percent:$('#discountSize input').valueAsNumber,uses:$('#promoUses').valueAsNumber,valid:$('#promoValid').valueAsNumber});
+  };
+  return data=>{codes=data;render();};
+}
+
+async function loadPromos(signal) {
+  promoPanel??=promoEditor();
+  const data=await request('promos',{signal});
+  if (!signal.aborted) promoPanel(data);
+}
