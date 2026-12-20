@@ -126,7 +126,9 @@ function profileCards(root,user) {
     premium(active?active.name+' до '+date(active.end):'Нет активной подписки',[
       ['Текущий тариф',plan.textContent],
       ...data.plans.map(item=>[item.name+(item.active?' · активен':' · в очереди'),date(item.start)+' — '+date(item.end)]),
-      ['Оплачено в Stars',fmt(data.totals.XTR||0)],['Оплачено в USDT',fmt(data.totals.USDT||0)]
+      ['Оплачено в Stars',fmt(data.totals.XTR||0)],['Оплачено в USDT',fmt(data.totals.USDT||0)],
+      ...Object.entries(data.totals).filter(([asset])=>!['XTR','USDT','PROMO'].includes(asset))
+        .map(([asset,sum])=>['Оплачено в '+asset,sum.toLocaleString('ru',{maximumFractionDigits:8})])
     ]);
     options('Префикс · '+(data.prefix||'. и !'),[
       ['ID в Darkvion',data.id],['Префикс',data.prefix||'. и !'],

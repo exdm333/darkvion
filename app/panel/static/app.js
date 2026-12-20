@@ -5,7 +5,7 @@ const back = tg?.BackButton;
 const notice = $('#notice');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let me, step=0, toastTimer, pending=false;
-let en = tg?.initDataUnsafe?.user?.language_code?.startsWith('en') || false;
+let en = (tg?.initDataUnsafe?.user?.language_code || navigator.language).startsWith('en');
 const messages=JSON.parse($('#messages').textContent);
 let ui=messages[en?'en':'ru'];
 const profileTitle = () => ui.profile;
@@ -298,6 +298,7 @@ function showPage() {
     plansOpenedAt=performance.now();
     renderSubscriptions(true);
     if (me) refreshPremium();
+    else if (browserStore()) loadStore();
   }
   if (!inbox.hidden) renderInbox();
   if (commands) {

@@ -1,80 +1,150 @@
-document.documentElement.lang=navigator.language.startsWith('en')?'en':'ru';
-const ui=JSON.parse(document.querySelector('#messages').textContent)[document.documentElement.lang];
-document.querySelectorAll('[data-key]').forEach(el=>el.textContent=ui[el.dataset.key]);
-const statusLine=document.querySelector('#status');
-const submit=document.querySelector('.buy');
-const invoice=document.querySelector('#invoice');
-let login,selected,prices;
+// Shared checkout for /premium and the subscriptions page in a regular browser.
+let login, selected, catalogue, storeLoading=false, asset='USDT';
+const storeBox=document.getElementById('cryptoCheckout');
+const statusLine=document.getElementById('status');
+const submitInvoice=document.getElementById('createInvoice');
+const invoiceLink=document.getElementById('invoice');
+const controls=document.getElementById('cryptoControls');
+const standalone=document.body.hasAttribute('data-store');
+
+function browserStore() {
+  const app=window.Telegram?.WebApp;
+  return !app?.initData && (!app?.platform || app.platform==='unknown') &&
+    !window.TelegramWebviewProxy && !window.external?.notify &&
+    !location.hash.includes('tgWebAppData') && (standalone || !mirrorId);
+}
+
 function storeAmount(name) {
-  return discount?(prices[name]*(100-discount.percent)/100).toFixed(2):String(prices[name]);
+  return (discount?.quotes||catalogue.quotes)[asset][name];
 }
+
+function selectStorePlan(name) {
+  if (submitInvoice.disabled || applying) return;
+  selected=name;
+  refreshStore();
+  if (!standalone) storeBox.scrollIntoView({behavior:reduced.matches?'auto':'smooth',block:'start'});
+}
+
 function refreshStore() {
-  document.querySelector('#promo').replaceChildren(promoField(true));
-  for (const card of document.querySelectorAll('.store-plan')) {
-    card.querySelector('strong').textContent=storeAmount(card.dataset.plan)+' USDT';
-    if (card.dataset.plan===selected) card.click();
-  }
+  if (!catalogue) return;
+  const quotes=discount?.quotes||catalogue.quotes;
+  if (!quotes[asset]) asset='USDT';
+  const coins=Object.keys(quotes);
+  const buttons=coins.map(coin=>{
+    const item=document.createElement('button');
+    item.textContent=coin;
+    item.setAttribute('aria-pressed',String(coin===asset));
+    item.onclick=()=>{asset=coin;refreshStore();};
+    return item;
+  });
+  document.getElementById('currencies').replaceChildren(...buttons);
+  document.getElementById('quoteHint').textContent=coins.length===1?ui.onlyUsdt:ui.quoteHint;
+  if (login) document.getElementById('promo').replaceChildren(promoField(true));
+  if (standalone) {
+    for (const card of document.querySelectorAll('.store-plan')) {
+      const plan=card.dataset.plan;
+      card.querySelector('strong').textContent=storeAmount(plan)+' '+asset;
+      card.setAttribute('aria-pressed',String(plan===selected));
+    }
+  } else renderSubscriptions();
+  invoiceLink.hidden=true;
+  invoiceLink.removeAttribute('href');
+  submitInvoice.hidden=!login||!selected;
+  if (selected) submitInvoice.textContent=ui.issue+' · '+selected+' · '+storeAmount(selected)+' '+asset;
+  statusLine.textContent=login?(selected?ui.subscriber+' '+login.first_name+' · Telegram ID '+login.id:ui.selectPlan):ui.storeLogin;
 }
+
 function signedIn(user) {
   login=user;
+  document.getElementById('login').hidden=true;
   refreshStore();
-  statusLine.textContent=ui.subscriber+' '+user.first_name+' · Telegram ID '+user.id;
-  submit.hidden=false;
 }
-async function loadStore() {
-  const response=await fetch('/api/store');
-  if (!response.ok) throw new Error();
-  const {username,plans,method}=await response.json();
-  prices=method.prices;
-  document.querySelector('.kicker').textContent=method.name+' · USDT';
-  if (method.description) document.querySelector('[data-key="storeTerm"]').append(' '+method.description);
-  statusLine.textContent=ui.storeLogin;
-  for (const [name,plan] of Object.entries(plans)) {
-    const card=document.createElement('button');
-    card.dataset.plan=name;
-    card.className='store-plan '+name;
-    const label=document.createElement('span');
-    label.textContent=name;
-    const info=document.createElement('small');
-    info.textContent=ui.history[name]+(name==='Plus'?'':' · CSV');
-    label.append(info);
-    const price=document.createElement('strong');
-    price.textContent=plan.usdt+' USDT';
-    card.append(label,price);
-    card.onclick=()=>{
-      document.querySelectorAll('.store-plan').forEach(el=>el.ariaPressed=String(el===card));
-      selected=name;
-      invoice.hidden=true;
-      submit.hidden=!login;
-      submit.textContent=ui.issue+' · '+name+' · '+price.textContent;
-    };
-    document.querySelector('#options').append(card);
-    if (!selected) card.click();
-  }
-  const widget=document.createElement('script');
-  widget.src='https://telegram.org/js/telegram-widget.js?22';
-  widget.dataset.telegramLogin=username;
-  widget.dataset.size='large';
-  widget.dataset.onauth='signedIn(user)';
-  document.querySelector('#login').append(widget);
+
+async function loadStore(force=false) {
+  if (storeLoading || !browserStore() || (catalogue && !force)) return;
+  storeLoading=true;
+  storeBox.hidden=false;
+  storeBox.inert=true;
+  statusLine.textContent=ui.loading;
+  try {
+    const response=await fetch('/api/store',{cache:'no-store'});
+    if (!response.ok) throw Error();
+    catalogue=await response.json();
+    const {username,plans,method}=catalogue;
+    storeBox.querySelectorAll('[data-key]').forEach(el=>el.textContent=ui[el.dataset.key]);
+    document.getElementById('providerName').textContent=method.name;
+    if (standalone) {
+      document.querySelector('.kicker').textContent=method.name;
+      document.querySelector('[data-key="storeTerm"]').textContent=ui.storeTerm+' '+method.description;
+      const options=document.getElementById('options');
+      options.replaceChildren();
+      for (const name of Object.keys(plans)) {
+        const card=document.createElement('button');
+        card.dataset.plan=name;
+        card.className='store-plan';
+        const label=document.createElement('span');
+        label.textContent=name;
+        const info=document.createElement('small');
+        info.textContent=ui.history[name]+(name==='Plus'?'':' · CSV');
+        label.append(info);
+        card.append(label,document.createElement('strong'));
+        card.onclick=()=>selectStorePlan(name);
+        options.append(card);
+        selected??=name;
+      }
+    }
+    controls.hidden=false;
+    const widgetRoot=document.getElementById('login');
+    if (!login && !widgetRoot.childElementCount) {
+      const widget=document.createElement('script');
+      widget.src='https://telegram.org/js/telegram-widget.js?22';
+      widget.dataset.telegramLogin=username;
+      widget.dataset.size='medium';
+      widget.dataset.onauth='signedIn(user)';
+      widget.onerror=()=>{statusLine.textContent=ui.retryLogin;};
+      widgetRoot.append(widget);
+    }
+    refreshStore();
+    if (force) statusLine.textContent=ui.quoteChanged;
+  } catch {
+    catalogue=null;
+    controls.hidden=submitInvoice.hidden=invoiceLink.hidden=true;
+    statusLine.textContent=ui.storeUnavailable;
+    if (!standalone) renderSubscriptions();
+  } finally {storeLoading=storeBox.inert=false;}
 }
-submit.onclick=async()=>{
-  submit.disabled=true;
-  document.querySelector('#promo').inert=true;
-  const name=selected;
+
+submitInvoice.onclick=async()=>{
+  if (!login || !selected || applying || submitInvoice.disabled) return;
+  submitInvoice.disabled=controls.inert=true;
+  const name=selected, coin=asset, amount=storeAmount(name);
   try {
     const result=await fetch('/api/store/'+name,{method:'POST',
-      headers:{'Content-Type':'application/json','X-Expected-Amount':storeAmount(name),...(discount?{'X-Promo-Code':discount.code}:{})},body:JSON.stringify(login)});
-    if (!result.ok) throw new Error(String(result.status));
+      headers:{'Content-Type':'application/json','X-Crypto-Asset':coin,'X-Expected-Amount':amount,
+        ...(discount?{'X-Promo-Code':discount.code}:{})},body:JSON.stringify(login)});
+    if (result.status===409) {
+      if (discount) {
+        const response=await fetch('/api/store/promo',{method:'POST',
+          headers:{'Content-Type':'application/json','X-Promo-Code':discount.code},body:JSON.stringify(login)});
+        if (!response.ok) throw Error(String(response.status));
+        discount=await response.json();
+      }
+      await loadStore(true);
+      return;
+    }
+    if (!result.ok) throw Error(String(result.status));
     const data=await result.json();
-    if (name!==selected) return;
-    invoice.href=data.url;
-    invoice.hidden=false;
-    submit.hidden=true;
-    statusLine.textContent=name+' · ID '+login.id+' · '+ui.expires;
+    invoiceLink.href=data.url;
+    invoiceLink.hidden=false;
+    submitInvoice.hidden=true;
+    statusLine.textContent=name+' · '+amount+' '+coin+' · ID '+login.id+' · '+ui.expires;
   } catch (error) {
-    statusLine.textContent=error.message==='422'?ui.promoError:error.message==='409'?ui.priceChanged:error.message==='404'?ui.startBot:
+    statusLine.textContent=error.message==='422'?ui.promoError:error.message==='404'?ui.startBot:
       error.message==='401'?ui.retryLogin:ui.invoiceError;
-  } finally {submit.disabled=false;document.querySelector('#promo').inert=false;}
+  } finally {submitInvoice.disabled=controls.inert=false;}
 };
-loadStore().catch(()=>statusLine.textContent=ui.storeUnavailable);
+if (standalone) {
+  document.querySelectorAll('[data-key]').forEach(el=>el.textContent=ui[el.dataset.key]);
+  if (browserStore()) loadStore();
+  else {storeBox.hidden=false;statusLine.textContent=ui.storeUnavailable;}
+}

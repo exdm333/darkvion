@@ -1,5 +1,7 @@
+import re
 from datetime import datetime, timedelta, timezone
 from time import time
+from decimal import Decimal, InvalidOperation
 
 from aiogram.exceptions import TelegramAPIError
 from aiogram.utils.auth_widget import check_integrity
@@ -11,7 +13,7 @@ from ..database.models import Message, Payment, User
 from ..database.session import async_session
 from .promos import available, discounted, setup_promos
 from ..premium import PLANS, find_order, order, subscriptions
-from ..services.crypto_bot_pay import crypto_invoice, crypto_webhook
+from ..services.crypto_bot_pay import ASSETS, ExchangeRates, amount_text, asset_amount, crypto_invoice, crypto_webhook
 from ..services.telegram_stars_pay import stars_invoice
 from ..services.payment_methods import PROVIDERS, get_method, save_method
 
@@ -41,7 +43,14 @@ async def report(session, uid: int, plan: str) -> dict:
 
 
 def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
-    setup_promos(app, authorize, telegram_user_id, profile_user, login_id)
+    rates = ExchangeRates()
+
+    async def prices(method, percent=0):
+        return {asset: {name: amount_text(asset_amount(discounted(base, percent, True), rate, asset))
+                        for name, base in method["prices"].items()}
+                for asset, rate in (await rates.get()).items()}
+
+    setup_promos(app, authorize, telegram_user_id, profile_user, login_id, prices)
 
     async def manage(request):
         authorize(request.headers.get("X-Telegram-Init-Data", ""))
@@ -90,6 +99,12 @@ def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
                 uid = login_id(await request.json())
             except ValueError:
                 raise web.HTTPBadRequest() from None
+            asset = request.headers.get("X-Crypto-Asset", "USDT")
+            if asset not in ASSETS:
+                raise web.HTTPBadRequest()
+            rate = Decimal(1) if asset == "USDT" else (await rates.get()).get(asset)
+            if rate is None:
+                raise web.HTTPConflict()
         else:
             uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
         payment = order(uid, plan, "USDT" if crypto else "XTR")
@@ -97,15 +112,19 @@ def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
             await profile_user(session, uid)
             method = await get_method(session, "usdt" if crypto else "stars")
             payment.amount = method["prices"][plan]
-            expected = str(payment.amount)
             if code := request.headers.get("X-Promo-Code"):
                 promo = await available(session, uid, code)
                 if not promo.percent:
                     raise web.HTTPUnprocessableEntity()
                 payment.promo_id = promo.id
                 payment.amount = discounted(payment.amount, promo.percent, crypto)
-                expected = f"{payment.amount:.2f}" if crypto else str(payment.amount)
-            if not method["enabled"] or request.headers.get("X-Expected-Amount") != expected:
+            if crypto:
+                payment.currency = asset
+                payment.amount = asset_amount(payment.amount, rate, asset)
+            expected = request.headers.get("X-Expected-Amount", "")
+            # Accept legacy 2-decimal USDT strings without trusting client prices.
+            if (not method["enabled"] or not re.fullmatch(r"[0-9]{1,16}(?:\.[0-9]{1,8})?", expected)
+                    or Decimal(expected) != payment.amount):
                 raise web.HTTPConflict()
             # Bound unpaid invoice creation per signed-in account across providers.
             await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())
@@ -117,7 +136,7 @@ def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
             session.add(payment)
         try:
             url = await (crypto_invoice(payment) if crypto else stars_invoice(payment))
-        except (ClientError, TelegramAPIError, TimeoutError, ValueError, KeyError):
+        except (ClientError, TelegramAPIError, TimeoutError, ValueError, KeyError, InvalidOperation):
             raise web.HTTPBadGateway() from None
         if crypto:
             async with async_session.begin() as session:
@@ -136,7 +155,8 @@ def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
         if not username:
             raise web.HTTPServiceUnavailable()
         plans = {name: {"usdt": method["prices"][name]} for name in PLANS}
-        return web.json_response({"username": username, "plans": plans, "method": method},
+        return web.json_response({"username": username, "plans": plans, "method": method,
+                                  "quotes": await prices(method)},
                                  headers={"Cache-Control": "no-store"})
 
     app.router.add_get("/api/payment-methods", manage)

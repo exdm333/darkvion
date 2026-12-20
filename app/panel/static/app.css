@@ -518,3 +518,24 @@ a.author-field,.author-field svg{color:var(--pink)}
   .plan-period{margin:0}
   .plan-period:only-child{width:100%;max-width:560px;justify-self:center}
 }
+
+#cryptoCheckout{max-width:560px;margin:0 auto 16px;padding:16px;border-radius:18px;background:var(--panel);animation:enter .35s ease}
+.asset-title{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
+#providerName{color:var(--pink);font-size:13px;overflow-wrap:anywhere}
+#currencies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+#currencies button{border-radius:11px;padding:12px 0;background:var(--field);font-size:13px;font-weight:600;transition:background .25s,color .25s,transform .2s}
+#currencies button[aria-pressed=true],.tier .buy[aria-pressed=true]{background:#ff485c32;color:#ff96a4}
+#cryptoCheckout .fine,#cryptoCheckout #status{font-size:13px;line-height:1.55;margin:10px 0 0}
+#cryptoCheckout .promo-box{padding:0;margin:14px 0}
+#cryptoCheckout #options:not(:empty),#cryptoCheckout #login{margin:14px 0 0}
+#cryptoCheckout #login iframe{max-width:100%}
+#cryptoCheckout .buy{margin-top:12px}
+#cryptoCheckout .store-plan strong{flex:none;font-size:14px}
+#cryptoCheckout .store-plan{background:#ffffff09}
+#cryptoCheckout .store-plan[aria-pressed=true]{background:var(--tint)}
+.crypto-price strong{font-size:clamp(20px,2vw,25px);overflow-wrap:anywhere}
+@media(max-width:380px){
+  #cryptoCheckout{padding:12px}
+  #cryptoCheckout .store-plan{align-items:flex-start;flex-direction:column}
+  #currencies button{font-size:12px}
+}

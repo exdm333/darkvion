@@ -520,10 +520,12 @@ async def my_profile(request: web.Request) -> web.Response:
 
 # Keep the sprite in the document so Telegram WebViews need no external SVG references.
 WEB_MESSAGES = web_messages()
-STORE_PAGE = (STATIC / "store.html").read_text(encoding="utf-8").replace("<!-- messages -->", WEB_MESSAGES)
+CHECKOUT = (STATIC / "checkout.html").read_text(encoding="utf-8")
+STORE_PAGE = (STATIC / "store.html").read_text(encoding="utf-8").replace(
+    "<!-- checkout -->", CHECKOUT).replace("<!-- messages -->", WEB_MESSAGES)
 USER_PAGE = (STATIC / "app.html").read_text(encoding="utf-8").replace(
     "<!-- lucide -->", (STATIC / "icons.svg").read_text(encoding="utf-8")
-).replace("<!-- messages -->", WEB_MESSAGES).replace("<!-- plans -->", json.dumps({
+).replace("<!-- checkout -->", CHECKOUT).replace("<!-- messages -->", WEB_MESSAGES).replace("<!-- plans -->", json.dumps({
     name: {"stars": plan["stars"], "days": plan["days"], "rub": plan["rub"]} for name, plan in PLANS.items()
 }))
 

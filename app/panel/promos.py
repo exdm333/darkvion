@@ -9,6 +9,8 @@ from aiohttp import web
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
+from ..core import settings
+from ..services.payment_methods import get_method
 from ..database.models import Payment, Promo
 from ..database.session import async_session
 from ..premium import PLANS, activate
@@ -92,7 +94,7 @@ async def json_object(request):
     return data
 
 
-def setup_promos(app, authorize, telegram_user_id, profile_user, login_id):
+def setup_promos(app, authorize, telegram_user_id, profile_user, login_id, prices):
     async def manage(request):
         authorize(request.headers.get("X-Telegram-Init-Data", ""))
         async with async_session.begin() as session:
@@ -118,6 +120,8 @@ def setup_promos(app, authorize, telegram_user_id, profile_user, login_id):
 
     async def redeem(request):
         store = request.path == "/api/store/promo"
+        if store and not settings.CRYPTO_PAY_TOKEN:
+            raise web.HTTPNotFound()
         data = await json_object(request)
         uid = login_id(data) if store else telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
         async with async_session.begin() as session:
@@ -133,6 +137,12 @@ def setup_promos(app, authorize, telegram_user_id, profile_user, login_id):
                     await activate(session, payment, "promo:" + payment.reference, timedelta(days=promo.days))
                     session.add(payment)
                     result.update(start=payment.starts_at.isoformat(), end=payment.ends_at.isoformat())
+            if store:
+                method = await get_method(session, "usdt")
+                if not method["enabled"]:
+                    raise web.HTTPConflict()
+        if store:
+            result["quotes"] = await prices(method, result["percent"])
         return web.json_response(result, headers=PRIVATE)
 
     app.router.add_get("/api/promos", manage)

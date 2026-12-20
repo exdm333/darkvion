@@ -109,6 +109,7 @@ function showPlans(content) {
     link.href='https://t.me/'+me.main_bot;
     content.append(link);
   }
+  const browser=browserStore();
   const active=activePlan();
   const list=node('div','','plans');
   for (const [name,plan] of Object.entries(plans)) {
@@ -133,10 +134,21 @@ function showPlans(content) {
       ()=>checkoutSheet(name),null,'buy');
     card.append(title);
     const canBuy=!mirrorId && starsMethod?.enabled;
-    if (canBuy) card.append(price,stars);
+    if (browser && catalogue) {
+      price.firstChild.textContent=storeAmount(name)+' '+asset;
+      price.classList.add('crypto-price');
+      card.append(price);
+      choose.onclick=()=>selectStorePlan(name);
+      choose.setAttribute('aria-pressed',String(selected===name));
+    } else if (canBuy && !browser) card.append(price,stars);
     card.append(perks);
-    if (canBuy) card.append(choose);
+    if (browser?catalogue:canBuy) card.append(choose);
     list.append(card);
+  }
+  if (browser) {
+    if (catalogue) content.append(node('p',ui.storeTerm+' '+catalogue.method.description,'term'));
+    content.append(list);
+    return;
   }
   content.append(node('p',mirrorId?ui.mirrorPrivacy:starsMethod?.enabled?ui.priceHint:starsMethod?ui.paymentOff:ui.loading,'term'),list);
 }

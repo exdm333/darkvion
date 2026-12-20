@@ -22,7 +22,7 @@ async function loadPayments(signal) {
     update();
     heading.append(icon(stars?'star':'credit-card'),node('h3',stars?'Telegram Stars':'CryptoBot'),status,enabled);
     card.append(heading,node('small',stars?'Внутри Telegram · цены в Stars и ориентир в рублях':
-      'На сайте /premium · USDT. Токен хранится в .env'));
+      'В браузере на /app и /premium · Базовые цены в USDT, пересчёт по курсу Crypto Pay'));
     function field(parent,title,object,key,limit) {
       const label=node('label',title,'option-field');
       const input=node('input');

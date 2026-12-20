@@ -15,7 +15,7 @@ class Payment(Base):
     reference: Mapped[str] = mapped_column(String(48), unique=True)
     plan: Mapped[str] = mapped_column(String(12))
     currency: Mapped[str] = mapped_column(String(8))
-    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    amount: Mapped[Decimal] = mapped_column(Numeric(24, 8))
     promo_id: Mapped[int | None] = mapped_column(ForeignKey("promos.id"), index=True)
     invoice_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     charge: Mapped[str | None] = mapped_column(String(256), unique=True)
