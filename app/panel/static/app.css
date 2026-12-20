@@ -327,12 +327,24 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 .event-version :is(img,video,audio){width:100%;max-height:52vh;object-fit:contain;border-radius:12px}
 
 /* Telegram launch and registration */
-#launch{width:min(100%,440px);margin:auto;padding:24px;overflow:auto;text-align:center}
-.launch-card{padding:30px 20px 20px;background:linear-gradient(155deg,#ff485c14,transparent 55%),var(--panel);border-radius:24px;animation:enter .35s ease}
-.launch-mark{width:min(32vw,21vh,136px);margin:0 auto 30px;position:relative}
-.launch-mark .echoes{transform:translate(18px,20px) scale(.82)}
-.launch-mark:before{content:"";position:absolute;inset:-40%;background:radial-gradient(#ff859950 .8px,transparent 1px) center/14px 14px;mask-image:radial-gradient(ellipse,black,transparent 72%)}
-.launch-mark .splash-shield{animation:launchFloat 4s ease-in-out 1.3s infinite}
+/* Keep the pulse inside the viewport, with no card edge behind the shield. */
+#launch{display:flex;flex:1;min-height:0;width:100%;overflow:auto;scrollbar-width:none;text-align:center}
+#launch::-webkit-scrollbar{display:none}
+.launch-card{width:min(100%,390px);margin:auto;padding:clamp(26px,8vh,72px) 24px 24px}
+.launch-mark{width:min(32vw,21vh,136px);margin:0 auto clamp(28px,5vh,48px);position:relative}
+.launch-mark:before,.launch-mark:after{content:"";position:absolute;inset:-45%;border-radius:50%;pointer-events:none}
+.launch-mark:before{background:radial-gradient(ellipse closest-side,#ff485c25,transparent 100%)}
+.launch-mark:after{background:radial-gradient(#ff859950 .8px,transparent 1px) center/14px 14px;
+  -webkit-mask-image:radial-gradient(ellipse closest-side,black 25%,transparent 98%);
+  mask-image:radial-gradient(ellipse closest-side,black 25%,transparent 98%)}
+.launch-mark .splash-shield{position:relative;z-index:1;filter:none;animation:launchFloat 4s ease-in-out 1.3s infinite}
+.launch-mark .echoes use{animation-name:launchPulse}
+@keyframes launchPulse{from{transform:scale(1);opacity:0}18%{opacity:.5}to{transform:scale(1.65);opacity:0}}
+@media(max-height:400px){
+  .launch-card{padding-block:26px 12px}
+  .launch-mark{margin-bottom:20px}
+  #launch #launchActions:not(:empty){margin-top:12px}
+}
 @keyframes launchFloat{50%{transform:translateY(-5px)}}
 .launch-card h2,.launch-card p,#launchActions{animation:enter .55s cubic-bezier(.2,.82,.22,1) .32s backwards}
 .launch-card p{animation-delay:.42s}
@@ -341,7 +353,7 @@ dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 .launch-card p{font-size:15px;line-height:1.55;margin:0;color:#c3bec5}
 #launchActions{display:grid;gap:8px}
 #launchActions:not(:empty){margin-top:22px}
-#launchActions .action{background:var(--field);color:#dad7dc}
+#launchActions .action{background:var(--tint);color:var(--pink)}
 
 /* The cut faces converge, then the Telegram engraving and rim catch the light. */
 #splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#0f0f12;isolation:isolate;overflow:hidden}
