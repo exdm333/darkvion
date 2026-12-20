@@ -1,0 +1,147 @@
+/* Shared dimensional mark for the three levels of Premium. */
+.tier-art {
+  position:relative;display:grid;place-items:center;flex:none;width:84px;aspect-ratio:1;
+  isolation:isolate;pointer-events:none;animation:tile-float 5s ease-in-out infinite;
+}
+.tier-art i {
+  position:absolute;display:block;width:69%;aspect-ratio:1;border-radius:22%;
+  transform:translateY(calc(-26% * var(--level))) scaleY(.63) rotate(45deg);
+  background:linear-gradient(125deg,#ffc6ca66,transparent 25%,#ff7b9540 62%,transparent 62%),
+    linear-gradient(145deg,#fa405de6,#cc1032d9 62%,#7b0b27e6);
+  box-shadow:inset 1px 1px 2px #ffcbd288,inset -2px -2px 6px #ff616688,
+    2px 2px #980b26,5px 5px #5d0c23,9px 10px 20px #18010585;
+  transition:transform .65s var(--ease);
+}
+.tier-art i:last-child:before {
+  content:"";position:absolute;inset:23%;border-radius:19%;
+  background:linear-gradient(120deg,#ff9b9fbb,#ff8d8d1a 52%,#61081e44);
+  box-shadow:inset 1px 1px 4px #ffabb033;
+}
+.tier-art i:not(:last-child){opacity:.82}
+@keyframes tile-float{50%{translate:0 -4px}}
+
+/* Subscription history and catalogue */
+#myPeriods{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr))}
+#myPeriods:not(:empty){margin-bottom:14px}
+.plan-period,.payment-summary,.asset-title{display:flex;gap:12px;align-items:center}
+.plan-period {
+  background:var(--field);border-radius:18px;font-size:14px;padding:14px 16px;
+  min-width:0;margin:0;font-variant-numeric:tabular-nums;
+}
+.plan-period.active{background:linear-gradient(110deg,var(--tint),#20181e)}
+.plan-period>svg,.perk-list svg,.stars svg,.buy svg{color:var(--pink);flex:none}
+.plan-period>svg{width:20px}
+.plan-period:not(.active)>svg{color:var(--muted)}
+.plan-period small,.payment-summary small{display:block;text-wrap:balance;color:var(--muted);font-size:12px;margin-top:3px}
+.report-link{margin-left:auto;background:var(--tint);padding:10px 12px;color:var(--pink);border-radius:12px;font-size:13px;font-weight:700;flex:none}
+#planPromo,#myPeriods,#cryptoCheckout{max-width:760px;margin-inline:auto}
+#planOptions .open-settings{display:flex;padding:12px;text-align:center;margin:0 auto 12px}
+#planOptions .term{font-size:13px;text-align:center;color:var(--muted);line-height:1.55;margin:10px auto 18px;max-width:70ch;overflow-wrap:anywhere}
+#subscriptions .plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;text-align:left;max-width:none}
+#subscriptions .tier {
+  display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;
+  padding:clamp(18px,2vw,26px);border-radius:22px;
+  background:radial-gradient(ellipse at 94% 0%,#ff335026,transparent 46%),var(--panel);
+  transition:translate .35s var(--ease);
+}
+#subscriptions .tier:before {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(#ff869c55 .8px,transparent 1px) 0 0 / 11px 11px;
+  mask-image:radial-gradient(ellipse 52% 165px at 85% 0%,black,transparent);
+}
+#subscriptions .tier.current{background:radial-gradient(ellipse at 91% 0%,#fc163c44,transparent 63%),var(--panel)}
+.tier .tier-art{position:absolute;right:13px;top:15px}
+.tier.Pro .tier-art{animation-delay:-1s}
+.tier.Ultra .tier-art{animation-delay:-2s}
+.tier h2{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:24px;line-height:1.25;letter-spacing:-.7px;margin:0 62px 13px 0}
+.tier h2 small{margin:0;background:var(--tint);font-size:10px;color:var(--pink);font-weight:700;letter-spacing:0;border-radius:10px;padding:5px 8px}
+.price,.stars,.perk-list li,.payment-summary strong{display:flex;gap:8px;align-items:center}
+.price{padding-right:65px;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+.price strong{font-size:clamp(26px,2.4vw,32px);line-height:1.2;font-weight:750;letter-spacing:-1px}
+.price span,.stars{font-size:13px;color:var(--muted)}
+.price.crypto-price{display:grid;gap:4px;padding:35px 0 0}
+.crypto-price strong{font-size:clamp(20px,1.9vw,24px);overflow-wrap:anywhere}
+.stars{margin-top:5px;color:#dddde6;gap:6px}
+.stars svg,.buy svg,.payment-summary svg{width:16px;height:16px;fill:var(--tint);color:var(--pink)}
+.perk-list{padding:0;display:grid;gap:11px;align-content:start;margin:21px 0 0}
+.tier .perk-list{flex:1}
+.tier h2+.perk-list{margin-top:42px}
+.perk-list li{font-size:14px;line-height:1.42;color:#d4d4de;align-items:flex-start}
+.perk-list svg{width:16px;height:20px}
+#subscriptions .tier .buy,#cryptoCheckout .buy,.payment-summary~.buy {
+  margin-top:22px;display:flex;width:100%;padding:13px;min-height:46px;border-radius:13px;
+  color:var(--pink);background:var(--tint);font-size:15px;font-weight:700;transition:background .28s,transform .28s;
+}
+#subscriptions .tier .buy[aria-pressed=true],#subscriptions .tier.current .buy{background:#ff465c36}
+.tier .buy svg{transition:translate .28s ease;fill:none}
+
+/* Promo, invoice and report */
+.promo-box{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:7px;background:var(--panel);border-radius:16px}
+.promo-box input{width:100%;min-width:0;padding:10px 12px;background:transparent;color:inherit;font:inherit;font-size:16px;text-transform:uppercase;outline:none;border:none}
+.promo-box input::placeholder{text-transform:none;color:var(--muted);font-size:14px}
+.promo-box button{background:var(--tint);color:var(--pink);border-radius:11px;padding:11px 16px;font-size:14px;font-weight:700}
+.promo-box small{grid-column:1/-1;color:var(--pink);padding:3px 12px 7px;font-size:13px;text-align:left;line-height:1.45}
+.promo-box small:empty{display:none}
+.promo-box:focus-within{background:#292930}
+.payment-summary{padding:10px 12px 10px 17px;border-radius:18px;justify-content:space-between;background:linear-gradient(100deg,var(--field),var(--tint))}
+.payment-summary .tier-art{width:65px}
+.report-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:15px 0}
+.report-summary div{display:grid;gap:6px;background:var(--field);padding:12px;border-radius:12px;overflow-wrap:anywhere}
+.report-summary small{color:var(--muted)}
+.report-actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.report-actions .action{background:var(--tint);color:var(--pink);font-weight:650}
+.metric{display:grid;grid-template-columns:90px 1fr 54px;align-items:center;margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.metric i{height:6px;border-radius:6px;background:var(--accent-fill);transform-origin:left;animation:grow-metric .6s var(--ease)}
+.metric b{text-align:right}
+@keyframes grow-metric{from{transform:scaleX(0)}}
+
+/* Crypto checkout shared by the browser app and the standalone store */
+body[data-store]{overflow:auto;display:block;background:radial-gradient(ellipse at 50% 0%,#ff26561f,transparent 60%),var(--bg);height:auto;min-height:100dvh}
+.store-page{max-width:540px;padding:clamp(20px,5vh,56px) 16px;margin:auto;text-align:center}
+.store-page h1{font-size:clamp(28px,6vw,40px);margin:14px auto}
+.store-page>p{font-size:14px;text-align:center}
+.store-page>p.fine{font-size:13px}
+#cryptoCheckout{margin:0 auto 16px;padding:20px;border-radius:22px;background:var(--panel);text-align:left;animation:enter .35s ease}
+.store-page #cryptoCheckout{margin-top:24px}
+.asset-title{justify-content:space-between;font-size:15px}
+#providerName{color:var(--pink);font-size:13px;overflow-wrap:anywhere}
+#currencies{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:14px}
+#currencies button{border-radius:12px;padding:13px 0;background:var(--field);font-size:13px;font-weight:700;transition:background .25s,color .25s,transform .2s}
+#currencies button[aria-pressed=true],#cryptoCheckout .store-plan[aria-pressed=true]{background:var(--tint);color:var(--pink)}
+#cryptoCheckout .fine,#cryptoCheckout #status{font-size:13px;line-height:1.55;margin:12px 0 0;overflow-wrap:anywhere}
+#cryptoCheckout .promo-box{background:#101014aa;margin-top:14px}
+#cryptoCheckout #options:not(:empty),#cryptoCheckout #login{margin:16px 0 0}
+#cryptoCheckout #login iframe{max-width:100%}
+#cryptoCheckout .buy{margin-top:12px}
+#cryptoCheckout .store-plan{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;padding:14px;margin-bottom:8px;border-radius:15px;background:var(--field);transition:background .25s,color .25s}
+.store-plan .tier-art{width:42px}
+.store-plan span{font-weight:750}
+.store-plan small{font-weight:400;display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:3px}
+.store-plan strong{font-size:14px;overflow-wrap:anywhere}
+@media(min-width:881px) and (hover:hover){
+  #subscriptions .tier:hover{translate:0 -3px}
+  .tier:hover .tier-art i{transform:translateY(calc(-32% * var(--level))) scaleY(.7) rotate(38deg)}
+  .tier .buy:hover svg{translate:3px}
+  #subscriptions .tier .buy:hover,#cryptoCheckout .buy:hover,.payment-summary~.buy:hover{background:#ff465c38}
+}
+@media(max-width:880px){
+  #subscriptions .plans{grid-template-columns:minmax(0,1fr);gap:14px}
+  .tier .perk-list{gap:9px}
+}
+@media(max-width:420px){
+  #cryptoCheckout,.plan-period{padding:13px}
+  .store-plan strong{grid-column:2}
+  .store-plan .tier-art{grid-row:span 2}
+  #cryptoCheckout .store-plan{grid-template-columns:auto 1fr;gap:5px 10px}
+  #currencies button{font-size:12px}
+  .plan-period{gap:7px;font-size:13px}
+  .report-link{padding:10px}
+}
+@media(max-width:365px){
+  .tier .tier-art{width:66px;right:8px;top:9px}
+  .plan-period>svg{display:none}
+  .plan-period small{font-size:11px}
+  .promo-box button{padding-inline:10px;font-size:13px}
+  .tier h2{font-size:21px}
+  .price{padding-right:44px}
+}

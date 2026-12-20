@@ -4,25 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion · Управление</title>
-  <link rel="stylesheet" href="/static/style.css?v=6">
+  <link rel="stylesheet" href="/static/theme.css?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=7">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script defer src="/static/profile.js?v=2"></script>
   <script defer src="/static/operations.js?v=3"></script>
-  <script defer src="/static/support-admin.js?v=1"></script>
-  <script defer src="/static/panel.js?v=7"></script>
+  <script defer src="/static/support-admin.js?v=2"></script>
+  <script defer src="/static/panel.js?v=8"></script>
 </head>
 <body>
 <main>
   <header>
-    <button class="brand" aria-label="Darkvion — на главную"><svg><use href="/static/icons.svg#shield-half"/></svg>Darkvion</button>
+    <button class="brand" aria-label="Darkvion — на главную"><img src="/static/darkvion.svg" alt="" width="34" height="34">Darkvion</button>
     <button id="menu" aria-controls="sections" aria-label="Меню"><svg><use href="/static/icons.svg#menu"/></svg></button>
     <div class="crumb">Управление <svg><use href="/static/icons.svg#chevron-right"/></svg><b></b></div>
-    <span id="sync"></span>
+    <span id="sync" role="status"></span>
     <button id="refresh" aria-label="Обновить"><svg><use href="/static/icons.svg#refresh-cw"/></svg></button>
     <button id="gear" aria-label="Настройки"><svg><use href="/static/icons.svg#settings"/></svg></button>
   </header>
   <div id="shade"></div>
-  <nav id="sections">
+  <nav id="sections" aria-label="Разделы панели">
     <small>Обзор</small>
     <button data-tab="home"><svg><use href="/static/icons.svg#layout-dashboard"/></svg>Статистика</button>
     <button data-tab="analytics"><svg><use href="/static/icons.svg#activity"/></svg>Аналитика</button>
@@ -36,28 +37,37 @@
     <button data-tab="payments"><svg><use href="/static/icons.svg#credit-card"/></svg>Способы оплаты</button>
     <button data-tab="settings"><svg><use href="/static/icons.svg#settings"/></svg>Настройки</button>
     <button data-tab="display"><svg><use href="/static/icons.svg#layers"/></svg>Отображение</button>
-    <div class="profile"><svg><use href="/static/icons.svg#badge-check"/></svg>Владелец</div>
+    <div class="profile"><svg><use href="/static/icons.svg#shield-check"/></svg>
+      <span><b>Darkvion</b><small>Владелец</small></span>
+    </div>
   </nav>
+  <div id="dock" aria-label="Быстрый доступ" role="group">
+    <button data-tab="home"><svg><use href="/static/icons.svg#layout-dashboard"/></svg>Обзор</button>
+    <button data-tab="analytics"><svg><use href="/static/icons.svg#activity"/></svg>Аналитика</button>
+    <button data-tab="people"><svg><use href="/static/icons.svg#users"/></svg>Аудитория</button>
+    <button data-tab="broadcast"><svg><use href="/static/icons.svg#megaphone"/></svg>Рассылка</button>
+    <button id="other" aria-controls="sections"><svg><use href="/static/icons.svg#menu"/></svg>Ещё</button>
+  </div>
   <div class="heading">
     <div><h1>Статистика</h1><em id="subtitle"></em></div>
     <div id="toolbar">
       <div id="days" class="picker"></div>
-      <button id="share"><svg><use href="/static/icons.svg#share-2"/></svg>Сводка</button>
-      <button id="export"><svg><use href="/static/icons.svg#download"/></svg>Экспорт</button>
+      <div id="calendar" hidden>
+        <label><svg><use href="/static/icons.svg#calendar-days"/></svg><span id="dateLabel">Дата</span><input type="date" id="date" min="2013-01-01" aria-label="Статистика за дату"></label>
+        <button id="clearDate" hidden aria-label="Сбросить дату"><svg><use href="/static/icons.svg#x"/></svg></button>
+      </div>
+      <button id="share" aria-label="Сводка"><svg><use href="/static/icons.svg#share-2"/></svg><span>Сводка</span></button>
+      <button id="export" aria-label="Экспорт CSV"><svg><use href="/static/icons.svg#download"/></svg><span>Экспорт</span></button>
     </div>
   </div>
-  <div id="calendar" hidden>
-    <label><svg><use href="/static/icons.svg#calendar-days"/></svg><span id="dateLabel">Выбрать дату</span><input type="date" id="date" min="2013-01-01" aria-label="Статистика за дату"></label>
-    <button id="clearDate" hidden aria-label="Сбросить дату"><svg><use href="/static/icons.svg#x"/></svg></button>
-  </div>
-  <section class="card" id="support" hidden aria-label="Обращения пользователей">
+  <section id="support" hidden aria-label="Обращения пользователей">
     <div class="line support-toolbar">
-      <label for="supportFilter">Статус</label>
-      <select id="supportFilter"><option value="all">Все</option><option value="open">Открытые</option><option value="closed">Закрытые</option></select>
+      <h3><svg><use href="/static/icons.svg#messages-square"/></svg>Обращения</h3>
+      <div id="supportFilter"></div>
     </div>
     <div id="supportAdminList"></div>
-    <button id="supportAdminMore" type="button" hidden>Показать ещё</button>
-    <div id="supportAdminStatus" role="status"></div>
+    <button id="supportAdminMore" type="button" hidden>Показать ещё <svg><use href="/static/icons.svg#arrow-down"/></svg></button>
+    <p id="supportAdminStatus" role="status"></p>
   </section>
   <section class="operations" id="broadcast" hidden>
     <div class="card composer">
@@ -123,12 +133,13 @@
     <div class="line"><div id="paymentFeedback" role="status"></div><button id="savePayments" class="accent-action">Сохранить</button></div>
   </section>
   <section class="card" id="project" hidden>
+    <h3><svg><use href="/static/icons.svg#bot"/></svg>Доступ к боту</h3>
     <label>Технические работы<input id="maintenance" type="checkbox" disabled></label>
     <div class="description">На время работ команды и кнопки бота доступны только владельцу. Сохранение переписки продолжится.</div>
     <button id="applyMode" hidden>Применить</button>
   </section>
   <section class="card" id="settings" hidden>
-    <h3>Параметры на этом устройстве</h3>
+    <h3><svg><use href="/static/icons.svg#layers"/></svg>На этом устройстве</h3>
     <div class="preference">Период при открытии<div id="period" class="picker"></div></div>
     <label>Анимации<input type="checkbox" id="motion" checked></label>
     <label>Компактный список<input type="checkbox" id="compact"></label>
@@ -138,23 +149,25 @@
   <div id="dashboard" hidden>
     <section id="metrics"></section>
     <section class="card chart" id="registrations">
-      <div class="line"><h3>Регистрации</h3><span class="sum"></span></div>
-      <em class="interval"></em>
+      <div class="line"><h3><svg><use href="/static/icons.svg#user-round-plus"/></svg>Регистрации</h3><span class="sum"></span></div>
+      <div class="line chart-tools"><em class="interval"></em><span id="average"></span></div>
       <div id="graph" class="graph" tabindex="0" role="slider" aria-label="Регистрации" aria-valuemin="0"></div>
       <div class="line"><small></small><output></output><small></small></div>
     </section>
     <section class="card chart" id="incoming">
-      <div class="line"><h3>Входящие сообщения</h3><span class="sum"></span></div>
+      <div class="line"><h3><svg><use href="/static/icons.svg#messages-square"/></svg>Входящие сообщения</h3><span class="sum"></span></div>
       <div class="line chart-tools"><em class="interval"></em><div id="kind"></div></div>
       <div id="messagesGraph" class="graph" tabindex="0" role="slider" aria-label="Входящие сообщения" aria-valuemin="0"></div>
       <div class="line"><small></small><output></output><small></small></div>
     </section>
     <section id="leaders"></section>
-    <div class="grid breakdown">
-      <section class="card" id="insights"></section>
-      <section class="card"><h3 id="groupTitle"></h3><div id="groups"></div></section>
+    <div class="summaries">
+      <div class="grid breakdown">
+        <section class="card" id="insights"></section>
+        <section class="card"><h3 id="groupTitle"></h3><div id="groups"></div></section>
+      </div>
+      <section class="card" id="health"></section>
     </div>
-    <section class="card" id="health"></section>
     <section class="card" id="reports" hidden></section>
   </div>
   <div id="filters" hidden>
@@ -166,8 +179,11 @@
     <div id="sort"></div>
   </div></div>
   <div class="line" id="caption"><h3></h3><button id="all">Все пользователи →</button></div>
+  <div id="columnNames" hidden>
+    <span>Пользователь</span><span>Регистрация</span><span>Роль</span><span>Доступ</span>
+  </div>
   <div id="list"></div>
-  <p role="status"></p>
+  <p id="feedback" role="status"></p>
   <button id="more" hidden>Показать ещё <svg><use href="/static/icons.svg#arrow-down"/></svg></button>
 </main>
 <dialog aria-labelledby="name">

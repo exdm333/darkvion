@@ -1,3 +1,4 @@
+web-home = Главная
 web-profile = Профиль
 web-help = Помощь
 web-about = О нас

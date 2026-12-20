@@ -1,3 +1,4 @@
+web-home = Home
 web-profile = Profile
 web-help = Help
 web-about = About

@@ -35,6 +35,8 @@ function renderSupport() {
   const form=node('form');
   const label=node('label',ui.supportMessage);
   label.htmlFor='supportMessage';
+  const count=node('span','','support-count');
+  label.append(count);
   const field=node('textarea');
   field.id='supportMessage';
   field.maxLength=2000;
@@ -43,12 +45,18 @@ function renderSupport() {
   field.value=supportDraft;
   const send=button(ui.supportSend,null,'message-circle','open-settings support-submit');
   send.type='submit';
-  send.disabled=field.disabled=supportSubmitting;
+  field.disabled=supportSubmitting;
+  function updateCount() {
+    count.textContent=field.value.length+' / '+field.maxLength;
+    send.disabled=supportSubmitting || !field.value.trim();
+  }
+  updateCount();
   const feedback=node('div');
   feedback.setAttribute('role','status');
   field.oninput=()=>{
     if (supportDraft.trim()!==field.value.trim()) supportKey=undefined;
     supportDraft=field.value;
+    updateCount();
     feedback.textContent='';
   };
   form.append(node('p',ui.supportIntro,'support-intro'),label,field,send,feedback);
@@ -75,8 +83,10 @@ function renderSupport() {
         const entry=node('div','','support-entry');
         const text=node('p',item.body);
         text.dir='auto';
-        entry.append(node('small','#'+item.id+' · '+formatter.format(new Date(item.created_at))+
-          ' · '+(item.status==='open'?ui.supportOpen:ui.supportClosed)),text);
+        const meta=node('small','#'+item.id+' · '+formatter.format(new Date(item.created_at)));
+        const open=item.status==='open';
+        meta.append(node('b',open?ui.supportOpen:ui.supportClosed,open?'active':''));
+        entry.append(meta,text);
         return entry;
       }));
       next=result.next;
@@ -112,7 +122,8 @@ function renderSupport() {
     } catch (error) {
       feedback.textContent=['401','403','429','503'].includes(error.message)?problem(error.message):ui.supportError;
     } finally {
-      send.disabled=field.disabled=supportSubmitting=false;
+      field.disabled=supportSubmitting=false;
+      updateCount();
       if (!root.contains(form) && !supportPage.hidden) {
         renderSupport();
         if (sent) toast(ui.supportSent);

@@ -16,7 +16,7 @@ function renderSubscriptions(resetPromo=false) {
   for (const period of periods) {
     if (Date.parse(period.end)<=Date.now()) continue;
     const active=period===current;
-    const row=node('div','','plan-period');
+    const row=node('div','',active?'plan-period active':'plan-period');
     const info=node('div');
     info.append(node('b',period.plan+' · '+(active?ui.current:ui.scheduled)),
       node('small',dateLabel(period.start)+' — '+dateLabel(period.end)));
@@ -99,6 +99,16 @@ function benefits(name) {
   return perks;
 }
 
+function perkList(name) {
+  const list=node('ul','','perk-list');
+  for (const text of benefits(name)) {
+    const item=node('li',text);
+    item.prepend(icon('check'));
+    list.append(item);
+  }
+  return list;
+}
+
 function adjusted(amount) {
   return discount?Math.max(1,Math.round(amount*(100-discount.percent)/100)):amount;
 }
@@ -115,23 +125,16 @@ function showPlans(content) {
   for (const [name,plan] of Object.entries(plans)) {
     const card=node('article','','tier '+name);
     const title=node('h2',name);
-    const emblem=node('span','','tier-emblem');
-    emblem.append(icon({Plus:'layers',Pro:'sparkles',Ultra:'crown'}[name]));
-    title.prepend(emblem);
+    card.append(tierArt(name));
     card.classList.toggle('current',active?.plan===name);
     if (active?.plan===name) title.append(node('small',ui.current));
     const price=node('div','','price');
     price.append(node('strong','≈ '+adjusted(plan.rub)+' ₽'),node('span',ui.period));
     const stars=node('div',adjusted(plan.stars)+' Telegram Stars','stars');
     stars.prepend(star());
-    const perks=node('ul');
-    for (const text of benefits(name)) {
-      const item=node('li',text);
-      item.prepend(icon('check'));
-      perks.append(item);
-    }
     const choose=button((active?.plan===name?ui.extend:ui.choose)+' '+name,
       ()=>checkoutSheet(name),null,'buy');
+    choose.append(icon('arrow-right'));
     card.append(title);
     const canBuy=!mirrorId && starsMethod?.enabled;
     if (browser && catalogue) {
@@ -141,7 +144,7 @@ function showPlans(content) {
       choose.onclick=()=>selectStorePlan(name);
       choose.setAttribute('aria-pressed',String(selected===name));
     } else if (canBuy && !browser) card.append(price,stars);
-    card.append(perks);
+    card.append(perkList(name));
     if (browser?catalogue:canBuy) card.append(choose);
     list.append(card);
   }
@@ -164,13 +167,19 @@ function star() {
 }
 
 function checkoutSheet(name) {
-  const perks=benefits(name).map(text=>row('check',text));
+  const heading=node('div','','payment-summary');
+  const price=node('strong',adjusted(plans[name].stars)+' Telegram Stars');
+  price.prepend(star());
+  const info=node('div');
+  info.append(price,node('small','≈ '+adjusted(plans[name].rub)+' ₽ · '+ui.period));
+  heading.append(info,tierArt(name));
+  const details=[];
   const pay=button(ui.pay+" "+adjusted(plans[name].stars)+' Telegram Stars',()=>buy(name,pay),null,'buy');
   pay.prepend(star());
-  if (starsMethod.name!=='Telegram Stars') perks.push(node('h3',starsMethod.name));
-  if (starsMethod.description) perks.push(node('p',starsMethod.description,'fine'));
+  if (starsMethod.name!=='Telegram Stars') details.push(node('h3',starsMethod.name));
+  if (starsMethod.description) details.push(node('p',starsMethod.description,'fine'));
   const last=periods[periods.length-1];
-  sheet('Darkvion '+name,...perks,
+  sheet('Darkvion '+name,heading,perkList(name),...details,
     node('p',ui.duration+" "+
       (last?ui.starts+" "+dateLabel(last.end):
         ui.activation),'fine'),
@@ -237,13 +246,15 @@ async function showReport() {
       blocks.push(row('calendar-days',period.plan+' · '+dateLabel(period.start)+' — '+dateLabel(period.end)));
     }
     if (plan!=='Plus') {
+      const exports=node('div','','report-actions');
       const csv=['date,messages',...rows.map(r=>r.join(','))];
       if (hourly) csv.push('','hour_utc,messages',...hourly.map((v,i)=>i+','+v));
       const link=node('a',ui.download,'action');
       link.prepend(icon('download'));
       link.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv.join('\r\n'));
       link.download='darkvion.csv';
-      blocks.push(link,button(ui.copyCsv,()=>copy(csv.join('\r\n')),'copy'));
+      exports.append(link,button(ui.copyCsv,()=>copy(csv.join('\r\n')),'copy'));
+      blocks.push(exports);
     }
     function chart(title,values) {
       blocks.push(node('h3',title));

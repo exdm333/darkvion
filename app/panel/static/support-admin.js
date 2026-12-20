@@ -1,7 +1,5 @@
 let supportAdminRead, supportAdminNext=null;
-const supportAdminFilter=document.getElementById('supportFilter');
 const supportAdminMore=document.getElementById('supportAdminMore');
-supportAdminFilter.onchange=()=>load();
 supportAdminMore.onclick=()=>loadSupportAdmin(true);
 
 function clearSupportAdmin() {
@@ -13,31 +11,38 @@ function clearSupportAdmin() {
 }
 
 function supportAdminRow(item) {
-  const row=node('div','','support-ticket');
+  const row=node('div','','card support-ticket');
   const summary=node('div','','line');
-  summary.append(node('strong','№'+item.id),node('small','Telegram ID: '+item.telegram_id),
-    node('small',dates.format(new Date(item.created_at))));
+  const open=item.status==='open';
+  const state=node('span',open?'Открыто':'Закрыто','support-state');
+  if (open) state.classList.add('open');
+  summary.append(node('h3','№'+item.id),state,node('small',dates.format(new Date(item.created_at))));
+  const profile=node('button','ID '+item.telegram_id,'support-author');
+  profile.prepend(icon('user-round'));
+  profile.append(icon('arrow-up-right'));
+  profile.setAttribute('aria-label','Найти пользователя по Telegram ID '+item.telegram_id);
+  profile.onclick=()=>navigate('people',String(item.telegram_id));
   const text=node('div',item.body,'support-ticket-text');
   text.dir='auto';
   const actions=node('div','','line');
-  const state=item.status==='open'?'Открыто':'Закрыто';
-  const delivery={sent:'уведомление отправлено',pending:'уведомление в очереди',failed:'уведомление не доставлено'};
-  actions.append(node('small',state+' · '+delivery[item.notification]));
-  const toggle=node('button',item.status==='open'?'Закрыть':'Открыть снова');
+  const delivery={sent:'Уведомление отправлено',pending:'Уведомление в очереди',failed:'Уведомление не доставлено'};
+  actions.append(node('small',delivery[item.notification]));
+  const toggle=node('button',open?'Закрыть':'Открыть снова','support-toggle');
+  toggle.prepend(icon(open?'check':'refresh-cw'));
   toggle.type='button';
   toggle.onclick=async ()=>{
     toggle.disabled=true;
     try {
       await request('admin/support/'+item.id,{method:'PATCH',
         headers:{...headers,'Content-Type':'application/json'},
-        body:JSON.stringify({status:item.status==='open'?'closed':'open'})});
+        body:JSON.stringify({status:open?'closed':'open'})});
       if (tab==='support') await loadSupportAdmin();
     } catch (error) {
       if (row.isConnected) $('#supportAdminStatus').textContent=error.message;
     } finally {toggle.disabled=false;}
   };
   actions.append(toggle);
-  row.append(summary,text,actions);
+  row.append(summary,profile,text,actions);
   return row;
 }
 

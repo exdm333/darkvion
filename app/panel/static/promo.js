@@ -7,6 +7,8 @@ function promoField(store=false) {
   const input=document.createElement('input');
   input.placeholder=input.ariaLabel=ui.promo;
   input.autocomplete='off';
+  input.autocapitalize='characters';
+  input.spellcheck=false;
   input.maxLength=32;
   input.value=discount?.code||promoDraft;
   input.readOnly=!!discount;
@@ -45,6 +47,7 @@ function promoField(store=false) {
     }
     applying=true;
     box.inert=true;
+    box.setAttribute('aria-busy','true');
     message.textContent=ui.loading;
     try {
       const headers=store?{}:appHeaders();

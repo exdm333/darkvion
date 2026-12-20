@@ -1,11 +1,14 @@
 const $ = selector => document.querySelector(selector);
 const tg = window.Telegram?.WebApp;
 const list = $('#list'), search = $('#filters input'), dialog = $('dialog');
-const statusText = $('p'), refresh = $('#refresh'), more = $('#more');
+const statusText = $('#feedback'), refresh = $('#refresh'), more = $('#more');
 const roles = { user: 'Пользователь', owner: 'Владелец', admin: 'Администратор' };
 const dates = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
 tg?.ready();
 tg?.expand();
+if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#0e0e12');
+if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#0e0e12');
+if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#0e0e12');
 
 
 function node(tag, text = '', cls = '') {
@@ -468,8 +471,14 @@ function row(user, index) {
   const info = node('span', '', 'info');
   info.append(node('b', name), node('em', (user.username ? '@'+user.username+' · ' : '')+'ID '+user.telegram_id));
   button.append(avatar(user), info);
-  if (user.is_blocked) button.append(icon('circle-slash', 'blocked'));
-  else if (user.role !== 'user') button.append(icon('shield-check', 'badge'));
+  const created=new Date(user.created_at);
+  const stamp=Number.isFinite(created.getTime()) ? dates.format(created) : '—';
+  const role=user.owner?'owner':user.role;
+  const badge=node('span',roles[role]||roles.user,'role-label');
+  const status=node('span',user.is_blocked?'Ограничен':'Разрешён','access-label');
+  if (user.is_blocked) status.classList.add('limited');
+  if (role!=='user') badge.prepend(icon('shield-check'));
+  button.append(node('span',stamp,'created'),badge,status);
   button.append(icon('chevron-right'));
   button.onclick = () => details(user, name);
   return button;
@@ -610,6 +619,8 @@ function plot(graph,data,series) {
   const fade='fade-'+graph.id;
   const ceiling = Math.ceil(Math.max(1,...series)/4)*4;
   const points = series.map((n,i)=>[1000*i/(series.length-1),200-200*n/ceiling]);
+  const isMessages=graph.id==='messagesGraph';
+  const shade=isMessages?'#ff8b98':'#ff465c';
   // Horizontal tangents prevent overshoot between daily samples.
   let path = 'M'+points[0];
   points.slice(1).forEach(([x,y],i)=>{
@@ -617,7 +628,7 @@ function plot(graph,data,series) {
     path += ' C'+[mid,py,mid,y,x,y].join(' ');
   });
   graph.innerHTML = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">'+
-    '<defs><linearGradient id="'+fade+'" x2="0" y2="1"><stop stop-color="#ff314b" stop-opacity=".36"/><stop offset="1" stop-color="#ff314b" stop-opacity=".02"/></linearGradient></defs>'+
+    '<defs><linearGradient id="'+fade+'" x2="0" y2="1"><stop stop-color="'+shade+'" stop-opacity=".36"/><stop offset="1" stop-color="'+shade+'" stop-opacity=".02"/></linearGradient></defs>'+
     '<path fill="url(#'+fade+')" stroke="none" d="'+path+' L1000 200 H0Z"/>'+
     '<path class="curve" pathLength="1" vector-effect="non-scaling-stroke" d="'+path+'"/></svg>';
   for (let i=0;i<5;i++) {
@@ -626,7 +637,8 @@ function plot(graph,data,series) {
     graph.append(tick);
   }
   const dot = node('i');
-  graph.append(dot);
+  const guide = node('span','','graph-guide');
+  graph.append(guide,dot);
   const day = i=>data.minutes ? dateAt(data,i).slice(11) : new Date(dateAt(data,i)).toLocaleDateString('ru',{month:'short',day:'numeric',timeZone:'UTC'});
   card.querySelector('.line:last-child small').textContent = day(0);
   card.querySelector('.line:last-child small:last-child').textContent = data.minutes ? day(series.length) : day(series.length-1);
@@ -648,7 +660,7 @@ function plot(graph,data,series) {
     }
     const weight = low*low*(3-2*low);
     const y = points[left][1]*(1-weight)+points[left+1][1]*weight;
-    dot.style.left = 100*position/last+'%';
+    guide.style.left = dot.style.left = 100*position/last+'%';
     dot.style.top = y/2+'%';
 
     // Only the marker is interpolated. Counts always come from a real bucket.
@@ -698,6 +710,8 @@ let selectedKind = '';
 function dashboard(data) {
   const analytics = tab==='analytics';
   const allowed = data.total-data.blocked;
+  const unit=data.minutes ? 'за интервал' : 'в день';
+  $('#average').textContent='В среднем '+(totalOf(data.users)/data.users.length).toLocaleString('ru',{maximumFractionDigits:1})+' '+unit;
   const incoming = totalOf(data.messages);
   const metrics = [
     ['users','Пользователи',data.total,'всего в базе',()=>navigate('people')],
@@ -709,7 +723,9 @@ function dashboard(data) {
     const card = node('button','','metric');
     const label = node('div');
     label.append(icon(symbol),title);
-    card.append(label,node('strong',fmt(n)),node('small',sub));
+    const value=node('strong',fmt(n));
+    value.title=fmt(n);
+    card.append(label,value,node('small',sub),icon('arrow-up-right','jump'));
     card.onclick = action;
     return card;
   }));
@@ -731,8 +747,8 @@ function dashboard(data) {
   kindPicker.select(selectedKind);
   drawMessages(selectedKind);
 
-  $('#leaders').replaceChildren(node('h3','Самые активные пользователи'),
-    node('em','Топ-10 за период · входящие и исходящие'));
+  $('#leaders').replaceChildren(node('h3','Лидеры активности'),
+    node('em','Входящие и исходящие сообщения за период'));
   if (!data.leaders.length) $('#leaders').append(node('p','За период нет сообщений.'));
   data.leaders.forEach((user,index)=>{
     const link = node('button','','line');
@@ -777,11 +793,12 @@ function dashboard(data) {
     track.append(fill);
     $('#groups').append(line,track);
   }
-  if (analytics) {
-    $('#metrics').after($('.breakdown'),$('#reports'));
-  } else {
-    $('#leaders').after($('.breakdown'));
-  }
+  $('#dashboard').classList.toggle('analytics',analytics);
+  $('#dashboard').classList.toggle('no-leaders',!analytics && !$('#showLeaders').checked);
+  $('#leaders h3').prepend(icon('activity'));
+  $('#groupTitle').prepend(icon(analytics?'messages-square':'globe'));
+  $('#health h3').prepend(icon('shield-check'));
+  $('#insights h3').prepend(icon('chart-no-axes-combined'));
   $('#reports').hidden=!analytics;
   $('#health').hidden=analytics;
   $('#leaders').hidden=!analytics && !$('#showLeaders').checked;
@@ -861,7 +878,7 @@ function picker(root, label, onChange, options=periods) {
   root.classList.add('picker');
   if (options===periods) {
     menu.classList.add('period-grid');
-    trigger.append(icon('calendar-days'));
+    trigger.append(icon('clock-3'));
   }
   if (root.id==='kind') {
     const find=node('input');
@@ -943,6 +960,10 @@ dateField.onchange=()=>{
 $('#clearDate').onclick=resetDate;
 const days = picker($('#days'),'Период',resetDate);
 const defaultDays = picker($('#period'),'Период при открытии',applyPreferences);
+const supportAdminFilter = picker($('#supportFilter'),'Статус обращения',()=>load(),new Map([
+  ['all','Все статусы'],['open','Открытые'],['closed','Закрытые']
+]));
+supportAdminFilter.select('all');
 const filterPicker = picker($('#filter'),'Фильтр',()=>load(),new Map([
   ['','Все'],['today','Сегодня'],['allowed','Без блокировки'],['blocked','Блокировка']
 ]));
@@ -989,11 +1010,15 @@ const mobile = matchMedia('(max-width:800px)');
 function setMenu(open) {
   document.body.classList.toggle('toggle',mobile.matches===open);
   $('#menu').setAttribute('aria-expanded',open);
+  $('#other').setAttribute('aria-expanded',open);
   $('nav').inert = !open;
 }
 setMenu(!mobile.matches);
 mobile.addEventListener('change',()=>setMenu(!mobile.matches));
 $('#menu').onclick = () => setMenu($('nav').inert);
+$('#other').onclick=()=>setMenu(true);
+const accountName=[tg?.initDataUnsafe?.user?.first_name,tg?.initDataUnsafe?.user?.last_name].filter(Boolean).join(' ');
+if (accountName) $('.profile b').textContent=accountName;
 $('#shade').onclick = () => setMenu(false);
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && mobile.matches && !dialog.open) setMenu(false);
@@ -1069,18 +1094,22 @@ async function load(append=false) {
   $('#subtitle').textContent = {
     home:'Аудитория и активность Telegram-бота',analytics:'Типы входящих и отчёт по интервалам',
     people:'Профили, роли и уведомления',team:'Владелец и администраторы бота',
-    support:'Обращения из пользовательского вебаппа',broadcast:'Сообщения пользователям Telegram',promos:'Подписки в подарок и скидки на Premium',payments:'Оплата подписок Darkvion Premium',
+    support:'Сообщения пользователей из Mini App',broadcast:'Сообщения пользователям Telegram',promos:'Подписки в подарок и скидки на Premium',payments:'Оплата подписок Darkvion Premium',
     settings:'Управление работой бота',display:'Внешний вид панели на этом устройстве'
   }[tab];
   $('h1').textContent = labels[tab];
-  document.querySelectorAll('nav button').forEach(button=>{
+  document.querySelectorAll('[data-tab]').forEach(button=>{
     button.classList.toggle('selected',button.dataset.tab===tab);
+    if (button.dataset.tab===tab) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
   });
+  $('#other').classList.toggle('selected',!$('#dock .selected[data-tab]'));
   $('#filters').hidden = !people;
   $('#days').hidden = people;
-  $('#dashboard').hidden = $('#caption').hidden = more.hidden = true;
+  $('#dashboard').hidden = $('#caption').hidden = $('#columnNames').hidden = more.hidden = true;
   refresh.classList.add('busy');
-  statusText.textContent = 'Загрузка…';
+  statusText.textContent = tab==='support' ? '' : 'Загрузка…';
+  statusText.classList.add('loading');
   if (!append) {
     photos.disconnect();
     list.replaceChildren();
@@ -1112,6 +1141,7 @@ async function load(append=false) {
     }
     if (users) {
       $('#caption').hidden = false;
+      $('#columnNames').hidden = !users.total;
       $('#caption h3').textContent = people ? 'Найдено · '+fmt(users.total) : 'Последние регистрации';
       $('#all').hidden = people;
       list.append(...(people ? users.items : users.items.slice(0,5)).map(row));
@@ -1123,9 +1153,14 @@ async function load(append=false) {
       list.replaceChildren();
       statusText.textContent = error.message;
     }
-  } finally { if (!signal.aborted) refresh.classList.remove('busy'); }
+  } finally {
+    if (!signal.aborted) {
+      refresh.classList.remove('busy');
+      statusText.classList.remove('loading');
+    }
+  }
 }
-document.querySelectorAll('nav button').forEach(button=>{
+document.querySelectorAll('[data-tab]').forEach(button=>{
   button.onclick = () => navigate(button.dataset.tab);
 });
 $('#all').onclick = () => navigate('people');

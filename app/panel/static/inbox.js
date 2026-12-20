@@ -142,27 +142,42 @@ function eventContent(card,kind,info) {
   }
 }
 
+function eventDate(event) {
+  return new Date(event.updated_at || event.created_at);
+}
+
 function eventHeading(event,detail=false) {
   const titles={deleted:ui.eventDeleted,edited:ui.eventEdited,saved:ui.eventSaved};
   const symbols={deleted:'message-circle',edited:'pencil',saved:'download'};
   const head=node('div','','event-heading');
+  head.dataset.kind=event.kind;
   const label=node('div','','event-label');
   const sender=event.sender;
   const names=[sender.first_name,sender.last_name].filter(Boolean).map(part=>part.trim()).filter(Boolean);
   const name=names.join(' ') || (sender.username?'@'+sender.username:ui.author);
-  const time=new Date(event.updated_at || event.created_at).toLocaleString(en?'en-GB':'ru');
+  const time=eventDate(event);
+  const stamp=node('time',detail?time.toLocaleString(en?'en-GB':'ru'):
+    time.toLocaleTimeString(en?'en-GB':'ru',{hour:'2-digit',minute:'2-digit'}));
+  stamp.dateTime=event.updated_at||event.created_at;
+  stamp.title=time.toLocaleString(en?'en-GB':'ru');
   const count=event.edit_count>1?' · '+ui.editCount+': '+event.edit_count:'';
-  const title=node('b',titles[event.kind]+count);
-  title.prepend(icon(symbols[event.kind]));
-  label.append(title);
+  const title=node('b',titles[event.kind]+(detail?count:''));
   if (!detail) {
-    const who=[name,names.length && sender.username?'@'+sender.username:'',sender.telegram_id]
-      .filter(Boolean).join(' · ');
-    label.append(messageKind(event.message_type,true),node('span',who),node('time',time));
-    head.append(authorPortrait(event,names),label);
+    const portrait=node('div','','event-portrait');
+    portrait.append(authorPortrait(event,names),icon(symbols[event.kind]));
+    const header=node('div','','event-sender');
+    const who=node('strong',name);
+    who.title=[name,sender.username?'@'+sender.username:'',sender.telegram_id].filter(Boolean).join(' · ');
+    header.append(who,stamp);
+    const meta=node('div','','event-meta');
+    meta.append(messageKind(event.message_type,true));
+    if (count) meta.append(node('small',ui.editCount+' · '+event.edit_count));
+    label.append(header,title,meta);
+    head.append(portrait,label);
     return head;
   }
-  label.append(node('time',time));
+  title.prepend(icon(symbols[event.kind]));
+  label.append(title,stamp);
   const card=node('div','','author-card');
   const identity=node('div','','author-identity');
   const info=node('div');
@@ -231,7 +246,9 @@ function eventVersion(event,version,index,signal) {
   if (event.kind==='edited') {
     const latest=index===event.versions.length-1;
     const label=latest?ui.latestEdit:index?ui.revision+' '+index:ui.original;
-    card.append(node('b',label));
+    const tag=node('b',label,'revision-tag');
+    tag.prepend(icon(latest?'check':'clock-3'));
+    card.append(tag);
     if (latest) card.classList.add('latest');
   }
   const {info,type,text}=version;
@@ -257,6 +274,11 @@ function eventVersion(event,version,index,signal) {
       card.append(node('small',ui.noAttachment));
     }
   }
+  if (caption) {
+    const duplicate=button('',()=>copy(text),'copy','copy-caption');
+    duplicate.ariaLabel=duplicate.title=ui.guideCopy;
+    caption.prepend(duplicate);
+  }
   if (version.edited_at) card.append(node('time',new Date(version.edited_at).toLocaleString(en?'en-GB':'ru')));
   if (version.sent_at && !index) card.append(node('time',ui.sentAt+' · '+new Date(version.sent_at).toLocaleString(en?'en-GB':'ru')));
   return card;
@@ -273,13 +295,13 @@ function inboxState(title,description='',loading=false) {
 
 function renderInbox() {
   clearInbox();
-  inbox.scrollTop=0;
+  const root=$('#events');
+  root.scrollTop=0;
   document.title=ui.notifications+' · Darkvion';
   $('#inboxTitle').textContent=ui.notifications;
   $('#leaveInbox').ariaLabel=ui.back;
   $('#refreshInbox').ariaLabel=ui.refreshInbox;
   $('#refreshInbox').onclick=renderInbox;
-  const root=$('#events');
   if (!me) {
     root.append(inboxState(pending?ui.loading:problem(errorStatus),'',pending));
     return;
@@ -287,6 +309,7 @@ function renderInbox() {
   inboxRequest=new AbortController();
   const {signal}=inboxRequest;
   const id=location.hash.split('/')[1];
+  let day;
   async function load(before) {
     const status=before?node('p',ui.loading):inboxState(ui.loading,'',true);
     root.append(status);
@@ -304,8 +327,17 @@ function renderInbox() {
         return;
       }
       if (!data.items.length && !before) root.append(inboxState(ui.inboxQuiet,ui.emptyInbox));
-      for (const event of data.items) {
+      for (const [index,event] of data.items.entries()) {
+        const date=eventDate(event);
+        const dateText=date.toLocaleDateString(en?'en-GB':'ru',{day:'numeric',month:'long',year:'numeric'});
+        if (dateText!==day) {
+          day=dateText;
+          const heading=node('h3',day,'events-date');
+          heading.prepend(icon('calendar-days'));
+          root.append(heading);
+        }
         const row=button('',()=>openInbox(event.id),null,'event-row');
+        row.style.setProperty('--delay',Math.min(index,6)*28+'ms');
         row.append(eventHeading(event),icon('chevron-right'));
         root.append(row);
       }
@@ -316,7 +348,11 @@ function renderInbox() {
     } catch (error) {
       if (signal.aborted) return;
       const message=error.message==='404'?ui.eventMissing:problem(error.message);
-      if (before) status.textContent=message;
+      if (before) {
+        const retry=button(ui.earlier,()=>{retry.remove();load(before);},'refresh-cw');
+        status.replaceWith(retry);
+        toast(message);
+      }
       else root.replaceChildren(inboxState(message));
     }
   }

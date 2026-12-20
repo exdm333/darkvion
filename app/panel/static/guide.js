@@ -100,7 +100,9 @@ function guideCard(entry,stars,save) {
   const toggle=node('button','','guide-toggle');
   const label=node('span');
   label.append(node('code',entry.title),node('span',entry.summary));
-  toggle.append(icon(guideIcons[entry.name] || 'square-terminal'),label,icon('chevron-right'));
+  const mark=node('span','','guide-symbol');
+  mark.append(icon(guideIcons[entry.name] || 'square-terminal'));
+  toggle.append(mark,label,icon('chevron-right'));
   const star=button('',()=>{
     if (stars.has(entry.key)) stars.delete(entry.key);
     else stars.add(entry.key);
@@ -114,6 +116,7 @@ function guideCard(entry,stars,save) {
   }
   syncStar();
   head.append(toggle,star);
+  card.dataset.group=entry.group;
   const details=node('div','','guide-details');
   details.inert=true;
   toggle.setAttribute('aria-expanded','false');
@@ -124,14 +127,19 @@ function guideCard(entry,stars,save) {
     card.classList.toggle('expanded',open);
     if (!open) return;
     const inner=node('div');
-    inner.append(guideDemo(entry));
-    for (const note of entry.notes) inner.append(node('p',note));
-    inner.append(node('small',ui.guideSamples,'guide-samples'));
+    const instructions=node('div');
+    inner.append(guideDemo(entry),instructions);
+    for (const note of entry.notes) {
+      const tip=node('p',note,'guide-note');
+      tip.prepend(icon('info'));
+      instructions.append(tip);
+    }
+    instructions.append(node('small',ui.guideSamples,'guide-samples'));
     for (const text of entry.examples) {
       const example=button('',()=>copy(text),'copy','guide-example');
       example.prepend(node('code',text));
       example.ariaLabel=ui.guideCopy+' '+text;
-      inner.append(example);
+      instructions.append(example);
     }
     details.replaceChildren(inner);
     const list=$('#guideResults');
@@ -143,7 +151,11 @@ function guideCard(entry,stars,save) {
     };
     position();
     // At the end of the list the final scroll range exists only after expansion.
-    if (!reduced.matches) details.addEventListener('transitionend',position,{once:true});
+    if (!reduced.matches) details.ontransitionend=event=>{
+      if (event.target!==details || event.propertyName!=='grid-template-rows') return;
+      details.ontransitionend=null;
+      position();
+    };
   };
   card.append(head,details);
   return card;
@@ -178,11 +190,16 @@ function renderGuide() {
   function filter() {
     const term=query.value.trim().toLowerCase();
     const starred=favorites.getAttribute('aria-pressed')==='true';
-    for (const tab of filters.children) tab.setAttribute('aria-pressed',String(tab.dataset.group===selected));
+    const found=entries.filter(item=>(!starred || guideFavorites.has(item.key)) && item.search.includes(term));
+    for (const tab of filters.children) {
+      const group=tab.dataset.group;
+      tab.setAttribute('aria-pressed',String(group===selected));
+      tab.lastChild.textContent=group==='all'?found.length:found.filter(item=>item.group===group).length;
+    }
+    filters.style.setProperty('--tab',Object.keys(groups).indexOf(selected));
     results.replaceChildren();
     results.scrollTop=0;
-    const matches=entries.filter(item=>(selected==='all'||item.group===selected) &&
-      (!starred || guideFavorites.has(item.key)) && item.search.includes(term));
+    const matches=selected==='all'?found:found.filter(item=>item.group===selected);
     $('#guideCount').textContent=matches.length;
     if (!matches.length) {
       const empty=node('div','','guide-empty');
@@ -194,18 +211,25 @@ function renderGuide() {
     let offset=0;
     function nextBatch() {
       const batch=document.createDocumentFragment();
+      const start=offset;
       const end=Math.min(offset+24,ordered.length);
       for (;offset<end;offset++) {
         const entry=ordered[offset];
         if (ordered[offset-1]?.group!==entry.group) {
           const heading=node('h3',groups[entry.group]);
           if (entry.group==='tools' || (entry.group==='modes' && selected==='modes')) {
-            heading.append(button(ui.prefix+' · '+(me?.command_prefix || '. / !'),profile,'chevron-right',''));
+            heading.append(button(ui.prefix+' · '+(me?.command_prefix || '. / !'),me?openSettings:profile,'chevron-right',''));
           }
           batch.append(heading);
-          if (entry.group==='tools' && !term && !starred) batch.append(node('p',ui.guideIntro,'guide-intro'));
+          if (entry.group==='tools' && !term && !starred) {
+            const tip=node('p',ui.guideIntro,'guide-intro');
+            tip.prepend(icon('info'));
+            batch.append(tip);
+          }
         }
-        batch.append(guideCard(entry,guideFavorites,save));
+        const card=guideCard(entry,guideFavorites,save);
+        card.style.setProperty('--delay',Math.min(offset-start,6)*28+'ms');
+        batch.append(card);
       }
       if (offset<ordered.length) {
         const more=button(ui.guideMore+' · '+(ordered.length-offset),()=>{
@@ -227,6 +251,7 @@ function renderGuide() {
   for (const [group,title] of Object.entries(groups)) {
     const tab=button(title,()=>{selected=group;filter();},null,'');
     tab.dataset.group=group;
+    tab.append(node('small'));
     filters.append(tab);
   }
   query.oninput=filter;

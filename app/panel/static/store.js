@@ -7,6 +7,20 @@ const invoiceLink=document.getElementById('invoice');
 const controls=document.getElementById('cryptoControls');
 const standalone=document.body.hasAttribute('data-store');
 
+// Shared artwork for the catalogue and checkout. Each level adds a glass tile.
+function tierArt(name) {
+  const shape=document.createElement('span');
+  shape.className='tier-art';
+  shape.setAttribute('aria-hidden','true');
+  const depth={Plus:1,Pro:2,Ultra:3}[name]||1;
+  for (let i=0;i<depth;i++) {
+    const tile=document.createElement('i');
+    tile.style.setProperty('--level',i-(depth-1)/2);
+    shape.append(tile);
+  }
+  return shape;
+}
+
 function browserStore() {
   const app=window.Telegram?.WebApp;
   return !app?.initData && (!app?.platform || app.platform==='unknown') &&
@@ -74,7 +88,6 @@ async function loadStore(force=false) {
     storeBox.querySelectorAll('[data-key]').forEach(el=>el.textContent=ui[el.dataset.key]);
     document.getElementById('providerName').textContent=method.name;
     if (standalone) {
-      document.querySelector('.kicker').textContent=method.name;
       document.querySelector('[data-key="storeTerm"]').textContent=ui.storeTerm+' '+method.description;
       const options=document.getElementById('options');
       options.replaceChildren();
@@ -87,7 +100,7 @@ async function loadStore(force=false) {
         const info=document.createElement('small');
         info.textContent=ui.history[name]+(name==='Plus'?'':' · CSV');
         label.append(info);
-        card.append(label,document.createElement('strong'));
+        card.append(tierArt(name),label,document.createElement('strong'));
         card.onclick=()=>selectStorePlan(name);
         options.append(card);
         selected??=name;

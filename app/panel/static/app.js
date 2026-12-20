@@ -231,7 +231,9 @@ function profileCard() {
   $('#accountTitle').textContent=profileTitle();
   $('#leaveAccount').ariaLabel=ui.back;
   if (!me) {
-    root.replaceChildren(node('p',pending?ui.loading:problem(errorStatus),'empty'));
+    const empty=node('div','','guest');
+    empty.append(icon('user-round'),node('p',pending?ui.loading:problem(errorStatus)));
+    root.replaceChildren(empty);
     return;
   }
   const names=[me.first_name,me.last_name].filter(Boolean);
@@ -263,13 +265,20 @@ function profileCard() {
   const date=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',year:'numeric'});
   detail('hash','Telegram ID',id,()=>copy(id));
   detail('calendar-days',ui.joined,date.format(new Date(me.created_at)));
-  const open=button(settingsTitle(),openSettings,'settings','open-settings');
-  root.replaceChildren(identity,info,
-    button(ui.subscriptions,openPlans,'crown','open-settings'),
-    button(ui.notifications,()=>openInbox(),'bell-ring','open-settings'),
-    button(ui.supportTitle,openSupport,'message-circle','open-settings'),open);
-  if (!mirrorId) root.append(button(ui.mirror,openMirror,'bot','open-settings'));
-  else root.append(node('div',ui.mirrorPrivacy,'mirror-note'));
+  identity.append(info);
+  const links=node('div','','profile-links');
+  function link(label,action,symbol) {
+    const item=button(label,action,symbol,'open-settings');
+    item.append(icon('chevron-right'));
+    links.append(item);
+  }
+  link(ui.subscriptions,openPlans,'crown');
+  link(ui.notifications,()=>openInbox(),'bell-ring');
+  link(ui.supportTitle,openSupport,'message-circle');
+  link(settingsTitle(),openSettings,'settings');
+  if (!mirrorId) link(ui.mirror,openMirror,'bot');
+  else links.append(node('div',ui.mirrorPrivacy,'mirror-note'));
+  root.replaceChildren(identity,links);
 }
 
 function showPage() {
@@ -287,8 +296,14 @@ function showPage() {
   main.hidden=!subscriptionsPage.hidden || active || settings || commands || !inbox.hidden || !supportPage.hidden;
   if (supportPage.hidden) clearSupport();
   if (inbox.hidden) clearInbox();
-  $('#profile').hidden=active || settings;
-  $('#openGuide').hidden=commands;
+  for (const [id,current] of Object.entries({
+    navHome:!main.hidden, openGuide:commands, navInbox:!inbox.hidden,
+    navPremium:!subscriptionsPage.hidden, profile:active || settings
+  })) {
+    const tab=document.getElementById(id);
+    if (current) tab.setAttribute('aria-current','page');
+    else tab.removeAttribute('aria-current');
+  }
   document.title=active?profileTitle()+' · Darkvion':'Darkvion';
   if (settings) {
     settingsPage.scrollTop=0;
@@ -394,28 +409,32 @@ function connect(content) {
 function render(direction=0) {
   document.documentElement.lang=en?'en':'ru';
   ui=messages[document.documentElement.lang];
+  // The text length differs by slide and locale. Ease the illustration and controls
+  // from their previous positions when the layout changes.
+  const moving=direction && !reduced.matches ? document.querySelectorAll('.scene,main footer,main nav') : [];
+  const previousTop=Array.from(moving,element=>element.getBoundingClientRect().top);
   const slides=[
-    ['send',ui.intro,ui.welcome,' '+ui.to+' '],
-    ['link-2',ui.connection,ui.connect,' '],
-    ['pin',ui.quick,ui.pinChat],
-    ['crown',ui.features,'Darkvion',' Premium']
+    [ui.intro,ui.welcome,ui.to+' '],
+    [ui.connection,ui.connect,''],
+    [ui.quick,ui.pinChat],
+    [ui.features,'Darkvion','Premium']
   ];
-  const [symbol,label,title,suffix]=slides[step];
-  const engraving=$('#engraving');
-  drawIcon(engraving,symbol);
-  for (const stroke of engraving.children) stroke.setAttribute('pathLength','1');
+  const [label,title,suffix]=slides[step];
+  document.querySelectorAll('.shield').forEach((image,i)=>image.classList.toggle('active',i===step));
   const content=$('#copy');
+  content.dataset.step=step;
   const kicker=node('div',label,'kicker');
   kicker.prepend(node('span','0'+(step+1)+' / 04'));
   const heading=node('h1',title);
-  if (step===3) heading.append(node('span',suffix));
-  else if (suffix) heading.append(suffix,node('span','Darkvion'));
+  if (suffix!=null) {
+    const line=node('span',step===3?'':suffix,'brand-line');
+    line.append(node('em',step===3?suffix:'Darkvion'));
+    heading.append(' ',line);
+  }
   content.replaceChildren(kicker,heading);
   content.scrollTop=0;
   if (step===0) {
-    const aboutButton=button(aboutTitle(),about,'info','');
-    aboutButton.id='about';
-    content.append(node('p',ui.introText),aboutButton);
+    content.append(node('p',ui.introText));
   } else if (step===1) connect(content);
   else if (step===2) {
     content.append(node('p',ui.pinText),
@@ -432,10 +451,15 @@ function render(direction=0) {
   nav.style.setProperty('--step',step);
   slides.forEach((slide,i)=>{
     const dot=nav.children[i];
-    dot.ariaLabel=slide[1];
+    dot.ariaLabel=slide[0];
     if (i===step) dot.setAttribute('aria-current','step');
     else dot.removeAttribute('aria-current');
   });
+  $('#destinations').ariaLabel=ui.pages;
+  $('#navHome span').textContent=ui.home;
+  $('#navInbox span').textContent=ui.notifications;
+  $('#about span').textContent=ui.about;
+  $('#about').hidden=step!==0;
   $('#openGuide span').textContent=$('#openGuide').ariaLabel=ui.guide;
   $('#help span').textContent=$('#help').ariaLabel=helpTitle();
   $('#profile span').textContent=$('#profile').ariaLabel=profileTitle();
@@ -447,11 +471,12 @@ function render(direction=0) {
   if (!reduced.matches && direction) {
     const options={duration:390,easing:'cubic-bezier(.2,.8,.2,1)'};
     content.animate([{opacity:0,transform:'translateX('+direction*35+'px)'},{opacity:1,transform:'none'}],options);
-    $('.emblem').animate([
-      {strokeDasharray:'0 2',opacity:0},
-      {strokeDasharray:'.12 2',opacity:1,offset:.12},
-      {strokeDasharray:'1 2',opacity:1}
-    ],{duration:560,easing:'ease-in-out'});
+    moving.forEach((element,i)=>{
+      const offset=previousTop[i]-element.getBoundingClientRect().top;
+      const tilt=element.classList.contains('scene')?' perspective(850px) rotateY('+direction*14+'deg) scale(.93)':'';
+      element.animate([{transform:'translateY('+offset+'px)'+tilt},{transform:'none'}],
+        {...options,duration:tilt?620:390});
+    });
   }
 }
 
@@ -486,7 +511,11 @@ function previous() {
 $('#home').onclick=()=>go(0);
 $('#next').onclick=()=>go(step+1);
 $('#prev').onclick=previous;
-$('#openGuide').onclick=openGuide;
+$('#about').onclick=about;
+$('#navHome').onclick=()=>go(0);
+$('#openGuide').onclick=()=>{if (guide.hidden) openGuide();};
+$('#navInbox').onclick=()=>{if (location.hash!=='#notifications') openInbox();};
+$('#navPremium').onclick=()=>{if (subscriptionsPage.hidden) openPlans();};
 $('#leaveGuide').onclick=previous;
 $('#leaveInbox').onclick=previous;
 $('#leaveSupport').onclick=previous;
@@ -562,7 +591,9 @@ if (['profile','commands','settings','premium','support'].includes(destination) 
 render();
 tg?.ready();
 tg?.expand();
-if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor('#0f0f12');
+if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#0e0e12');
+if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#0e0e12');
+if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#0e0e12');
 const splash=$('#splash');
 const progress=$('.splash-track i');
 
@@ -587,7 +618,7 @@ async function finishLaunch() {
   const page=[launch,account,settingsPage,subscriptionsPage,guide,inbox,supportPage,main].find(element=>!element.hidden);
   const mark=$('.splash-mark');
   const start=mark.getBoundingClientRect();
-  const destinationMark=page===main?$('.shield'):page===launch?$('.launch-mark'):null;
+  const destinationMark=page===main?$('.crest'):page===launch?$('.launch-mark'):null;
   const target=destinationMark?.getBoundingClientRect();
   splash.classList.add('finished');
   splash.setAttribute('aria-hidden','true');
@@ -612,20 +643,9 @@ async function finishLaunch() {
 }
 
 function launchMessage(title,text,username) {
-  // Reuse the splash geometry, with a separate engraving for each launch state.
-  const shield=$('.splash-mark svg').cloneNode(true);
-  drawIcon(shield.querySelector('[data-icon]'),username?'user-round-plus':'circle-slash');
-  // Keep clip paths and SVG references independent of the hidden splash.
-  for (const def of shield.querySelectorAll('defs [id]')) {
-    const id=def.id;
-    def.id='launch-'+id;
-    for (const use of shield.querySelectorAll('[href="#'+id+'"]')) {
-      use.setAttribute('href','#'+def.id);
-    }
-    for (const group of shield.querySelectorAll('[clip-path="url(#'+id+')"]')) {
-      group.setAttribute('clip-path','url(#'+def.id+')');
-    }
-  }
+  const shield=new Image();
+  shield.alt='';
+  shield.src='/static/shield-'+(username?'user-round-plus':'circle-slash')+'.webp';
   $('.launch-mark').replaceChildren(shield);
   launch.hidden=false;
   $('header').hidden=main.hidden=true;
