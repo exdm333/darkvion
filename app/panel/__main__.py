@@ -518,10 +518,6 @@ async def my_profile(request: web.Request) -> web.Response:
             result["command_prefix"] = None
         result["created_at"] = user.created_at.isoformat()
         result["last_activity"] = user.last_activity.isoformat()
-        if request.method == "GET":
-            result["message_count"] = await session.scalar(
-                select(func.count()).select_from(Message).where(Message.telegram_id == uid)
-            )
     if request.method == "GET":
         result["bot_username"] = mirror.get().username if mirror.get() else await request.app[IDENTITY].get()
         if mirror.get():

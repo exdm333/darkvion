@@ -335,7 +335,7 @@ curl.exe -I http://127.0.0.1:8080/app</code></pre></figure>
     node(&#x27;p&#x27;,ui.swipeTip));
 }, &#x27;info&#x27;, &#x27;details&#x27;));</code></pre></figure>
 <p>Иконки находятся в icons.svg. Возьми геометрию Lucide из SVG, оберни внутренние path в symbol с уникальным id и viewBox=&quot;0 0 24 24&quot;. Сохрани лицензию. Пользовательский drawIcon копирует элементы из шаблона, админский icon использует ссылку /static/icons.svg#id.</p>
-<p>Главная собирается в renderOverview(). Счётчик использует me.message_count, быстрые действия находятся в #shortcuts, настройки уведомлений в #homeAlerts. Карточка с советами переключается через go(index). В render() меняй длительность и смещение анимации content.animate. Индикатор #splash скрывается сразу после проверки доступа.</p>
+<p>Главная собирается в renderOverview(). Быстрые действия находятся в #shortcuts, настройки уведомлений в #homeAlerts. Карточка с советами переключается через go(index). В render() меняй длительность и смещение анимации content.animate. Индикатор #splash скрывается сразу после проверки доступа.</p>
 </section>
 <section id="pages"><h2><a href="#pages"><em>08</em>Новые страницы</a></h2>
 <h3>Вариант A · пятый слайд</h3>

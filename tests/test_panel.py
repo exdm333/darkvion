@@ -247,19 +247,20 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.panel.__main__.async_session") as sessions, \
                 patch.object(BotIdentity, "get", AsyncMock(return_value="test_bot")):
             session = sessions.begin.return_value.__aenter__.return_value
-            session.scalar.side_effect = [user, None, 17, user, None, user, SimpleNamespace(maintenance_mode=True), user]
+            session.scalar.side_effect = [user, None, user, None, user, SimpleNamespace(maintenance_mode=True), user]
             async with TestClient(TestServer(create_app())) as client:
                 with patch("app.panel.visits.redis.set", new_callable=AsyncMock) as save:
                     data = await (await client.get("/api/me?telegram_id=42", headers=headers)).json()
                     self.assertEqual(save.await_args.args[0], "webapp:visit:43")
                     self.assertEqual(save.await_args.kwargs["ex"], 30 * 86400)
                 self.assertEqual(data["telegram_id"], 43)
-                self.assertEqual(data["message_count"], 17)
+                self.assertNotIn("message_count", data)
                 self.assertNotIn("role", data)
                 self.assertEqual(data["bot_username"], "test_bot")
                 changes = {"notify_on_edit": False, "language_code": "en", "command_prefix": "#"}
                 response = await client.patch("/api/me", headers=headers, json=changes)
                 self.assertEqual(response.status, 200)
+                self.assertNotIn("message_count", await response.json())
                 self.assertEqual(user.command_prefix, "#")
                 self.assertFalse(user.notify_on_edit)
                 self.assertTrue(user.notify_on_delete)

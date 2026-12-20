@@ -7,7 +7,7 @@
   <title>Darkvion</title>
   <link rel="icon" type="image/svg+xml" href="/static/darkvion.svg?v=2">
   <link rel="stylesheet" href="/static/theme.css?v=2">
-  <link rel="stylesheet" href="/static/app.css?v=29">
+  <link rel="stylesheet" href="/static/app.css?v=30">
   <link rel="stylesheet" href="/static/sections.css?v=2">
   <link rel="stylesheet" href="/static/premium.css?v=2">
   <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
@@ -19,7 +19,7 @@
   <script defer src="/static/guide.js?v=5"></script>
   <script defer src="/static/inbox.js?v=7"></script>
   <script defer src="/static/support-user.js?v=2"></script>
-  <script defer src="/static/app.js?v=25"></script>
+  <script defer src="/static/app.js?v=26"></script>
 </head>
 <body>
   <div id="splash" role="status"><i></i></div>
@@ -45,11 +45,9 @@
       <button id="profile"><svg data-icon="user-round"></svg><span></span></button>
     </div>
   </header>
-  <main>
-    <div id="overview">
-      <div id="counter"></div>
-      <div id="shortcuts"></div>
-    </div>
+  <div id="pages">
+  <main aria-labelledby="homeTitle">
+    <div class="page-head"><h2 id="homeTitle"></h2></div>
     <section class="tips">
       <nav aria-label="Страницы"></nav>
       <div id="copy" aria-live="polite"></div>
@@ -59,7 +57,8 @@
         <button id="about"><svg data-icon="info"></svg><span></span></button>
       </footer>
     </section>
-    <section id="homeAlerts"></section>
+    <div id="shortcuts" class="action-list"></div>
+    <div id="homeAlerts"></div>
   </main>
   <article id="guide" hidden aria-labelledby="guideTitle">
     <div class="page-head">
@@ -115,6 +114,7 @@
     </div>
     <div class="preferences"></div>
   </article>
+  </div>
   <dialog aria-labelledby="modalTitle">
     <div class="bar"><h2 id="modalTitle"></h2><button id="close"><svg data-icon="x"></svg></button></div>
     <div id="body"></div>

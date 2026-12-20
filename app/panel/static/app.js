@@ -228,6 +228,12 @@ async function loadAvatar(placeholder) {
   }
 }
 
+function actionLink(label,action,symbol) {
+  const item=button(label,action,symbol,'open-settings');
+  item.append(icon('chevron-right'));
+  return item;
+}
+
 function profileCard() {
   const root=$('#accountContent');
   $('#accountTitle').textContent=profileTitle();
@@ -268,26 +274,31 @@ function profileCard() {
   detail('hash','Telegram ID',id,()=>copy(id));
   detail('calendar-days',ui.joined,date.format(new Date(me.created_at)));
   identity.append(info);
-  const links=node('div','','profile-links');
-  function link(label,action,symbol) {
-    const item=button(label,action,symbol,'open-settings');
-    item.append(icon('chevron-right'));
-    links.append(item);
-  }
-  link(ui.subscriptions,openPlans,'crown');
-  link(ui.notifications,()=>openInbox(),'bell-ring');
-  link(ui.supportTitle,openSupport,'message-circle');
-  link(settingsTitle(),openSettings,'settings');
-  if (!mirrorId) link(ui.mirror,openMirror,'bot');
+  const links=node('div','','profile-links action-list');
+  links.append(
+    actionLink(ui.subscriptions,openPlans,'crown'),
+    actionLink(ui.notifications,()=>openInbox(),'bell-ring'),
+    actionLink(ui.supportTitle,openSupport,'message-circle'),
+    actionLink(settingsTitle(),openSettings,'settings')
+  );
+  if (!mirrorId) links.append(actionLink(ui.mirror,openMirror,'bot'));
   else links.append(node('div',ui.mirrorPrivacy,'mirror-note'));
   root.replaceChildren(identity,links);
 }
 
 function showPage() {
   if (!launch.hidden) return;
+  if (modal.open) modal.close();
+  if (pending || reduced.matches || !document.startViewTransition) return renderPage();
+  // Another tap may replace this transition before its first frame.
+  document.startViewTransition(renderPage).ready.catch(error=>{
+    if (error.name!=='AbortError') throw error;
+  });
+}
+
+function renderPage() {
   const settings=location.hash==='#settings' && !!me;
   const active=location.hash==='#profile' || (location.hash==='#settings' && !me);
-  if (modal.open) modal.close();
   account.hidden=!active;
   settingsPage.hidden=!settings;
   subscriptionsPage.hidden=location.hash!=='#premium';
@@ -296,6 +307,7 @@ function showPage() {
   inbox.hidden=!/^#notifications(\/\d{1,10})?$/.test(location.hash);
   supportPage.hidden=location.hash!=='#support';
   main.hidden=!subscriptionsPage.hidden || active || settings || commands || !inbox.hidden || !supportPage.hidden;
+  if (!main.hidden) positionSlide();
   if (supportPage.hidden) clearSupport();
   if (inbox.hidden) clearInbox();
   for (const [id,current] of Object.entries({
@@ -412,22 +424,24 @@ function connect(content) {
 }
 
 function renderOverview() {
-  const count=me?.message_count;
-  const total=node('strong',count==null?'Darkvion':count.toLocaleString(en?'en':'ru'));
-  const counter=$('#counter');
-  counter.replaceChildren(total);
-  if (count!=null) counter.prepend(node('span',ui.savedCount));
-  if (me?.bot_username) counter.append(button('@'+me.bot_username,()=>copy('@'+me.bot_username),'copy','handle'));
+  $('#homeTitle').textContent=ui.home;
   $('#shortcuts').replaceChildren(
-    button(ui.linkBot,()=>go(1),'link-2','shortcut'),
-    button(ui.pinBot,()=>go(2),'pin','shortcut'),
-    button(ui.supportTitle,openSupport,'message-circle','shortcut'),
-    button(me?ui.settings:ui.profile,me?openSettings:profile,me?'settings':'user-round','shortcut')
+    actionLink(ui.linkBot,()=>go(1),'link-2'),
+    actionLink(ui.pinBot,()=>go(2),'pin'),
+    actionLink(ui.supportTitle,openSupport,'message-circle'),
+    actionLink(me?ui.settings:ui.profile,me?openSettings:profile,me?'settings':'user-round')
   );
   const alerts=$('#homeAlerts');
   alerts.hidden=!me;
   if (me) alerts.replaceChildren(settingHeading('bell-ring',ui.alertOptions),...notificationOptions(),
     button(ui.notifications,()=>openInbox(),'chevron-right','history-link'));
+}
+
+function positionSlide() {
+  const behavior=reduced.matches || pending?'instant':'smooth';
+  const tips=$('.tips');
+  const top=tips.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;
+  main.scrollTo({top:step && top+tips.offsetHeight>main.clientHeight?top:0,behavior});
 }
 
 function render(direction=0) {
@@ -442,6 +456,9 @@ function render(direction=0) {
   ];
   const [,title,symbol]=slides[step];
   const content=$('#copy');
+  const animate=direction && !reduced.matches && !main.hidden;
+  const oldHeight=animate?content.offsetHeight:0;
+  for (const effect of content.getAnimations()) effect.cancel();
   const heading=node('h1',title);
   heading.prepend(icon(symbol));
   content.replaceChildren(heading);
@@ -479,9 +496,13 @@ function render(direction=0) {
   $('#prev').ariaLabel=ui.back;
   $('#next span').textContent=step===slides.length-1?ui.restart:step?ui.next:ui.connectHelp;
   syncBack();
-  if (!reduced.matches && direction) {
-    const options={duration:390,easing:'cubic-bezier(.2,.8,.2,1)'};
-    content.animate([{opacity:0,transform:'translateX('+direction*18+'px)'},{opacity:1,transform:'none'}],options);
+  if (!main.hidden && direction) positionSlide();
+  if (animate) {
+    const height=content.offsetHeight;
+    content.animate([
+      {height:oldHeight+'px',opacity:.12,transform:'translateX('+direction*14+'px)'},
+      {height:height+'px',opacity:1,transform:'none'}
+    ],{duration:420,easing:'cubic-bezier(.22,.75,.22,1)'});
   }
 }
 
@@ -490,15 +511,13 @@ function go(index) {
   if (index===count) index=0;
   if (index<0 || index>=count) return;
   if (modal.open) modal.close();
-  if (main.hidden) {
-    history.replaceState(null,'',location.pathname+location.search);
-    showPage();
-  }
   const direction=Math.sign(index-step);
   step=index;
   render(direction);
-  if (step) $('.tips').scrollIntoView({block:'nearest'});
-  else main.scrollTop=0;
+  if (main.hidden) {
+    history.replaceState(null,'',location.pathname+location.search);
+    showPage();
+  } else if (!direction) positionSlide();
 }
 
 function previous() {
@@ -545,9 +564,8 @@ document.onkeydown=event=>{
   if (event.key==='ArrowLeft') previous();
 };
 function fitViewport() {
-  if (tg?.viewportHeight>0) {
-    document.documentElement.style.setProperty('--app-height',tg.viewportHeight+'px');
-  }
+  const height=tg?.viewportHeight;
+  document.documentElement.style.setProperty('--app-height',height>0?height+'px':'100dvh');
 }
 fitViewport();
 tg?.onEvent?.('viewportChanged',fitViewport);
@@ -600,7 +618,7 @@ tg?.ready();
 tg?.expand();
 if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#101114');
 if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#101114');
-if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#101114');
+if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#191b20');
 const splash=$('#splash');
 function finishLaunch() {
   splash.hidden=true;

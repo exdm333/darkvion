@@ -1,4 +1,3 @@
-web-savedCount = Сохранено сообщений
 web-linkBot = Подключить
 web-pinBot = Закрепить
 web-alertOptions = Уведомления о сообщениях

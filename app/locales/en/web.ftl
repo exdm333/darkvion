@@ -1,4 +1,3 @@
-web-savedCount = Saved messages
 web-linkBot = Connect
 web-pinBot = Pin chat
 web-alertOptions = Message notifications
