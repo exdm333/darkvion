@@ -171,6 +171,13 @@ function commandSettings() {
   input.autocomplete='off';
   input.placeholder='. / !';
   input.value=me.command_prefix || '';
+  const special=/^[\p{P}\p{S}]$/u;
+  let accepted=input.value;
+  input.onbeforeinput=event=>{
+    if (!event.inputType.startsWith('insert') || event.data==null) return;
+    const next=input.value.slice(0,input.selectionStart)+event.data+input.value.slice(input.selectionEnd);
+    if (!special.test(next)) event.preventDefault();
+  };
   input.oninput=update;
   const submit=node('button',ui.save);
   const reset=button(ui.reset,()=>save('command_prefix',null),null,'');
@@ -178,13 +185,10 @@ function commandSettings() {
   reset.hidden=!me.command_prefix;
   const example=node('p','','fine');
   function update() {
-    const invalid=input.value!=='' && !/^[\p{P}\p{S}]$/u.test(input.value);
-    input.setAttribute('aria-invalid',String(invalid));
-    submit.disabled=invalid || input.value===(me.command_prefix || '');
-    if (invalid) {
-      example.textContent=ui.prefixInvalid;
-      return;
-    }
+    // Paste, autofill and some mobile keyboards can bypass beforeinput.
+    if (!input.value || special.test(input.value)) accepted=input.value;
+    else input.value=accepted;
+    submit.disabled=accepted===(me.command_prefix || '');
     const prefix=input.value || '.';
     example.textContent=prefix+'calc 2+2 · '+prefix+'help -tb';
   }

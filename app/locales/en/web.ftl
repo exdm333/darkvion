@@ -19,7 +19,6 @@ web-prefixSaved = Prefix saved
 web-prefix = Command prefix
 web-save = Save
 web-reset = Reset
-web-prefixInvalid = Enter one special character, such as # or !
 web-prefixHint = One special character. Letters and numbers are not allowed. Defaults are . and !. With -tb only the result goes to the bot chat. The bot will try to delete the original command.
 web-settings = Settings
 web-back = Back
