@@ -106,7 +106,9 @@ function details(user, name) {
     }
     visit.replaceWith(block('Последний вход в WebApp',[
       ['Дата входа',dates.format(new Date(data.at))],['IP-адрес',data.ip],
-      ['Примерно по IP',data.location],['Часовой пояс',data.timezone],
+      ['Примерно по IP',data.location],['Координаты ≈',data.coordinates],
+      ['Провайдер',data.isp],['Организация',data.organization],
+      ['Часовой пояс IP',data.ip_timezone],['Часовой пояс устройства',data.timezone],
       ['Устройство / ОС',data.device],['Telegram',data.platform]
     ]));
   }).catch(()=>{visit.lastChild.textContent='Данные временно недоступны';});

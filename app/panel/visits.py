@@ -5,16 +5,14 @@ import logging
 import re
 from datetime import datetime, timezone
 from ipaddress import ip_address
-from pathlib import Path
 
-import maxminddb
-from aiohttp import web
+from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from redis.exceptions import RedisError
 
 from ..cache import redis
 from ..core import settings
 
-GEO_DB = Path("geoip/city.mmdb")
+GEO_TTL = 86400
 TTL = 30 * 86400
 logger = logging.getLogger(__name__)
 
@@ -24,6 +22,12 @@ def public_ip(request: web.Request) -> str | None:
     if settings.WEBAPP_TRUST_PROXY:
         # A single trusted proxy must overwrite XFF or append the real peer last.
         raw = request.headers.getall("X-Forwarded-For", [""])[-1].split(",")[-1].strip()
+    return normalize_ip(raw)
+
+
+def normalize_ip(raw: str | None) -> str | None:
+    if not raw or "%" in raw:
+        return None
     try:
         address = ip_address(raw)
     except ValueError:
@@ -48,22 +52,61 @@ def device_info(agent: str) -> str | None:
     return None
 
 
-def location(ip: str | None) -> str | None:
-    if not ip or not GEO_DB.is_file():
-        return None
+def geo_fields(data: dict) -> dict:
+    def label(source, name):
+        value = source.get(name) if isinstance(source, dict) else None
+        return value.strip()[:120] if isinstance(value, str) else None
+
+    parts = [label(data, key) for key in ("city", "region", "country")]
+    connection = data.get("connection")
+    result = {
+        "location": ", ".join(dict.fromkeys(filter(None, parts))),
+        "isp": label(connection, "isp"),
+        "organization": label(connection, "org"),
+        "ip_timezone": label(data.get("timezone"), "id"),
+    }
+    lat, lon = data.get("latitude"), data.get("longitude")
+    if all(type(n) in (float, int) and abs(n) <= limit for n, limit in ((lat, 90), (lon, 180))):
+        result["coordinates"] = f"{lat:.2f}, {lon:.2f}"
+    return {key: value for key, value in result.items() if value}
+
+
+async def fetch_geo(ip: str) -> dict:
+    async with ClientSession(timeout=ClientTimeout(total=2), trust_env=True) as session:
+        async with session.get(f"https://ipwho.is/{ip}", params={"lang": "ru"},
+                               allow_redirects=False) as response:
+            if response.status == 429:
+                await redis.set("webapp:geo:pause", "1", ex=60)
+            if response.status != 200:
+                return {}
+            data = await response.json()
+    if not isinstance(data, dict) or data.get("success") is not True or data.get("ip") != ip:
+        return {}
+    return geo_fields(data)
+
+
+async def location(raw: str | None) -> dict:
+    ip = normalize_ip(raw)
+    if not ip:
+        return {}
+    key = f"webapp:geo:{ip}"
     try:
-        with maxminddb.open_database(str(GEO_DB)) as reader:
-            record = reader.get(ip) or {}
-        parts = []
-        for field in ("city", "country"):
-            names = record.get(field, {}).get("names", {})
-            name = names.get("ru") or names.get("en")
-            if name:
-                parts.append(name)
-        return ", ".join(parts) or None
-    except (OSError, ValueError, maxminddb.InvalidDatabaseError):
-        logger.warning("Cannot read WebApp GeoIP database")
-        return None
+        async with asyncio.timeout(2.5):
+            cached = await redis.get(key)
+            if cached:
+                return json.loads(cached)
+            if await redis.exists("webapp:geo:pause"):
+                return {}
+            # Reserve the lookup briefly so simultaneous card opens share the quota.
+            if not await redis.set(key, "{}", ex=30, nx=True):
+                return {}
+            result = await fetch_geo(ip)
+            if result:
+                await redis.set(key, json.dumps(result), ex=GEO_TTL)
+            return result
+    except (ClientError, RedisError, TimeoutError, OSError, ValueError):
+        logger.warning("WebApp IP lookup unavailable")
+        return {}
 
 
 async def remember_visit(request: web.Request, uid: int) -> None:
@@ -92,5 +135,5 @@ async def last_visit(uid: int) -> web.Response:
         raise web.HTTPServiceUnavailable() from None
     visit = json.loads(raw) if raw else None
     if visit:
-        visit["location"] = await asyncio.to_thread(location, visit["ip"])
+        visit.update(await location(visit["ip"]))
     return web.json_response(visit, headers={"Cache-Control": "private, no-store"})

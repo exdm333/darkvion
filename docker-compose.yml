@@ -31,8 +31,6 @@ services:
     environment:
       REDIS_HOST: redis
       REDIS_PORT: 6379
-    volumes:
-      - ./geoip:/app/geoip:ro
     restart: unless-stopped
     ports: ["127.0.0.1:8080:8080"]
     depends_on:

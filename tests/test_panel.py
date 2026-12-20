@@ -347,3 +347,43 @@ class WebAppVisits(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await response.json())["device"], "Linux")
                 self.assertIn("no-store", response.headers["Cache-Control"])
                 read.assert_awaited_once_with("webapp:visit:43")
+
+    async def test_geo_cache(self):
+        from unittest.mock import AsyncMock
+        from app.panel.visits import geo_fields, location
+
+        result = geo_fields({
+            "city": "Москва", "region": "Москва", "country": "Россия",
+            "latitude": 55.7558, "longitude": 37.6173,
+            "connection": {"isp": "ISP", "org": "Company"}, "timezone": {"id": "Europe/Moscow"},
+        })
+        self.assertEqual(result["location"], "Москва, Россия")
+        self.assertEqual(result["coordinates"], "55.76, 37.62")
+        self.assertEqual(result["isp"], "ISP")
+        self.assertEqual(geo_fields({"connection": None, "latitude": 91, "longitude": 1}), {})
+        with patch("app.panel.visits.redis", new_callable=AsyncMock) as cache, \
+                patch("app.panel.visits.fetch_geo", return_value=result) as lookup:
+            cache.get.side_effect = [None, json.dumps(result)]
+            cache.exists.return_value = False
+            cache.set.return_value = True
+            for ip in (None, "127.0.0.1", "::1", "10.0.0.1", "invalid"):
+                self.assertEqual(await location(ip), {})
+            cache.get.assert_not_awaited()
+            self.assertEqual(await location("8.8.8.8"), result)
+            cache.set.assert_awaited_with("webapp:geo:8.8.8.8", json.dumps(result), ex=86400)
+            self.assertEqual(await location("8.8.8.8"), result)
+            lookup.assert_awaited_once_with("8.8.8.8")
+
+    async def test_geo_timeout_keeps_visit(self):
+        from unittest.mock import AsyncMock
+        from app.panel.visits import last_visit
+
+        visit = {"ip": "8.8.8.8", "device": "Android"}
+        with patch("app.panel.visits.redis", new_callable=AsyncMock) as cache, \
+                patch("app.panel.visits.fetch_geo", side_effect=TimeoutError), \
+                self.assertLogs("app.panel.visits", level="WARNING"):
+            cache.get.side_effect = [json.dumps(visit), None]
+            cache.exists.return_value = False
+            cache.set.return_value = True
+            response = await last_visit(43)
+            self.assertEqual(json.loads(response.text), visit)
