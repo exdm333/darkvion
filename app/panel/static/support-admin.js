@@ -54,7 +54,7 @@ function supportAdminRow(item) {
   profile.append(icon('arrow-up-right'));
   profile.setAttribute('aria-label','Найти пользователя по Telegram ID '+item.telegram_id);
   profile.onclick=()=>navigate('people',String(item.telegram_id));
-  const text=node('div',(latest.from_admin?'Вы: ':'')+latest.body,'support-ticket-text');
+  const text=node('div',(latest.from_admin?'Вы: ':'')+(latest.body||'Вложение'),'support-ticket-text');
   text.dir='auto';
   const actions=node('div','','line');
   const delivery={sent:'Уведомление отправлено',pending:'Уведомление в очереди',failed:'Уведомление не доставлено'};

@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Text, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..base import Base
@@ -40,3 +40,21 @@ class SupportReply(SupportDelivery, Base):
 
     ticket_id: Mapped[int] = mapped_column(ForeignKey("support_messages.id"))
     from_admin: Mapped[bool]
+
+
+class SupportAttachment(Base):
+    __tablename__ = "support_attachments"
+    __table_args__ = (
+        Index("ix_support_files_message", "ticket_id", "reply_id"),
+        Index("ix_support_files_sender", "sender_id", "created_at"),
+    )
+
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("support_messages.id"))
+    # A null reply belongs to the opening message.
+    reply_id: Mapped[int | None] = mapped_column(ForeignKey("support_replies.id"))
+    sender_id: Mapped[int | None] = mapped_column(BigInteger)
+    name: Mapped[str] = mapped_column(String(160))
+    mime: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int]
+    digest: Mapped[str] = mapped_column(String(64))
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)

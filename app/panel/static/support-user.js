@@ -24,6 +24,7 @@ async function supportFetch(path='',options={}) {
   const response=await fetch('/api/me/support'+path,{
     ...options,headers:{...appHeaders(),...(options.headers || {})}
   });
+  if (response.status===429 && await response.text()==='storage_limit') throw Error('storage_limit');
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
@@ -55,25 +56,28 @@ function renderSupport() {
   field.id='supportMessage';
   field.maxLength=2000;
   field.rows=4;
-  field.required=true;
   field.value=supportDraft;
   const send=button(ui.supportSend,null,'message-circle','open-settings support-submit');
   send.type='submit';
   field.disabled=supportSubmitting;
-  function updateCount() {
-    count.textContent=field.value.length+' / '+field.maxLength;
-    send.disabled=supportSubmitting || !field.value.trim();
-  }
-  updateCount();
   const feedback=node('div');
   feedback.setAttribute('role','status');
+  const picker=supportPicker(ui,feedback,()=>{supportKey=undefined;updateCount();});
+  picker.attach.append(ui.supportAttach);
+  picker.busy(supportSubmitting);
+  function updateCount() {
+    count.textContent=field.value.length+' / '+field.maxLength;
+    send.disabled=supportSubmitting || (!field.value.trim() && !picker.files.length);
+  }
+  updateCount();
   field.oninput=()=>{
     if (supportDraft.trim()!==field.value.trim()) supportKey=undefined;
     supportDraft=field.value;
     updateCount();
     feedback.textContent='';
   };
-  form.append(node('p',ui.supportIntro,'support-intro'),label,field,send,feedback);
+  form.append(node('p',ui.supportIntro,'support-intro'),label,field,picker.input,
+    picker.attach,node('small',ui.supportFormats+' · '+ui.supportMax,'ticket-hint'),picker.strip,send,feedback);
   const list=node('div','','support-list');
   const pageButton=button(ui.supportMore,null,null,'open-settings');
   pageButton.hidden=true;
@@ -97,7 +101,7 @@ function renderSupport() {
         const entry=node('button','','support-entry');
         entry.onclick=()=>openTicket(item.id);
         const last=item.latest||item;
-        const text=node('span',last.body,'support-preview');
+        const text=node('span',last.body||ui.supportMedia,'support-preview');
         text.dir='auto';
         const meta=node('small','#'+item.id+' · '+formatter.format(new Date(last.created_at)));
         const open=item.status==='open';
@@ -125,23 +129,26 @@ function renderSupport() {
   form.onsubmit=async event=>{
     event.preventDefault();
     const body=field.value.trim();
-    if (!body || supportSubmitting) return;
+    if ((!body && !picker.files.length) || supportSubmitting) return;
     supportKey ??= crypto.randomUUID();
     send.disabled=field.disabled=supportSubmitting=true;
     feedback.textContent='';
+    picker.busy(true);
     let sent=false;
     try {
-      const ticket=await supportFetch('',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({body,client_id:supportKey}),signal:AbortSignal.timeout(12000)});
+      const ticket=await supportFetch('',{method:'POST',...supportPayload(body,supportKey,picker.files),
+        signal:AbortSignal.timeout(picker.files.length?120000:12000)});
       sent=true;
       supportKey=undefined;
       supportDraft=field.value='';
+      picker.clear();
       feedback.textContent=ui.supportSent;
       if (root.contains(form)) openTicket(ticket.id);
     } catch (error) {
-      feedback.textContent=error.message==='429'?ui.supportQuota:
-        ['401','403','503'].includes(error.message)?problem(error.message):ui.supportError;
+      feedback.textContent=supportFileError(ui,error.message) || (error.message==='429'?ui.supportQuota:
+        ['401','403','503'].includes(error.message)?problem(error.message):ui.supportError);
     } finally {
+      picker.busy(false);
       field.disabled=supportSubmitting=false;
       updateCount();
       if (!root.contains(form) && !supportPage.hidden) {

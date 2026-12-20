@@ -4,10 +4,11 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
-from aiohttp import web
+from aiohttp import FormData, web
 from aiohttp.test_utils import TestClient, TestServer
 
 from app.database.models import SupportMessage, SupportReply, User
+from app.panel import support_files
 from app.panel.support import AUTH, MAX_ATTEMPTS, notify_one, setup_support
 
 
@@ -64,6 +65,89 @@ class SupportRoutes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((saved.telegram_id, saved.body), (200, "Вопрос"))
         self.assertNotIn("notification", await res.json())
 
+    def upload(self, *files):
+        form = FormData()
+        form.add_field("client_id", self.data["client_id"])
+        for data in files:
+            form.add_field("files", data, filename="../proof.exe", content_type="image/png")
+        return form
+
+    async def test_attachment_only_ticket_and_retry(self):
+        self.session.scalar.side_effect = [1, None, 0, 0]
+        self.session.add.side_effect = lambda row: setattr(row, "id", 17)
+        self.session.flush.side_effect = lambda: setattr(
+            self.session.add.call_args.args[0], "created_at", datetime.now(timezone.utc),
+        )
+        self.session.add_all.side_effect = lambda files: setattr(files[0], "id", 5)
+        path = "/api/me/support"
+        data = b"%PDF-1.4"
+        response = await self.client.post(path, headers={AUTH: "sender"}, data=self.upload(data))
+        self.assertEqual(response.status, 201)
+        item = await response.json()
+        self.assertEqual(item["body"], "")
+        self.assertEqual(item["files"], [{"id": 5, "mime": "application/pdf", "size": len(data), "name": "proof.pdf"}])
+        saved, = self.session.add_all.call_args.args[0]
+        self.assertEqual((saved.ticket_id, saved.reply_id, saved.sender_id, saved.data), (17, None, 200, data))
+        self.session.scalars.return_value.all.return_value = [saved]
+        for payload, expected in [(data, 200), (data+b"changed", 409)]:
+            self.session.scalar.side_effect = [1, ticket(body="")]
+            retry = await self.client.post(path, headers={AUTH: "sender"}, data=self.upload(payload))
+            self.assertEqual(retry.status, expected)
+        self.session.add_all.assert_called_once()
+
+    async def test_both_participants_can_reply_with_media(self):
+        def assign():
+            row = self.session.add.call_args.args[0]
+            row.id = 19
+            row.created_at = datetime.now(timezone.utc)
+
+        self.session.flush.side_effect = assign
+        for role, actor in [("admin", "owner"), ("me", "sender")]:
+            admin = role == "admin"
+            self.session.scalar.side_effect = [ticket(), None] if admin else [1, ticket(), None, 0, 0]
+            form = self.upload(b"OggS", b"GIF89a")
+            form.add_field("body", "Подпись")
+            res = await self.client.post(f"/api/{role}/support/17", headers={AUTH: actor}, data=form)
+            self.assertEqual(res.status, 201)
+            item = await res.json()
+            self.assertEqual((item["from_admin"], item["body"]), (admin, "Подпись"))
+            self.assertEqual([f["mime"] for f in item["files"]], ["audio/ogg", "image/gif"])
+            for file in self.session.add_all.call_args.args[0]:
+                self.assertEqual((file.ticket_id, file.reply_id, file.sender_id), (17, 19, None if admin else 200))
+
+    async def test_invalid_uploads_and_daily_quota(self):
+        path = "/api/me/support"
+        pdf = b"%PDF-1.4"
+        for files, expected in [([b""], 415), ([b"<svg/>"], 415), ([pdf]*6, 413)]:
+            res = await self.client.post(path, headers={AUTH: "sender"}, data=self.upload(*files))
+            self.assertEqual(res.status, expected)
+        with patch.object(support_files, "MAX_BYTES", len(pdf)):
+            res = await self.client.post(path, headers={AUTH: "sender"}, data=self.upload(pdf, pdf))
+            self.assertEqual(res.status, 413)
+        self.session.scalar.side_effect = [1, None, 0, support_files.DAILY_BYTES]
+        self.session.add.side_effect = lambda row: setattr(row, "created_at", datetime.now(timezone.utc))
+        res = await self.client.post(path, headers={AUTH: "sender"}, data=self.upload(pdf))
+        self.assertEqual(res.status, 429)
+        self.assertEqual(await res.text(), "storage_limit")
+        self.session.add_all.assert_not_called()
+
+    async def test_private_attachment_download(self):
+        user = "/api/me/support/17/files/5"
+        admin = "/api/admin/support/17/files/5"
+        self.assertEqual((await self.client.get(user)).status, 401)
+        self.assertEqual((await self.client.get(admin, headers={AUTH: "sender"})).status, 403)
+        self.session.scalar.return_value = None
+        self.assertEqual((await self.client.get(user, headers={AUTH: "sender"})).status, 404)
+        params = self.session.scalar.call_args.args[0].compile().params
+        self.assertEqual(set(params.values()), {17, 5, 200})
+        self.session.scalar.return_value = support_files.attachment("proof.pdf", b"%PDF-1.4")
+        for path, actor in [(admin, "owner"), (user, "sender")]:
+            res = await self.client.get(path, headers={AUTH: actor})
+            self.assertEqual(await res.read(), b"%PDF-1.4")
+            self.assertEqual(res.headers["Cache-Control"], "private, no-store")
+            self.assertEqual(res.headers["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(res.content_disposition.filename, "proof.pdf")
+
     async def test_repeated_request_does_not_insert_again(self):
         self.session.scalar.side_effect = [1, ticket()]
         res = await self.client.post("/api/me/support", headers={AUTH: "sender"}, json=self.data)
@@ -115,6 +199,9 @@ class SupportRoutes(unittest.IsolatedAsyncioTestCase):
             res = await self.client.post(path, headers={AUTH: actor}, json=self.data)
             self.assertEqual(res.status, 409)
             self.assertIn("FOR UPDATE", str(self.session.scalar.call_args.args[0]))
+            res = await self.client.post(path, headers={AUTH: actor}, data=self.upload(b"%PDF-1.4"))
+            self.assertEqual(res.status, 409)
+            self.session.add_all.assert_not_called()
             res = await self.client.get(path+"?after=0", headers={AUTH: actor})
             self.assertEqual((await res.json())["closed_at"], row.closed_at.isoformat())
         self.session.add.assert_not_called()

@@ -17,6 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..core import settings
 from ..database.models import SupportMessage, SupportReply, User
 from ..database.session import async_session
+from . import support_files
 from .localization import panel_fluent
 
 LOG = logging.getLogger(__name__)
@@ -60,9 +61,12 @@ async def json_object(request, keys):
 
 
 async def message_input(request):
-    data = await json_object(request, {"body", "client_id"})
-    body = data["body"]
-    if not isinstance(body, str) or not 1 <= len(body := body.strip()) <= MAX_BODY:
+    if request.content_type == "multipart/form-data":
+        data, files = await support_files.multipart_message(request)
+    else:
+        data, files = await json_object(request, {"body", "client_id"}), []
+    body = data.get("body", "")
+    if not isinstance(body, str) or len(body := body.strip()) > MAX_BODY or (not files and not body):
         raise web.HTTPBadRequest()
     if "\x00" in body:
         raise web.HTTPBadRequest()
@@ -71,7 +75,7 @@ async def message_input(request):
         client_id = UUID(data["client_id"])
     except (TypeError, ValueError, AttributeError):
         raise web.HTTPBadRequest() from None
-    return body, client_id
+    return body, client_id, files
 
 
 def ticket_id(request):
@@ -133,7 +137,7 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
 
     async def submit(request):
         uid = telegram_user_id(request.headers.get(AUTH, ""))
-        body, client_id = await message_input(request)
+        body, client_id, files = await message_input(request)
         async with async_session.begin() as session:
             # Serialize quota and idempotency checks for this sender across panel instances.
             await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())
@@ -144,7 +148,9 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
             if row is not None:
                 if row.body != body:
                     raise web.HTTPConflict()
-                return web.json_response(support_item(row), headers=PRIVATE)
+                item = support_item(row)
+                item["files"] = await support_files.repeated_files(session, row.id, None, files)
+                return web.json_response(item, headers=PRIVATE)
             count = await session.scalar(select(func.count()).select_from(SupportMessage).where(
                 SupportMessage.telegram_id == uid,
                 SupportMessage.created_at >= now() - timedelta(minutes=10),
@@ -155,6 +161,7 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
             session.add(row)
             await session.flush()
             item = support_item(row)
+            item["files"] = await support_files.save_files(session, row.id, None, uid, files)
         return web.json_response(item, status=201, headers=PRIVATE)
 
     async def admin_messages(request):
@@ -174,15 +181,26 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
         raw = request.headers.get(AUTH, "")
         if admin:
             authorize(raw)
+            uid = None
         else:
             uid = telegram_user_id(raw)
         item_id = ticket_id(request)
+        if "file" in request.match_info:
+            file_id = int(request.match_info["file"])
+            if not 0 < file_id <= 2147483647:
+                raise web.HTTPNotFound()
+            async with async_session() as session:
+                if not admin:
+                    await profile_user(session, uid)
+                return await support_files.download(session, item_id, file_id, uid)
         writing = request.method == "POST"
         if writing:
-            body, client_id = await message_input(request)
+            body, client_id, files = await message_input(request)
         async with async_session.begin() as session:
             query = select(SupportMessage).where(SupportMessage.id == item_id)
             if not admin:
+                if writing and files:
+                    await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())
                 await profile_user(session, uid)
                 query = query.where(SupportMessage.telegram_id == uid)
             # Closing and replying take the same row lock, including across panel replicas.
@@ -198,7 +216,9 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
                 if existing:
                     if existing.body != body:
                         raise web.HTTPConflict()
-                    return web.json_response(reply_item(existing), headers=PRIVATE)
+                    item = reply_item(existing)
+                    item["files"] = await support_files.repeated_files(session, item_id, existing.id, files)
+                    return web.json_response(item, headers=PRIVATE)
                 if not admin:
                     recent = await session.scalar(select(func.count()).select_from(SupportReply).where(
                         SupportReply.ticket_id == item_id, ~SupportReply.from_admin,
@@ -208,7 +228,9 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
                 reply = SupportReply(ticket_id=item_id, from_admin=admin, client_id=client_id, body=body)
                 session.add(reply)
                 await session.flush()
-                return web.json_response(reply_item(reply), status=201, headers=PRIVATE)
+                item = reply_item(reply)
+                item["files"] = await support_files.save_files(session, item_id, reply.id, uid, files)
+                return web.json_response(item, status=201, headers=PRIVATE)
 
             cursor = request.query.get("after", "0")
             if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 10 or int(cursor) > 2147483647:
@@ -225,6 +247,7 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
                 if admin:
                     user = await session.scalar(select(User).where(User.telegram_id == ticket.telegram_id))
                     result["ticket"].update(name=author_name(user), username=user.username if user else None)
+            await support_files.add_files(session, item_id, result)
             return web.json_response(result, headers=PRIVATE)
 
     async def close_ticket(request):
@@ -250,6 +273,7 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
         handler = partial(conversation, admin=role == "admin")
         app.router.add_get(path, handler)
         app.router.add_post(path, handler)
+        app.router.add_get(path + r"/files/{file:[0-9]{1,10}}", handler)
     app.router.add_patch("/api/admin/support" + suffix, close_ticket)
     if worker:
         app.cleanup_ctx.append(notification_context)

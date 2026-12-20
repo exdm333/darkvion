@@ -1,7 +1,10 @@
 // The same conversation is mounted in the Mini App and the owner panel.
 function supportChat(root,id,admin=false) {
   const words=admin?{
-    loading:'Загрузка…',supportOpen:'Открыто',supportClosed:'Закрыто',supportYou:'Вы',
+    supportAttach:'Прикрепить файлы',supportRemove:'Убрать файл',supportFormats:'Фото, видео, аудио или PDF',
+    supportMax:'До 5 файлов, всего до 20 МБ',supportInvalid:'Неподдерживаемый формат файла.',
+    supportUploading:'Отправляем файлы…',saveFile:'Скачать файл',loadFile:'Открыть вложение',
+    close:'Закрыть',fileError:'Ошибка загрузки. Повторить',loading:'Загрузка…',supportOpen:'Открыто',supportClosed:'Закрыто',supportYou:'Вы',
     supportReply:'Написать ответ',supportSendReply:'Отправить',supportReadOnly:'Обращение закрыто. Доступно только чтение.',
     supportSync:'Не удалось обновить чат. Повторяем подключение…',
     supportMissing:'Обращение недоступно.',supportAuth:'Откройте панель заново через Telegram.',
@@ -35,7 +38,8 @@ function supportChat(root,id,admin=false) {
   send.append(icon('send'));
   send.disabled=true;
   composer.hidden=true;
-  composer.append(field,send);
+  const picker=supportPicker(words,status,()=>field.oninput());
+  composer.append(picker.input,picker.strip,picker.attach,field,send);
   const closed=node('div',words.supportReadOnly,'ticket-closed');
   closed.hidden=true;
   closed.prepend(icon('check'));
@@ -44,12 +48,17 @@ function supportChat(root,id,admin=false) {
 
   let cursor=0, started=false, finished=false, loading=false, again=false, timer, key;
   let peer=words.supportTitle;
+  const auth=admin?headers:appHeaders();
+  const media=supportViewer(log,url,auth,signal,words);
   async function api(path='',method='GET',data) {
+    const payload=method==='POST'?supportPayload(data.body,data.client_id,picker.files):
+      {headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
+    const timeout=payload.body instanceof FormData?120000:15000;
     const response=await fetch(url+path,{
-      method,signal:AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(15000)]):signal,
-      headers:{...(admin?headers:appHeaders()),'Content-Type':'application/json'},
-      body:data?JSON.stringify(data):undefined
+      method,signal:AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):signal,
+      headers:{...auth,...payload.headers},body:payload.body
     });
+    if (response.status===429 && await response.text()==='storage_limit') throw Error('storage_limit');
     if (!response.ok) throw Error(String(response.status));
     return response.json();
   }
@@ -57,6 +66,7 @@ function supportChat(root,id,admin=false) {
   function bubble(message) {
     const mine=!!message.from_admin===admin;
     const box=node('div','','ticket-bubble'+(mine?' mine':''));
+    if (message.files) box.append(...message.files.map(media));
     const body=node('div',message.body);
     body.dir='auto';
     box.append(body,node('small',(mine?words.supportYou:peer)+' · '+date.format(new Date(message.created_at))));
@@ -161,7 +171,7 @@ function supportChat(root,id,admin=false) {
   }
   field.oninput=()=>{
     key=undefined;
-    send.disabled=!field.value.trim();
+    send.disabled=!field.value.trim() && !picker.files.length;
     field.style.height='auto';
     field.style.height=field.scrollHeight+'px';
   };
@@ -174,25 +184,28 @@ function supportChat(root,id,admin=false) {
   composer.onsubmit=async event=>{
     event.preventDefault();
     const body=field.value.trim();
-    if (!body || send.disabled || finished) return;
+    if ((!body && !picker.files.length) || send.disabled || finished) return;
     send.disabled=field.readOnly=true;
     close.disabled=true;
     key ??= crypto.randomUUID();
     status.textContent='';
+    picker.busy(true);
     try {
       await api('','POST',{body,client_id:key});
       field.value='';
-      field.oninput();
+      picker.clear();
       log.scrollTop=log.scrollHeight;
       read();
     } catch (error) {
       if (!signal.aborted) {
         if (error.message==='409') read();
-        else status.textContent=error.message==='429'?words.supportLimit:words.supportFailed;
+        else status.textContent=supportFileError(words,error.message) ||
+          (error.message==='429'?words.supportLimit:words.supportFailed);
       }
     } finally {
+      picker.busy(false);
       field.readOnly=close.disabled=false;
-      send.disabled=!field.value.trim();
+      send.disabled=!field.value.trim() && !picker.files.length;
     }
   };
   document.addEventListener('visibilitychange',()=>{

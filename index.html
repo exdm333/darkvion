@@ -379,6 +379,8 @@ curl.exe -I http://127.0.0.1:8080/app</code></pre></figure>
 <tr><td>PATCH /api/me</td><td>language_code ru/en, notify_on_delete и notify_on_edit как boolean, command_prefix как один видимый символ или null для сброса.</td></tr>
 <tr><td>GET и POST /api/me/support</td><td>Список своих обращений или создание чата. POST принимает body и client_id (UUID). Для повторной отправки того же сообщения используй тот же UUID.</td></tr>
 <tr><td>GET и POST /api/me/support/{id}</td><td>История или новое сообщение в своём чате. GET с after возвращает ответы после указанного ID. При more=true продолжи с последнего ID.</td></tr>
+<tr><td>Вложения в чате</td><td>Для первого сообщения и ответов с файлами отправляй FormData с client_id, необязательным body и повторяющимся полем files. Лимит на сообщение составляет 5 файлов и 20 МБ суммарно. Пользователю доступно 100 МБ за 24 часа. Повторять запрос с тем же client_id можно только с прежним текстом и файлами.</td></tr>
+<tr><td>GET /api/me/support/{id}/files/{file_id}</td><td>История возвращает в files только данные о файлах. Загружай содержимое с заголовком X-Telegram-Init-Data. В админке используй /api/admin/support/{id}/files/{file_id}. После закрытия чата оба пути остаются доступны его участникам.</td></tr>
 <tr><td>/api/admin/support</td><td>Только для владельца. GET со status=open, closed или all. По пути /{id} можно читать чат и отправлять ответы. PATCH с {"status":"closed"} навсегда закрывает запись для обоих участников.</td></tr>
 <tr><td>GET /api/me/avatar</td><td>Собственное фото JPEG либо 204. Заголовок авторизации нужен и для картинок.</td></tr>
 <tr><td>GET /api/me/premium</td><td>Оплаченные действующие и будущие периоды plan, start, end. При отсутствии вернётся [].</td></tr>
@@ -523,6 +525,7 @@ flag-words-desc = Считать слова</code></pre></figure>
 <tr><th>Таблица</th><th>Что в ней лежит</th></tr>
 </thead><tbody>
 <tr><td>users</td><td>id — внутренний ключ. telegram_id — уникальный ID Telegram. Имя, язык, role, настройки уведомлений, command_prefix, is_blocked, last_activity.</td></tr>
+<tr><td>support_attachments</td><td>Миграция 0497a20c56df хранит вложения в PostgreSQL. Пустой reply_id означает первое сообщение. Проверка форматов и лимитов находится в app/panel/support_files.py, выбор файлов и просмотр в app/panel/static/support-media.js.</td></tr>
 <tr><td>support_messages и support_replies</td><td>Первое сообщение и статус обращения хранятся в support_messages. Миграция 91d493fd4a71 добавляет ответы. Уведомления и API находятся в app/panel/support.py. Обе страницы используют support-chat.js и support-chat.css.</td></tr>
 <tr><td>automation</td><td>Миграция 57bd1da9fc12. Последнее состояние автоматизации для каждой пары пользователя и бота. Время подключения приходит от Telegram, отключение фиксируется при получении события. До первого события в карточке будет «Нет данных».</td></tr>
 <tr><td>notifications</td><td>Миграция 2bde35f818ff создаёт журнал. Миграция 23cad8b6a51e связывает новые правки одного сообщения с одной карточкой и оповещением в Telegram. В таблице хранятся события, версии сообщений и сохранённые фото и видео до 20 МБ. Автоочистки нет. В профиле открой «Уведомления». Файл интерфейса — app/panel/static/inbox.js, запросы к /api/me/notifications обрабатывает app/panel/notifications.py.</td></tr>
