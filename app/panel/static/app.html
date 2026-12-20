@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=25">
+  <link rel="stylesheet" href="/static/app.css?v=26">
   <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/mirror.js?v=1"></script>
@@ -14,7 +14,8 @@
   <script defer src="/static/premium.js?v=6"></script>
   <script defer src="/static/guide.js?v=3"></script>
   <script defer src="/static/inbox.js?v=6"></script>
-  <script defer src="/static/app.js?v=22"></script>
+  <script defer src="/static/support-user.js?v=1"></script>
+  <script defer src="/static/app.js?v=23"></script>
 </head>
 <body>
   <div id="splash" role="status">
@@ -137,6 +138,13 @@
       <button id="refreshInbox"><svg data-icon="refresh-cw"></svg></button>
     </div>
     <div id="events" aria-live="polite"></div>
+  </article>
+  <article id="supportPage" hidden aria-labelledby="supportTitle">
+    <div class="page-head">
+      <button id="leaveSupport"><svg data-icon="arrow-left"></svg></button>
+      <h2 id="supportTitle"></h2>
+    </div>
+    <div id="supportContent"></div>
   </article>
   <article id="subscriptions" hidden aria-labelledby="subscriptionsTitle">
     <div class="page-head">
