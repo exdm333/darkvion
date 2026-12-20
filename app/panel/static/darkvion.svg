@@ -1,8 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 44">
-  <defs>
-    <linearGradient id="red" x1="0" x2=".85" y1="0" y2="1">
-      <stop stop-color="#ff5466"/><stop offset="1" stop-color="#e81132"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#red)" fill-rule="evenodd" d="M18 1.5Q20 .5 22 1.5C26 3.6 31 5.3 36.3 6.4Q39 7 39 10v7C39 29 32 37 21.7 42.2Q20 43 18.3 42.2C8 37 1 29 1 17v-7q0-3 2.7-3.6C9 5.3 14 3.6 18 1.5ZM10 10v5.7l8.4.1c8.3 0 8.3 10.1 0 10.1h-2.7v-6.5H10v12.1h8.7c15.6 0 15.6-21.5 0-21.5Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="450" viewBox="0 0 1000 450" role="img" aria-labelledby="title">
+  <title id="title">Darkvion</title>
+  <g fill="#FF303E" fill-rule="evenodd">
+    <path id="eye" d="
+      M 0 72
+      C 128 24 316 0 500 0
+      S 872 24 1000 72
+      C 922 77 877 95 826 154
+      C 738 255.8 654 350 500 350
+      S 262 255.8 174 154
+      C 123 95 78 77 0 72 Z
+      M 180 98
+      Q 253.5 107 327 112
+      A 176 176 0 0 0 673 112
+      Q 746.5 107 820 98
+      C 753 225 639 300 500 300
+      S 247 225 180 98 Z
+      M 573.23 116.55
+      L 625.22 114.58
+      A 130 130 0 0 1 574.56 186.13
+      A 24 24 0 0 1 547.03 146.81
+      A 82 82 0 0 0 573.23 116.55 Z"/>
+    <path id="crease" d="
+      M 230 314
+      C 317 369 406 399 500 399
+      S 683 369 770 314
+      C 705 395 607 450 500 450
+      S 295 395 230 314 Z"/>
+  </g>
 </svg>
