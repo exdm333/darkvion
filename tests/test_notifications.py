@@ -5,11 +5,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiohttp.test_utils import TestClient, TestServer
 from aiohttp import web
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Message
 
 from app.database.models import Message as StoredMessage, Notification
 from app.database.repositories import MessageRepository
 from app.handlers.bc_events.edited_messages import cmd_edited_messages
+from app.handlers.bc_events.notifications import publish_edit
 from app.handlers.bc_events.deleted_messages import cmd_deleted_messages
 from app.panel.notifications import public_event, setup_notifications
 
@@ -40,9 +42,9 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         args = (bot, users, repo, lambda key, **values: key + values.get('count', ''))
         with patch('app.handlers.bc_events.edited_messages.get_bc_owner', owner), \
                 patch('app.handlers.bc_events.deleted_messages.get_bc_owner', owner):
-            for text in ['first', 'first', 'second']:
+            for index, text in enumerate(['first', 'first', 'second']):
                 message = Message.model_validate(dict(
-                    message_id=15, date=12345, business_connection_id='conn', text=text,
+                    message_id=15, date=12345, edit_date=12346 + index, business_connection_id='conn', text=text,
                     chat={'id': 200, 'type': 'private'},
                     from_user={'id': 200, 'first_name': 'Test', 'is_bot': False}
                 ))
@@ -54,6 +56,8 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         repo.incoming.assert_awaited_with(100, 200, [15])
         self.assertEqual([[v['text'] for v in event.versions] for event in events],
                          [['original', 'first', 'second'], ['second']])
+        self.assertEqual(events[0].versions[1]['edited_at'], '1970-01-01T03:25:46+00:00')
+        self.assertEqual(events[0].versions[2]['edited_at'], '1970-01-01T03:25:48+00:00')
         self.assertEqual(events[0].edited_message_id, stored.id)
         self.assertEqual(bot.send_message.await_count, 2)
         bot.edit_message_text.assert_awaited_once()
@@ -67,6 +71,38 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('second', delivery['text'])
         self.assertEqual(delivery['reply_markup'].inline_keyboard[0][0].web_app.url,
                          'https://test.example/app?view=notifications%2F2')
+
+    async def test_fast_edit_waits_for_original(self):
+        stored = StoredMessage(id=101, content_type='text', message_text='original', message_data={})
+        repo = MessageRepository(MagicMock(scalar=AsyncMock(return_value=None)))
+        repo.incoming = AsyncMock(side_effect=[[], [stored]])
+        users = AsyncMock()
+        users.get_user.return_value = SimpleNamespace(notify_on_edit=True, is_blocked=False)
+        message = Message.model_validate(dict(
+            message_id=15, date=12345, business_connection_id='conn', text='new',
+            chat={'id': 200, 'type': 'private'},
+            from_user={'id': 200, 'first_name': 'Test', 'is_bot': False}
+        ))
+        with patch('app.handlers.bc_events.edited_messages.get_bc_owner', return_value={'id': 100}), \
+                patch('app.handlers.bc_events.edited_messages.publish_edit') as deliver:
+            await cmd_edited_messages(message, AsyncMock(), users, repo, MagicMock())
+            deliver.assert_awaited_once()
+            self.assertEqual([v['text'] for v in deliver.await_args.args[-1].versions], ['original', 'new'])
+
+    async def test_replaces_only_deleted_notice(self):
+        bot = AsyncMock()
+        session = AsyncMock()
+        history = Notification(id=4, telegram_id=100, notice_id=81, versions=[{}, {}, {}])
+        bot.send_message.return_value.message_id = 82
+        bot.edit_message_text.side_effect = [
+            TelegramBadRequest(method=MagicMock(), message='Bad Request: message to edit not found'),
+            TelegramBadRequest(method=MagicMock(), message='Bad Request: message is not modified'),
+        ]
+        for _ in range(2):
+            await publish_edit(session, bot, lambda key, **values: key, history)
+        bot.send_message.assert_awaited_once()
+        self.assertEqual(history.notice_id, 82)
+        self.assertEqual(bot.edit_message_text.await_args.kwargs['message_id'], 82)
 
     def test_metadata_hides_telegram_file_ids(self):
         event = Notification(id=1, telegram_id=100, sender={}, kind='deleted', created_at=datetime.now(timezone.utc),

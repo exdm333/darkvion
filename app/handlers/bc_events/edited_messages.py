@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -27,6 +28,12 @@ async def cmd_edited_messages(
     if not user or user.is_blocked:
         return
     matches = await message_repo.incoming(uid, event.chat.id, [event.message_id])
+    # Polling can dispatch the edit before the original INSERT commits.
+    for delay in (0.05, 0.15, 0.3):
+        if matches:
+            break
+        await asyncio.sleep(delay)
+        matches = await message_repo.incoming(uid, event.chat.id, [event.message_id])
     if not matches:
         return
     message = matches[0]
@@ -46,7 +53,10 @@ async def cmd_edited_messages(
     history = await session.scalar(select(Notification).where(
         Notification.telegram_id == uid, Notification.edited_message_id == message.id
     ).options(undefer(Notification.versions)))
-    after['edited_at'] = (event.edit_date or datetime.now(timezone.utc)).isoformat()
+    edited_at = event.edit_date
+    if isinstance(edited_at, int):
+        edited_at = datetime.fromtimestamp(edited_at, timezone.utc)
+    after['edited_at'] = (edited_at or datetime.now(timezone.utc)).isoformat()
     if history is None:
         history = Notification(
             telegram_id=uid, kind='edited', edited_message_id=message.id,

@@ -3,7 +3,7 @@ import logging
 from weakref import WeakValueDictionary
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram_i18n import I18nContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,15 +57,20 @@ async def publish_edit(
             markup = app_button(i18n('app-view'), f'notifications/{history.id}')
         text = i18n('app-edited') if count == 1 else i18n('app-edit-count', count=str(count))
         try:
-            if history.notice_id is None:
-                sent = await bot.send_message(
-                    chat_id=history.telegram_id, text=text, reply_markup=markup
-                )
-                history.notice_id = sent.message_id
-                await session.commit()
-            else:
-                await bot.edit_message_text(
-                    chat_id=history.telegram_id, message_id=history.notice_id, text=text, reply_markup=markup
-                )
+            if history.notice_id is not None:
+                try:
+                    await bot.edit_message_text(
+                        chat_id=history.telegram_id, message_id=history.notice_id, text=text, reply_markup=markup
+                    )
+                    return
+                except TelegramBadRequest as exc:
+                    # Only replace a deleted notice. Other failures must not create duplicates.
+                    if 'message to edit not found' not in exc.message.lower():
+                        raise
+            sent = await bot.send_message(
+                chat_id=history.telegram_id, text=text, reply_markup=markup
+            )
+            history.notice_id = sent.message_id
+            await session.commit()
         except TelegramAPIError:
             logger.warning('Could not update edit notification %s', history.id)
