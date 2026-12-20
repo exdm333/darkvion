@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import re
+import unicodedata
 
 from .flag import Flag
 
@@ -8,7 +9,7 @@ DEFAULT_PREFIXES = ('.', '!')
 
 
 def valid_prefix(value: object) -> bool:
-    return isinstance(value, str) and len(value) == 1 and value.isprintable() and not value.isspace()
+    return isinstance(value, str) and len(value) == 1 and unicodedata.category(value)[0] in ('P', 'S')
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,7 @@ class UnknownFlagError(ValueError):
 
 class CommandParser:
     def parse(self, text: str, prefix: str | None) -> ParsedCommand | None:
-        prefixes = (prefix,) if prefix else DEFAULT_PREFIXES
+        prefixes = (prefix,) if valid_prefix(prefix) else DEFAULT_PREFIXES
         if not text or text[0] not in prefixes:
             return None
         match = re.fullmatch(r'([a-zA-Z][a-zA-Z0-9_]{0,31})(?:\s+(.*))?', text[1:], re.S)

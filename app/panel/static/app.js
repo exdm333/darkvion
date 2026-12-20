@@ -11,7 +11,6 @@ let ui=messages[en?'en':'ru'];
 const profileTitle = () => ui.profile;
 const helpTitle = () => ui.help;
 const aboutTitle = () => ui.about;
-const privacy = () => ui.privacy;
 
 function node(tag,text='',cls='') {
   const item=document.createElement(tag);
@@ -109,7 +108,7 @@ function sheet(title,...items) {
 
 function about() {
   sheet(aboutTitle(),node('p',ui.aboutText),
-    node('p',privacy()),button(ui.connectHelp,()=>go(1),'link-2'));
+    button(ui.connectHelp,()=>go(1),'link-2'));
 }
 
 function help() {
@@ -120,6 +119,7 @@ function help() {
     button(ui.pinChat,()=>go(2),'pin'),
     button(profileTitle(),()=>{modal.close();profile();},'user-round'),
     button(aboutTitle(),about,'info'),
+    button(ui.privacyTitle,()=>sheet(ui.privacyTitle,node('p',ui.privacy)),'shield-check'),
     node('p',ui.reopen,'fine'));
 }
 
@@ -171,17 +171,20 @@ function commandSettings() {
   input.autocomplete='off';
   input.placeholder='. / !';
   input.value=me.command_prefix || '';
-  input.oninput=()=>{
-    input.value=Array.from(input.value)[0] || '';
-    update();
-  };
+  input.oninput=update;
   const submit=node('button',ui.save);
   const reset=button(ui.reset,()=>save('command_prefix',null),null,'');
   reset.type='button';
   reset.hidden=!me.command_prefix;
   const example=node('p','','fine');
   function update() {
-    submit.disabled=input.value===(me.command_prefix || '') || /[\s\p{C}]/u.test(input.value);
+    const invalid=input.value!=='' && !/^[\p{P}\p{S}]$/u.test(input.value);
+    input.setAttribute('aria-invalid',String(invalid));
+    submit.disabled=invalid || input.value===(me.command_prefix || '');
+    if (invalid) {
+      example.textContent=ui.prefixInvalid;
+      return;
+    }
     const prefix=input.value || '.';
     example.textContent=prefix+'calc 2+2 · '+prefix+'help -tb';
   }
@@ -326,8 +329,7 @@ function connectionGuide() {
     row('copy',ui.copyBot),
     row('settings',ui.editTelegram),
     row('link-2',ui.automation),
-    row('messages-square',ui.chooseChats),
-    node('p',privacy(),'fine')
+    row('messages-square',ui.chooseChats)
   ];
   sheet(ui.connectHelp,...items);
 }

@@ -450,7 +450,8 @@ async def user_summary(request: web.Request) -> web.Response:
             plans.append({"name": payment.plan, "active": payment.starts_at <= now,
                           "start": payment.starts_at.isoformat(), "end": payment.ends_at.isoformat()})
     return web.json_response({
-        "id": user.id, "prefix": user.command_prefix, "modes": user.text_modes,
+        "id": user.id, "prefix": user.command_prefix if valid_prefix(user.command_prefix) else None,
+        "modes": user.text_modes,
         "peers": messages.peers, "sent": messages.sent, "received": messages.received,
         "first": messages.first_at.isoformat() if messages.first_at else None,
         "last": messages.last_at.isoformat() if messages.last_at else None,
@@ -499,6 +500,8 @@ async def my_profile(request: web.Request) -> web.Response:
             "telegram_id", "first_name", "last_name", "username", "language_code",
             "notify_on_delete", "notify_on_edit", "command_prefix",
         )}
+        if not valid_prefix(result["command_prefix"]):
+            result["command_prefix"] = None
         result["created_at"] = user.created_at.isoformat()
         result["last_activity"] = user.last_activity.isoformat()
         if request.method == "GET":

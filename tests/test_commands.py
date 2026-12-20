@@ -28,10 +28,17 @@ class CalculatorTests(unittest.TestCase):
                 calculate(expression)
 
     def test_prefix(self):
-        for value in ('!', '.', '#', '⚡'):
+        for value in ('!', '.', '#', '⚡', '_', '$', '+'):
             self.assertTrue(valid_prefix(value))
-        for value in ('', ' ', '!!', '\n', 1):
+        for value in ('', ' ', '!!', '\n', 1, 'a', 'Я', '字', '3', '٢', 'Ⅳ', '\u0301', '\u200b'):
             self.assertFalse(valid_prefix(value))
+
+    def test_legacy_prefix_uses_defaults(self):
+        parser = build_command_registry().parser
+        for old in ('a', 'Я', '1'):
+            self.assertIsNone(parser.parse(old+'help', old))
+            for default in ('.', '!'):
+                self.assertEqual(parser.parse(default+'help', old).name, 'help')
 
 
 class BusinessCommands(unittest.IsolatedAsyncioTestCase):

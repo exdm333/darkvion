@@ -1,6 +1,7 @@
 web-profile = Profile
 web-help = Help
 web-about = About
+web-privacyTitle = Privacy
 web-privacy = The bot stores messages from selected chats. The service owner can read them in the dashboard. Connect chats with the participants’ consent. The owner can view your last WebApp login time, IP, approximate IP location, time zone, OS, display and touch support, language, theme, Telegram client, WebApp API version, Premium status and bot permissions for up to 30 days. When the owner views your profile, your public IP is sent to ipwho.is to estimate your city, coordinates and provider. Results are cached for 24 hours.
 web-copied = Copied
 web-manual = Copy manually
@@ -18,7 +19,8 @@ web-prefixSaved = Prefix saved
 web-prefix = Command prefix
 web-save = Save
 web-reset = Reset
-web-prefixHint = One character. Defaults are . and !. With -tb only the result goes to the bot chat. The bot will try to delete the original command.
+web-prefixInvalid = Enter one special character, such as # or !
+web-prefixHint = One special character. Letters and numbers are not allowed. Defaults are . and !. With -tb only the result goes to the bot chat. The bot will try to delete the original command.
 web-settings = Settings
 web-back = Back
 web-loading = Loading…

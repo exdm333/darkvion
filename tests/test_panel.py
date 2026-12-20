@@ -208,7 +208,8 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await client.patch("/api/me", headers=headers)).status, 401)
             headers = {"X-Telegram-Init-Data": signed(43)}
             for payload in ({"role": "admin"}, {"telegram_id": 42}, {"is_blocked": False},
-                            {"command_prefix": ".."}, {"command_prefix": " "}, {"language_code": "other"}, {"notify_on_edit": 1}, {}):
+                            {"command_prefix": ".."}, {"command_prefix": " "},
+                            {"command_prefix": "Я"}, {"command_prefix": "1"}, {"language_code": "other"}, {"notify_on_edit": 1}, {}):
                 self.assertEqual((await client.patch("/api/me", headers=headers, json=payload)).status, 400)
 
     async def test_registration_required_for_signed_visitor(self, settings):
