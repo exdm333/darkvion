@@ -252,3 +252,5 @@ web-guideSupport = Contact the administrator about a payment
 web-inboxQuiet = No notifications yet
 web-guideEdited = After editing
 web-guideStatus = The other person sees
+web-paymentOff = Subscription purchases are currently unavailable.
+web-priceChanged = Payment options have changed. Reload the page and check the price.

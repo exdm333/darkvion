@@ -18,6 +18,7 @@ from ..premium import PLANS
 from ..cache import redis
 from .visits import last_visit, remember_visit
 from .billing import setup_billing
+from .broadcast import setup_broadcast
 from .notifications import setup_notifications
 from .localization import web_messages
 from .messages import LABELS, describe, download_file
@@ -547,7 +548,8 @@ def create_app() -> web.Application:
     app[AVATARS] = AvatarCache()
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
     app[IDENTITY] = BotIdentity()
-    setup_billing(app, telegram_user_id, profile_user, IDENTITY)
+    setup_billing(app, telegram_user_id, profile_user, IDENTITY, authorize)
+    setup_broadcast(app, authorize)
     setup_notifications(app, telegram_user_id, profile_user, avatar_response)
     app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)

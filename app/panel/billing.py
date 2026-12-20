@@ -12,6 +12,7 @@ from ..database.session import async_session
 from ..premium import PLANS, find_order, order, subscriptions
 from ..services.crypto_bot_pay import crypto_invoice, crypto_webhook
 from ..services.telegram_stars_pay import stars_invoice
+from ..services.payment_methods import PROVIDERS, get_method, save_method
 
 
 def login_id(data: dict) -> int:
@@ -38,7 +39,28 @@ async def report(session, uid: int, plan: str) -> dict:
     return result
 
 
-def setup_billing(app, telegram_user_id, profile_user, identity):
+def setup_billing(app, telegram_user_id, profile_user, identity, authorize):
+    async def manage(request):
+        authorize(request.headers.get("X-Telegram-Init-Data", ""))
+        async with async_session.begin() as session:
+            if request.method == "PUT":
+                try:
+                    data = await request.json()
+                    if not isinstance(data, dict) or data.keys() != PROVIDERS.keys():
+                        raise ValueError
+                    for provider in PROVIDERS:
+                        await save_method(session, provider, data[provider])
+                except ValueError:
+                    raise web.HTTPBadRequest() from None
+            options = {key: await get_method(session, key) for key in PROVIDERS}
+        return web.json_response({"methods": options, "crypto_ready": bool(settings.CRYPTO_PAY_TOKEN)},
+                                 headers={"Cache-Control": "no-store"})
+
+    async def stars(request):
+        async with async_session() as session:
+            method = await get_method(session, "stars")
+        return web.json_response(method, headers={"Cache-Control": "no-store"})
+
     async def premium(request):
         uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
         async with async_session() as session:
@@ -70,6 +92,10 @@ def setup_billing(app, telegram_user_id, profile_user, identity):
         payment = order(uid, plan, "USDT" if crypto else "XTR")
         async with async_session.begin() as session:
             await profile_user(session, uid)
+            method = await get_method(session, "usdt" if crypto else "stars")
+            payment.amount = method["prices"][plan]
+            if not method["enabled"] or request.headers.get("X-Expected-Amount") != str(payment.amount):
+                raise web.HTTPConflict()
             # Bound unpaid invoice creation per signed-in account across providers.
             await session.scalar(select(User.id).where(User.telegram_id == uid).with_for_update())
             recent = await session.scalar(select(func.count()).select_from(Payment).where(
@@ -91,10 +117,20 @@ def setup_billing(app, telegram_user_id, profile_user, identity):
     async def store(request):
         if not settings.CRYPTO_PAY_TOKEN:
             raise web.HTTPNotFound()
+        async with async_session() as session:
+            method = await get_method(session, "usdt")
+        if not method["enabled"]:
+            raise web.HTTPNotFound()
         username = await request.app[identity].get()
         if not username:
             raise web.HTTPServiceUnavailable()
-        return web.json_response({"username": username, "plans": PLANS})
+        plans = {name: {"usdt": method["prices"][name]} for name in PLANS}
+        return web.json_response({"username": username, "plans": plans, "method": method},
+                                 headers={"Cache-Control": "no-store"})
+
+    app.router.add_get("/api/payment-methods", manage)
+    app.router.add_put("/api/payment-methods", manage)
+    app.router.add_get("/api/stars", stars)
 
     app.router.add_get("/api/me/premium", premium)
     app.router.add_get("/api/me/premium/report", premium)

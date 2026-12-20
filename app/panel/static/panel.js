@@ -1048,6 +1048,8 @@ async function load(append=false) {
   const overview=tab==='home' || tab==='analytics';
   $('#settings').hidden = tab!=='display';
   $('#project').hidden = tab!=='settings';
+  $('#broadcast').hidden=tab!=='broadcast';
+  $('#payments').hidden=tab!=='payments';
   $('#calendar').hidden = !overview;
   $('#clearDate').hidden = !dateField.value;
   const selectedDate=dateField.value;
@@ -1064,6 +1066,7 @@ async function load(append=false) {
   $('#subtitle').textContent = {
     home:'Аудитория и активность Telegram-бота',analytics:'Типы входящих и отчёт по интервалам',
     people:'Профили, роли и уведомления',team:'Владелец и администраторы бота',
+    broadcast:'Сообщения пользователям Telegram',payments:'Оплата подписок Darkvion Premium',
     settings:'Управление работой бота',display:'Внешний вид панели на этом устройстве'
   }[tab];
   $('h1').textContent = labels[tab];
@@ -1080,6 +1083,8 @@ async function load(append=false) {
     list.replaceChildren();
   }
   try {
+    if (tab==='broadcast') await loadBroadcast(signal);
+    if (tab==='payments') await loadPayments(signal);
     if (tab==='display') { statusText.textContent=''; return; }
     if (tab==='settings') {
       $('#maintenance').disabled=true;

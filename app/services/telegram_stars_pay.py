@@ -6,6 +6,7 @@ from aiogram_i18n import I18nContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .payment_methods import get_method
 from ..core import settings
 from ..database.models import Payment, User, Setting
 from ..premium import activate, find_order, matches
@@ -27,6 +28,7 @@ async def checkout(query: PreCheckoutQuery, session: AsyncSession, i18n: I18nCon
     now = datetime.now(timezone.utc)
     if (query.currency != "XTR" or not matches(payment, uid, query.currency, query.total_amount)
             or payment.reserved_at or now - payment.created_at > timedelta(minutes=15)
+            or not (await get_method(session, "stars"))["enabled"]
             or (uid != settings.OWNER_ID and (
                 await session.scalar(select(User.is_blocked).where(User.telegram_id == uid))
                 or await session.scalar(select(Setting.maintenance_mode).limit(1))))):

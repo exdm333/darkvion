@@ -1,5 +1,23 @@
 const plans=JSON.parse(document.getElementById('plans').textContent);
-let periods=[], paying=false;
+let periods=[], paying=false, starsMethod;
+
+async function refreshPrices() {
+  try {
+    const response=await fetch('/api/stars',{cache:'no-store'});
+    if (!response.ok) throw Error();
+    const method=await response.json();
+    for (const [name,plan] of Object.entries(plans)) {
+      plan.stars=method.prices[name];
+      plan.rub=method.rub[name];
+    }
+    starsMethod=method;
+  } catch {
+    starsMethod={enabled:false};
+  }
+  if (step===3 && !main.hidden) render();
+}
+
+document.addEventListener('DOMContentLoaded',refreshPrices);
 
 function activePlan() {
   return periods.find(p=>Date.parse(p.start)<=Date.now() && Date.parse(p.end)>Date.now());
@@ -11,7 +29,9 @@ function dateLabel(date) {
 
 async function premiumRequest(path='',method='GET') {
   if (!tg?.initData) throw new Error('401');
-  const response=await fetch('/api/me/premium'+path,{method,headers:{'X-Telegram-Init-Data':tg.initData}});
+  const headers={'X-Telegram-Init-Data':tg.initData};
+  if (method==='POST') headers['X-Expected-Amount']=String(plans[path.slice(1)].stars);
+  const response=await fetch('/api/me/premium'+path,{method,headers});
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
@@ -63,10 +83,12 @@ function showPlans(content) {
     }
     const choose=button((active?.plan===name?ui.extend:ui.choose)+' '+name,
       ()=>checkoutSheet(name),null,'buy');
-    card.append(title,price,stars,choose,perks);
+    card.append(title);
+    if (starsMethod?.enabled) card.append(price,stars,choose);
+    card.append(perks);
     list.append(card);
   }
-  content.append(node('p',ui.priceHint,'term'),list);
+  content.append(node('p',starsMethod?.enabled?ui.priceHint:starsMethod?ui.paymentOff:ui.loading,'term'),list);
 }
 
 function star() {
@@ -83,6 +105,8 @@ function checkoutSheet(name) {
   const perks=benefits(name).map(text=>row('check',text));
   const pay=button(ui.pay+" "+plans[name].stars+' Telegram Stars',()=>buy(name,pay),null,'buy');
   pay.prepend(star());
+  if (starsMethod.name!=='Telegram Stars') perks.push(node('h3',starsMethod.name));
+  if (starsMethod.description) perks.push(node('p',starsMethod.description,'fine'));
   const last=periods[periods.length-1];
   sheet('Darkvion '+name,...perks,
     node('p',ui.duration+" "+
@@ -107,7 +131,11 @@ async function buy(name,pay) {
       await refreshPremium(true);
     } else if (status==='failed') toast(ui.failed);
   } catch (error) {
-    toast(problem(error.message));
+    if (error.message==='409') {
+      modal.close();
+      await refreshPrices();
+      toast(ui.priceChanged);
+    } else toast(problem(error.message));
   } finally { paying=pay.disabled=false; }
 }
 

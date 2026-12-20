@@ -25,7 +25,7 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         session = AsyncMock()
         query = SimpleNamespace(invoice_payload=item.reference, currency="XTR", total_amount=199,
                                 from_user=SimpleNamespace(id=32), answer=AsyncMock())
-        session.scalar.side_effect = [item, False, False, item, item, 123, None, item, item]
+        session.scalar.side_effect = [item, None, False, False, item, item, 123, None, item, item]
         await checkout(query, session, str)
         query.answer.assert_awaited_once_with(ok=True)
         await checkout(query, session, str)

@@ -1,4 +1,4 @@
-from pydantic import Secret, PostgresDsn
+from pydantic import Secret, PostgresDsn, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 
@@ -10,6 +10,11 @@ class Config(BaseSettings):
     ADMIN_WEBAPP_URL: str = ""
     WEBAPP_TRUST_PROXY: bool = False
     CRYPTO_PAY_TOKEN: Secret[str] | None = None
+
+    @field_validator("CRYPTO_PAY_TOKEN")
+    @classmethod
+    def optional_crypto_token(cls, value):
+        return value if value and value.get_secret_value().strip() else None
 
     # database
     DATABASE_SCHEME: str

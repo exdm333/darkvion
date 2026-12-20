@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion · Управление</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script defer src="/static/profile.js?v=1"></script>
-  <script defer src="/static/panel.js?v=4"></script>
+  <script defer src="/static/operations.js?v=1"></script>
+  <script defer src="/static/panel.js?v=5"></script>
 </head>
 <body>
 <main>
@@ -27,7 +28,9 @@
     <small>Аудитория</small>
     <button data-tab="people"><svg><use href="/static/icons.svg#users"/></svg>Пользователи</button>
     <button data-tab="team"><svg><use href="/static/icons.svg#shield-check"/></svg>Администраторы</button>
+    <button data-tab="broadcast"><svg><use href="/static/icons.svg#megaphone"/></svg>Рассылка</button>
     <small>Система</small>
+    <button data-tab="payments"><svg><use href="/static/icons.svg#credit-card"/></svg>Способы оплаты</button>
     <button data-tab="settings"><svg><use href="/static/icons.svg#settings"/></svg>Настройки</button>
     <button data-tab="display"><svg><use href="/static/icons.svg#layers"/></svg>Отображение</button>
     <div class="profile"><svg><use href="/static/icons.svg#badge-check"/></svg>Владелец</div>
@@ -44,6 +47,46 @@
     <label><svg><use href="/static/icons.svg#calendar-days"/></svg><span id="dateLabel">Выбрать дату</span><input type="date" id="date" min="2013-01-01" aria-label="Статистика за дату"></label>
     <button id="clearDate" hidden aria-label="Сбросить дату"><svg><use href="/static/icons.svg#x"/></svg></button>
   </div>
+  <section class="operations" id="broadcast" hidden>
+    <div class="card composer">
+      <h3>Получатели</h3>
+      <div id="recipients"></div>
+      <small>Заблокированные пользователи исключены.</small>
+      <div class="line"><h3>Сообщение</h3><small id="letterCount"></small></div>
+      <div id="formatBar"></div>
+      <textarea id="letter" rows="6" placeholder="Напишите текст и выделите слова для форматирования…" aria-label="Текст сообщения"></textarea>
+      <div class="line"><button id="attach">Прикрепить фото</button><button id="addLink">Кнопка</button></div>
+      <input id="picture" type="file" accept="image/png,image/jpeg" hidden>
+      <small>JPEG или PNG до 8 МБ · до 6 кнопок со ссылками HTTPS</small>
+      <div id="links"></div>
+    </div>
+    <div class="delivery">
+      <div class="card">
+        <h3>Предпросмотр</h3>
+        <div class="telegram-preview">
+          <img id="previewPhoto" alt="Вложение" hidden>
+          <div id="previewText"></div>
+          <div id="previewLinks"></div>
+        </div>
+        <div class="line"><button id="testLetter">Тест себе</button><button id="prepareLetter" class="accent-action">К отправке</button></div>
+        <div id="confirmation" hidden>
+          <div id="question"></div>
+          <div class="line"><button id="cancelLetter">Отмена</button><button id="sendLetter" class="accent-action">Отправить</button></div>
+        </div>
+        <div id="letterFeedback" role="status"></div>
+      </div>
+      <div class="card" id="deliveryStatus" hidden>
+        <div class="line"><h3 id="jobState"></h3><output id="percentage"></output></div>
+        <div class="progress-track" role="progressbar" aria-label="Ход рассылки" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+        <div id="counters"></div>
+        <button id="stopLetter">Остановить</button>
+      </div>
+    </div>
+  </section>
+  <section class="operations" id="payments" hidden>
+    <div id="providers"></div>
+    <div class="line"><div id="paymentFeedback" role="status"></div><button id="savePayments" class="accent-action">Сохранить</button></div>
+  </section>
   <section class="card" id="project" hidden>
     <label>Технические работы<input id="maintenance" type="checkbox" disabled></label>
     <div class="description">На время работ команды и кнопки бота доступны только владельцу. Сохранение переписки продолжится.</div>

@@ -406,3 +406,55 @@ article:has(.thread)>.tabs {margin-top:16px;clear:both}
 .person-fold footer {padding:8px 0;line-height:1.45;justify-content:space-between}
 .person-fold footer:last-child {padding-bottom:16px}
 .person-fold footer span {max-width:60%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}
+
+/* Broadcast composer and provider settings */
+.operations {animation:enter .32s ease}
+#broadcast,#providers {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+#broadcast {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.operations .card,.delivery {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.operations .card {padding:20px;border-radius:18px}
+.operations h3 {display:flex;gap:8px;align-items:center;font-size:16px}
+.operations small,.operations [role=status],#counters {font-size:13px;color:#acaab5;line-height:1.55}
+.operations [role=status]:empty,#links:empty {display:none}
+.operations button:not(.trigger,.choices button) {padding:11px 13px;border-radius:11px;background:#ffffff09;justify-content:center;gap:7px;font-size:13px}
+.operations button.accent-action,#confirmation,#deliveryStatus button {color:#ff8494;background:#ff485c1c}
+.operations .line>button {flex:1}
+.operations button:not(:disabled):hover:where(.hovering *) {background:#ff485c26;color:#ff93a1}
+.operations textarea,.operations input:not([type=checkbox]) {background:#101014;border-radius:11px;padding:12px;width:100%;min-width:0;color:white;font:inherit;line-height:1.5;resize:vertical;transition:background .22s}
+.operations textarea:focus,.operations input:not([type=checkbox]):focus {background:#26262e}
+#recipients .trigger {justify-content:space-between;padding:13px;background:#101014}
+#formatBar,.link-row,.method-prices {display:grid;gap:6px;grid-template-columns:repeat(7,minmax(0,1fr))}
+#formatBar button {padding:10px 0;color:#dddde5}
+.link-row {grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 36px;margin-top:8px;animation:enter .25s ease}
+.telegram-preview {background:radial-gradient(ellipse at 95% 0%,#ff485c10,transparent 70%),#101014;padding:15px;border-radius:14px;min-height:110px;overflow-wrap:anywhere}
+#previewText {white-space:pre-wrap;line-height:1.55;padding-block:6px}
+#previewText b {display:inline;white-space:inherit}
+#previewText code,#previewText pre,#previewText blockquote {white-space:pre-wrap;background:#ffffff0b;border-radius:5px;padding:3px 6px;margin:0}
+#previewText blockquote {color:#ffa5b0}
+#previewText tg-spoiler {background:#55555c;color:transparent;border-radius:4px}
+#previewText tg-spoiler:hover {color:white}
+#previewPhoto {width:100%;max-height:300px;object-fit:contain;border-radius:10px}
+#previewLinks>div {background:#ff485c18;color:#ff8997;text-align:center;padding:11px;border-radius:9px;margin-top:6px}
+#confirmation {padding:13px;border-radius:12px;line-height:1.5;animation:enter .3s ease}
+#confirmation .line {margin-top:12px}
+.progress-track {background:#ffffff0d;overflow:hidden;border-radius:10px;height:9px}
+.progress-track div {width:0;height:100%;border-radius:inherit;background:var(--accent-fill);transition:width .65s cubic-bezier(.22,1,.36,1)}
+.provider .line h3 {flex:1}
+.provider .line svg,.provider small.enabled {color:#ff8997}
+.provider input[type=checkbox] {flex:none}
+.option-field {display:grid;gap:7px;font-size:13px;color:#c6c5cc;min-width:0}
+.method-prices {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.method-prices .option-field+.option-field {margin-top:12px}
+#payments>.line {margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+#savePayments {flex:0 0 170px}
+@media(max-width:1050px){
+  #providers,#broadcast {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:560px){
+  .operations .card {padding:14px;gap:12px}
+  .operations textarea,.operations input:not([type=checkbox]) {font-size:16px;padding:9px}
+  .operations .line>button {padding:10px 6px;font-size:12px}
+  .method-prices {gap:6px}
+  .method-prices label {font-size:11px}
+  #savePayments {flex:1 0 100%}
+}

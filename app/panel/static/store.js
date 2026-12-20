@@ -4,7 +4,7 @@ document.querySelectorAll('[data-key]').forEach(el=>el.textContent=ui[el.dataset
 const statusLine=document.querySelector('#status');
 const submit=document.querySelector('.buy');
 const invoice=document.querySelector('#invoice');
-let login,selected;
+let login,selected,prices;
 function signedIn(user) {
   login=user;
   statusLine.textContent=ui.subscriber+' '+user.first_name+' · Telegram ID '+user.id;
@@ -13,7 +13,10 @@ function signedIn(user) {
 async function loadStore() {
   const response=await fetch('/api/store');
   if (!response.ok) throw new Error();
-  const {username,plans}=await response.json();
+  const {username,plans,method}=await response.json();
+  prices=method.prices;
+  document.querySelector('.kicker').textContent=method.name+' · USDT';
+  if (method.description) document.querySelector('[data-key="storeTerm"]').append(' '+method.description);
   statusLine.textContent=ui.storeLogin;
   for (const [name,plan] of Object.entries(plans)) {
     const card=document.createElement('button');
@@ -48,7 +51,7 @@ submit.onclick=async()=>{
   const name=selected;
   try {
     const result=await fetch('/api/store/'+name,{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(login)});
+      headers:{'Content-Type':'application/json','X-Expected-Amount':String(prices[name])},body:JSON.stringify(login)});
     if (!result.ok) throw new Error(String(result.status));
     const data=await result.json();
     if (name!==selected) return;
@@ -57,7 +60,7 @@ submit.onclick=async()=>{
     submit.hidden=true;
     statusLine.textContent=name+' · ID '+login.id+' · '+ui.expires;
   } catch (error) {
-    statusLine.textContent=error.message==='404'?ui.startBot:
+    statusLine.textContent=error.message==='409'?ui.priceChanged:error.message==='404'?ui.startBot:
       error.message==='401'?ui.retryLogin:ui.invoiceError;
   } finally {submit.disabled=false;}
 };
