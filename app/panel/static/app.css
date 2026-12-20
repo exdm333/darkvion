@@ -539,3 +539,12 @@ a.author-field,.author-field svg{color:var(--pink)}
   #cryptoCheckout .store-plan{align-items:flex-start;flex-direction:column}
   #currencies button{font-size:12px}
 }
+
+#supportPage{min-height:0;flex:1;width:min(100%,720px);align-self:center;overflow:auto;padding:0 16px 20px}
+#supportContent,#supportContent form,#supportContent .support-list{display:grid;gap:12px}
+#supportContent form,#supportContent .support-entry{padding:14px;background:var(--panel);border-radius:14px}
+#supportContent h3,#supportContent p{margin:0}
+#supportContent textarea{box-sizing:border-box;width:100%;min-height:108px;padding:12px;font:inherit;color:inherit;background:var(--field);border:1px solid #ffffff24;border-radius:10px;resize:vertical}
+#supportContent .support-entry p{margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+#supportContent small,#supportContent .support-intro{color:var(--muted)}
+#supportContent .support-submit{justify-self:end}
