@@ -42,7 +42,7 @@ async def get_bc_owner(
     except Exception as e:
         logger.error(f'Failed to resolve business connection: {e}')
         return None
-    if not bc or not bc.user:
+    if not bc or not bc.is_enabled or not bc.user:
         return None
     owner = {
         'id': bc.user.id,

@@ -97,3 +97,6 @@ app-deleted = Message deleted
 app-edited = Message edited
 app-saved = Disappearing media saved
 app-edit-count = Message edited · Edits: { $count }
+
+automation-enabled = Darkvion is connected to Chat Automation. The bot works in your selected chats with the permissions you granted.
+automation-disabled = Darkvion is disconnected from Chat Automation. The bot no longer receives new messages from those chats.
