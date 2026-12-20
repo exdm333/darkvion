@@ -205,7 +205,7 @@ DEFAULT_LOCALE=ru</code></pre></figure>
 <tr><th>Параметр</th><th>Как выбрать значение</th></tr>
 </thead><tbody>
 <tr><td>BOT_TOKEN</td><td>@BotFather → /newbot или /mybots → API Token. При утечке отзови токен и пересоздай bot и panel. Сама замена токена миграции не требует.</td></tr>
-<tr><td>OWNER_ID</td><td>ID личного аккаунта владельца, без @. Его можно узнать через /id у запущенного бота. Если сначала поставил 0 для теста, затем укажи настоящий ID и обнови контейнеры.</td></tr>
+<tr><td>OWNER_ID</td><td>ID личного аккаунта владельца, без @. После /start нажми «Профиль» и посмотри Telegram ID. Если сначала поставил 0 для теста, затем укажи настоящий ID и обнови контейнеры.</td></tr>
 <tr><td>ADMIN_WEBAPP_URL</td><td>Полная публичная ссылка на админку, например https://bot.example.com/admin. При пустом значении кнопка WebApp не появится. Для пользовательской кнопки код заменяет путь на /app.</td></tr>
 <tr><td>CRYPTO_PAY_TOKEN</td><td>Только токен приложения Crypto Pay. Пустое значение выключает внешнюю оплату. Для Stars он не нужен.</td></tr>
 <tr><td>DATABASE_*</td><td>Внутри сети Docker база доступна как database:5432. На первом запуске имя пользователя, пароль и имя базы определяют начальную конфигурацию тома. При существующем томе сохраняй исходные значения.</td></tr>
@@ -223,11 +223,11 @@ DEFAULT_LOCALE=ru</code></pre></figure>
 <div class="matrix"><table><thead>
 <tr><th>Что отправить боту</th><th>Что должно произойти</th></tr>
 </thead><tbody>
-<tr><td>/start</td><td>Регистрация через app/handlers/user/start.py и кнопка открытия Mini App.</td></tr>
-<tr><td>/app</td><td>Кнопка для /app. Открой её в личке с ботом. На странице профиля проверь имя и ID.</td></tr>
+<tr><td>/start</td><td>Регистрация через app/handlers/user/start.py. «Начать» открывает главную Mini App. Во втором ряду находятся «Профиль», «Команды» и «Поддержка».</td></tr>
+<tr><td>/help</td><td>Кнопка открытия справочника команд в Mini App.</td></tr>
 <tr><td>/admin</td><td>Кнопка для ADMIN_WEBAPP_URL. Срабатывает только в личке с аккаунта OWNER_ID.</td></tr>
-<tr><td>/paysupport</td><td>Контакт владельца для вопросов оплаты. Проверь, что Telegram разрешает открыть его профиль.</td></tr>
 </tbody></table></div>
+<p>По вопросам оплаты открой «Поддержка» в меню /start или «Помощь с оплатой» при выборе тарифа.</p>
 <p>Один домен обслуживает оба Mini App и отдельную страницу /premium. Если в Telegram зависает Visit Site бесплатного ngrok, проверь запросы на http://127.0.0.1:4040. Промежуточная страница появляется ещё до запроса к приложению. Для стабильной работы используй свой домен или другой HTTPS-туннель.</p>
 <figure><figcaption>Альтернатива при установленном cloudflared<button type="button">Копировать</button></figcaption><pre><code>cloudflared tunnel --protocol http2 --url http://127.0.0.1:8080</code></pre></figure>
 <p>В выводе ищи https://…trycloudflare.com. Пока туннель нужен, окно должно оставаться открытым. При смене адреса обнови .env, кнопки, домен Telegram Login и webhook Crypto Pay, если используешь его.</p>
@@ -335,32 +335,15 @@ curl.exe -I http://127.0.0.1:8080/app</code></pre></figure>
     node(&#x27;p&#x27;,ui.swipeTip));
 }, &#x27;info&#x27;, &#x27;details&#x27;));</code></pre></figure>
 <p>Иконки находятся в icons.svg. Возьми геометрию Lucide из SVG, оберни внутренние path в symbol с уникальным id и viewBox=&quot;0 0 24 24&quot;. Сохрани лицензию. Пользовательский drawIcon копирует элементы из шаблона, админский icon использует ссылку /static/icons.svg#id.</p>
-<p>Щит находится в app.html. Один #engraving рисуется несколько раз с разными смещениями и цветами для эффекта гравировки. app.js задаёт pathLength и анимирует strokeDasharray. В app.css ищи .crest, .shine, .orbit и @keyframes. Для плавности меняй transform и opacity. Сохраняй prefers-reduced-motion и проверяй высоту на узких экранах.</p>
+<p>Главная собирается в renderOverview(). Счётчик использует me.message_count, быстрые действия находятся в #shortcuts, настройки уведомлений в #homeAlerts. Карточка с советами переключается через go(index). В render() меняй длительность и смещение анимации content.animate. Индикатор #splash скрывается сразу после проверки доступа.</p>
 </section>
 <section id="pages"><h2><a href="#pages"><em>08</em>Новые страницы</a></h2>
 <h3>Вариант A · пятый слайд</h3>
-<p>Добавим «Помощь» после Premium. Порядок важен. У Premium сохранится индекс 3, поэтому проверки step===3 в premium.js продолжат работать. Все правки в этом примере относятся к app/panel/static/app.js.</p>
-<p>1. В render() в массиве slides поставь запятую после строки crown и допиши последнюю строку перед закрывающей скобкой массива. circle-help уже есть в icons.svg.</p>
-<figure><figcaption>JavaScript · элемент массива<button type="button">Копировать</button></figcaption><pre><code>[&#x27;circle-help&#x27;,ui.help,ui.questions]</code></pre></figure>
-<p>2. Найди последнюю ветку с showPlans(content). Замени её целиком, начиная с закрывающей скобки предыдущей ветки. Убедись, что код построения nav идёт сразу после фрагмента.</p>
-<figure><figcaption>JavaScript · конец выбора содержимого<button type="button">Копировать</button></figcaption><pre><code>} else if (step===3) {
-  showPlans(content);
-} else {
-  content.append(
-    node(&#x27;p&#x27;,ui.helpIntro),
-    button(ui.help,help,&#x27;circle-help&#x27;,&#x27;details&#x27;)
-  );
+<p>В app/panel/static/app.js добавь в конец массива slides внутри render() элемент <code>[ui.help, ui.help, 'circle-help']</code>. Порядок значений определяет подпись точки, заголовок и значок Lucide.</p>
+<p>В ветке с ui.premiumIntro замени последнее else на else if (step===3). Сразу после этой ветки, перед объявлением nav, добавь код для новой карточки.</p>
+<figure><figcaption>JavaScript · новая карточка<button type="button">Копировать</button></figcaption><pre><code>else {
+  content.append(node('p',ui.aboutText), button(ui.help,help,'circle-help','details'));
 }</code></pre></figure>
-<p>3. В render() замени строку kicker.prepend и строку с текстом кнопки #next следующими выражениями на их прежних местах. Оставь специальную обработку заголовка Premium в step===3.</p>
-<figure><figcaption>JavaScript · номер и подпись<button type="button">Копировать</button></figcaption><pre><code>kicker.prepend(node(&#x27;span&#x27;,String(step+1).padStart(2,&#x27;0&#x27;)+&#x27; / &#x27;+String(slides.length).padStart(2,&#x27;0&#x27;)));
-
-$(&#x27;#next span&#x27;).textContent=step===slides.length-1
-  ? ui.restart
-  : step ? ui.next : ui.connectHelp;</code></pre></figure>
-<p>4. В go(index) замени первые две проверки index===4 и index&gt;3. После render() количество точек всегда равно количеству слайдов.</p>
-<figure><figcaption>JavaScript · начало go<button type="button">Копировать</button></figcaption><pre><code>const count=$(&#x27;nav&#x27;).childElementCount;
-if (index===count) index=0;
-if (index&lt;0 || index&gt;=count) return;</code></pre></figure>
 <div class="check"><b>Проверка</b>Пересобери panel. Должны появиться пять точек. Проверь переход 4 → 5 → 1, кнопки назад, свайп, стрелки клавиатуры, смену языка, открытие справки и переход из профиля на Premium. При вставке слайда в середину дополнительно пересмотри все числовые индексы и вызовы go().</div>
 <h3>Вариант B · отдельный адрес</h3>
 <p>Для самостоятельной публичной страницы создай app/panel/static/faq.html. Ниже минимальный рабочий файл. Он не получает профиль и не содержит секретов.</p>
@@ -537,6 +520,7 @@ flag-words-desc = Считать слова</code></pre></figure>
 <tr><th>Таблица</th><th>Что в ней лежит</th></tr>
 </thead><tbody>
 <tr><td>users</td><td>id — внутренний ключ. telegram_id — уникальный ID Telegram. Имя, язык, role, настройки уведомлений, command_prefix, is_blocked, last_activity.</td></tr>
+<tr><td>automation</td><td>Миграция 57bd1da9fc12. Последнее состояние автоматизации для каждой пары пользователя и бота. Время подключения приходит от Telegram, отключение фиксируется при получении события. До первого события в карточке будет «Нет данных».</td></tr>
 <tr><td>notifications</td><td>Миграция 2bde35f818ff создаёт журнал. Миграция 23cad8b6a51e связывает новые правки одного сообщения с одной карточкой и оповещением в Telegram. В таблице хранятся события, версии сообщений и сохранённые фото и видео до 20 МБ. Автоочистки нет. В профиле открой «Уведомления». Файл интерфейса — app/panel/static/inbox.js, запросы к /api/me/notifications обрабатывает app/panel/notifications.py.</td></tr>
 <tr><td>messages</td><td>telegram_id указывает владельца подключения. Внутренний id отличается от telegram_message_id. sender_data, recipient_data и message_data содержат JSONB.</td></tr>
 <tr><td>settings</td><td>Глобальный флаг maintenance_mode.</td></tr>
@@ -637,7 +621,7 @@ docker compose run --rm -T --no-deps -v &quot;%CD%/tests:/app/tests:ro&quot; bot
 <tr><td>tests/test_premium.py</td><td>Сумма, валюта, повтор оплаты, подпись и возврат</td></tr>
 <tr><td>Браузер</td><td>F12 → Console и Network. Проверь ошибки, ответ API и загруженную версию JS. При наличии Node можно выполнить node --check app/panel/static/app.js.</td></tr>
 <tr><td>Телефон</td><td>320×568, обычный смартфон и широкий экран. Проверь кнопки, свайп, модальные окна, клавиатуру, назад, RU/EN и режим сокращения движения.</td></tr>
-<tr><td>Telegram</td><td>Владелец и обычный тестовый пользователь. Проверь /start, /app, /admin, настройки после перезапуска, команды и отсутствие доступа к чужим данным.</td></tr>
+<tr><td>Telegram</td><td>Владелец и обычный тестовый пользователь. Проверь /start, «Начать», /admin, настройки после перезапуска, команды и отсутствие доступа к чужим данным.</td></tr>
 </tbody></table></div>
 <h3>Отправка на GitHub</h3>
 <p>Вместо app.js подставь точные имена изменённых файлов. Просмотри содержимое индекса перед коммитом. Не добавляй токены и архивы.</p>

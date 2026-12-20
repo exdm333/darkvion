@@ -39,9 +39,7 @@ function guideEntries() {
 const guideIcons={
   calc:'calculator',rand:'dices',help:'circle-help',fake:'activity',upper:'case-upper',
   bold:'bold',italic:'italic',underline:'underline',monospace:'code',leet:'hash',kawaii:'heart',
-  tsundere:'sparkles',yandere:'wand-sparkles',switch:'keyboard',type:'type',start:'play',app:'layers',
-  profile:'user-round',settings:'settings',prefix:'square-terminal',language:'globe',id:'hash',
-  connect:'link-2',pin:'pin',premium:'crown',paysupport:'message-circle',notifications:'bell-ring'
+  tsundere:'sparkles',yandere:'wand-sparkles',switch:'keyboard',type:'type',start:'play'
 };
 
 function guideDemo(entry) {
@@ -59,11 +57,10 @@ function guideDemo(entry) {
       result.classList.add('demo-edited');
     }
     if (group==='bot' || name==='help') {
-      const page={app:'start',help:'commands',id:'profile',language:'settings',prefix:'settings'}[name] || name;
+      const page=name==='help'?'commands':'start';
       if (group==='bot') label='Darkvion';
       output.classList.add('demo-link');
-      output.append(icon(name==='paysupport'?'message-circle':'arrow-up-right'),
-        name==='paysupport'?ui.guideSupport:ui.appButtons[page] || entry.summary);
+      output.append(icon('arrow-up-right'),ui.appButtons[page]);
     } else if (group==='modes') {
       const sample=name==='leet'?'Hello':ui.guideHello;
       label=ui.guideNext+' · '+sample;

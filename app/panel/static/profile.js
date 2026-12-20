@@ -67,6 +67,7 @@ function profileCards(root,user) {
   }
 
   const account=card('user-round','Профиль','',true);
+  const automation=card('link-2','Автоматизация чатов','Загрузка…',true);
   const telegram=card('send','Telegram','Загрузка…');
   const device=card('expand','Устройство','Загрузка…');
   const network=card('globe','Сеть и география','Загрузка…');
@@ -115,6 +116,20 @@ function profileCards(root,user) {
   }).catch(()=>noVisit(unavailable));
 
   request(path+'summary').then(data=>{
+    const when=value=>value?new Date(value).toLocaleString('ru',{
+      timeZone:'UTC',dateStyle:'short',timeStyle:'medium'
+    })+' UTC':null;
+    const state=bot=>!bot?'Нет данных':bot.enabled?'Подключён':'Отключён';
+    const connections=data.automation||[];
+    const primary=connections.find(bot=>bot.main);
+    const rows=[];
+    if (!primary && connections.length) rows.push(['Основной бот','Нет данных']);
+    for (const bot of connections) {
+      rows.push([bot.main?'Основной бот':bot.username?'@'+bot.username:'Бот '+bot.bot_id,state(bot)],
+        ['Подключение',when(bot.connected_at)],
+        ['Отключение (получено)',when(bot.disconnected_at)]);
+    }
+    automation('Основной бот · '+state(primary),rows);
     peers.textContent=fmt(data.peers);
     const active=data.plans.find(item=>item.active);
     plan.textContent=active?.name||'Базовый';
@@ -138,6 +153,7 @@ function profileCards(root,user) {
     ]);
   }).catch(()=>{
     peers.textContent=plan.textContent='—';
+    automation(unavailable);
     messages(unavailable);
     premium(unavailable);
   });

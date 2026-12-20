@@ -18,6 +18,16 @@ def app_url(page: str = '') -> str:
     return url
 
 
+def start_menu(i18n) -> InlineKeyboardMarkup:
+    def link(label, page=''):
+        return InlineKeyboardButton(text=i18n(label), web_app=WebAppInfo(url=app_url(page)))
+
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [link('start-open')],
+        [link('app-profile', 'profile'), link('start-commands', 'commands'), link('start-support', 'support')],
+    ])
+
+
 def app_button(label: str, page: str = '') -> InlineKeyboardMarkup:
     button = InlineKeyboardButton(text=label, web_app=WebAppInfo(url=app_url(page)))
     return InlineKeyboardMarkup(inline_keyboard=[[button]])

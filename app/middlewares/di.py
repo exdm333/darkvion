@@ -30,7 +30,6 @@ class DIMiddleware(BaseMiddleware):
             actor = data.get("event_from_user")
             payment = isinstance(event.message, Message) and (
                 event.message.successful_payment or event.message.refunded_payment
-                or event.message.text == "/paysupport"
             )
             if actor and actor.id != settings.OWNER_ID and not payment and (event.message or event.callback_query):
                 blocked, maintenance = (await session.execute(select(

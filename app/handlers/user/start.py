@@ -6,19 +6,13 @@ from aiogram_i18n import I18nContext
 
 from ...core import settings
 from ...database.repositories import UserRepository
-from ...keyboards.inline.user import app_button
+from ...keyboards.inline.user import app_button, start_menu
 
 
 start_router = Router(name='start')
-PAGES = {
-    'start': '', 'app': '', 'profile': 'profile', 'id': 'profile',
-    'help': 'commands', 'settings': 'settings', 'language': 'settings',
-    'prefix': 'settings', 'premium': 'premium', 'connect': 'connect',
-    'pin': 'pin', 'notifications': 'notifications',
-}
 
 
-@start_router.message(Command(*PAGES), F.chat.type == 'private')
+@start_router.message(Command('start', 'help'), F.chat.type == 'private')
 async def cmd_start(
     event: Message,
     i18n: I18nContext,
@@ -38,6 +32,7 @@ async def cmd_start(
         return
     parts = (event.text or event.caption).split()
     command = parts[0].split('@')[0][1:]
-    page = 'commands' if command == 'start' and parts[1:] == ['commands'] else PAGES[command]
-    label = i18n('app-' + page) if page else i18n('start-btn-app')
-    await event.answer('Darkvion', reply_markup=app_button(label, page))
+    if command == 'help' or parts[1:] == ['commands']:
+        await event.answer('Darkvion', reply_markup=app_button(i18n('app-commands'), 'commands'))
+        return
+    await event.answer(i18n('start-welcome'), reply_markup=start_menu(i18n))

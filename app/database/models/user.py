@@ -89,3 +89,15 @@ class User(Base):
 
     def __repr__(self):
         return f'<{self.__class__.__name__} (id={self.id} telegram_id={self.telegram_id} role={self.role})>'
+
+class Automation(Base):
+    """Telegram can send a connection before the owner has used /start."""
+    __tablename__ = 'automation'
+    __table_args__ = (UniqueConstraint('telegram_id', 'bot_id', name='uq_automation_user_bot'),)
+
+    telegram_id: Mapped[int] = mapped_column(BigInteger)
+    bot_id: Mapped[int] = mapped_column(BigInteger)
+    connection_id: Mapped[str]
+    enabled: Mapped[bool]
+    connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    disconnected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -38,10 +38,9 @@ def web_messages() -> str:
             "yandere": core.get("cmd-yandere-hello", locale),
         }
         strings["appButtons"] = {
-            page: core.get("app-" + page, locale)
-            for page in ("commands", "profile", "connect", "settings", "notifications", "pin", "premium")
+            "commands": core.get("app-commands", locale),
+            "start": core.get("start-open", locale),
         }
-        strings["appButtons"]["start"] = core.get("start-btn-app", locale)
         strings["commandList"] = [
             {
                 "name": command.name,

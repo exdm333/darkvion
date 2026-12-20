@@ -7,17 +7,16 @@ const invoiceLink=document.getElementById('invoice');
 const controls=document.getElementById('cryptoControls');
 const standalone=document.body.hasAttribute('data-store');
 
-// Shared artwork for the catalogue and checkout. Each level adds a glass tile.
 function tierArt(name) {
   const shape=document.createElement('span');
   shape.className='tier-art';
   shape.setAttribute('aria-hidden','true');
-  const depth={Plus:1,Pro:2,Ultra:3}[name]||1;
-  for (let i=0;i<depth;i++) {
-    const tile=document.createElement('i');
-    tile.style.setProperty('--level',i-(depth-1)/2);
-    shape.append(tile);
-  }
+  const symbol={Plus:'star',Pro:'layers',Ultra:'crown'}[name] || 'star';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const use=document.createElementNS(svg.namespaceURI,'use');
+  use.setAttribute('href','/static/icons.svg#'+symbol);
+  svg.append(use);
+  shape.append(svg);
   return shape;
 }
 

@@ -1,7 +1,7 @@
 from .extension import Mirror, Promo
 from .notification import Notification
 from .payment import Payment
-from .user import User
+from .user import Automation, User
 from .message import Message
 from .setting import Setting
 from .support import SupportMessage
@@ -12,6 +12,7 @@ __all__ = [
     'Notification',
     'Payment',
     'User',
+    'Automation',
     'Message',
     'Setting',
     "SupportMessage",

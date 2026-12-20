@@ -6,32 +6,23 @@
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
   <link rel="icon" type="image/svg+xml" href="/static/darkvion.svg?v=2">
-  <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/app.css?v=28">
-  <link rel="stylesheet" href="/static/sections.css?v=1">
-  <link rel="stylesheet" href="/static/premium.css?v=1">
+  <link rel="stylesheet" href="/static/theme.css?v=2">
+  <link rel="stylesheet" href="/static/app.css?v=29">
+  <link rel="stylesheet" href="/static/sections.css?v=2">
+  <link rel="stylesheet" href="/static/premium.css?v=2">
   <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/mirror.js?v=1"></script>
   <script defer src="/static/promo.js?v=3"></script>
-  <script defer src="/static/store.js?v=6"></script>
-  <script defer src="/static/premium.js?v=7"></script>
-  <script defer src="/static/guide.js?v=4"></script>
+  <script defer src="/static/store.js?v=7"></script>
+  <script defer src="/static/premium.js?v=8"></script>
+  <script defer src="/static/guide.js?v=5"></script>
   <script defer src="/static/inbox.js?v=7"></script>
   <script defer src="/static/support-user.js?v=2"></script>
-  <script defer src="/static/app.js?v=24"></script>
+  <script defer src="/static/app.js?v=25"></script>
 </head>
 <body>
-  <div id="splash" role="status">
-    <div class="splash-mark" aria-hidden="true">
-      <img src="/static/shield-send.webp" fetchpriority="high" alt="">
-    </div>
-    <div class="splash-caption">
-      <strong>Darkvion</strong>
-      <div class="splash-track" aria-hidden="true"><i></i></div>
-      <div class="splash-meta" aria-hidden="true"><span></span><b>0%</b></div>
-    </div>
-  </div>
+  <div id="splash" role="status"><i></i></div>
   <template id="icons"><!-- lucide --></template>
   <article id="launch" hidden aria-live="polite">
     <div class="launch-card">
@@ -55,28 +46,20 @@
     </div>
   </header>
   <main>
-    <div class="scene" aria-hidden="true">
-      <div class="orbit"><i></i><i></i></div>
-      <div class="orbit outer"><i></i><i></i></div>
-      <div class="tile"><svg data-icon="message-circle"></svg></div>
-      <div class="tile"><svg data-icon="bell-ring"></svg></div>
-      <div class="tile"><svg data-icon="pencil"></svg></div>
-      <div class="crest">
-        <img class="shield active" src="/static/shield-send.webp" alt="">
-        <img class="shield" src="/static/shield-link-2.webp" alt="">
-        <img class="shield" src="/static/shield-pin.webp" alt="">
-        <img class="shield" src="/static/shield-crown.webp" alt="">
-      </div>
+    <div id="overview">
+      <div id="counter"></div>
+      <div id="shortcuts"></div>
     </div>
-    <section>
+    <section class="tips">
+      <nav aria-label="Страницы"></nav>
       <div id="copy" aria-live="polite"></div>
       <footer>
         <button id="prev"><svg data-icon="arrow-left"></svg></button>
         <button id="next"><span></span><svg data-icon="arrow-right"></svg></button>
         <button id="about"><svg data-icon="info"></svg><span></span></button>
       </footer>
-      <nav aria-label="Страницы"></nav>
     </section>
+    <section id="homeAlerts"></section>
   </main>
   <article id="guide" hidden aria-labelledby="guideTitle">
     <div class="page-head">

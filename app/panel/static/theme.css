@@ -17,13 +17,13 @@
 }
 :root {
   color-scheme:dark;
-  --bg:#0e0e12;
-  --panel:#19191f;
-  --field:rgba(255,255,255,.055);
-  --muted:#aaaab6;
-  --red:#ff465c;
-  --pink:#ff8492;
-  --tint:#ff465c21;
+  --bg:#101114;
+  --panel:#1d1f24;
+  --field:#292c32;
+  --muted:#a2a6b0;
+  --red:#ff4052;
+  --pink:#ff6875;
+  --tint:#3b2028;
   --accent-fill:#ff465c85;
   --ease:cubic-bezier(.2,.8,.2,1);
   font:16px Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;

@@ -183,7 +183,7 @@ function checkoutSheet(name) {
     node('p',ui.duration+" "+
       (last?ui.starts+" "+dateLabel(last.end):
         ui.activation),'fine'),
-    pay,node('p',ui.support,'fine'));
+    pay,button(ui.support,openSupport,'message-circle'));
 }
 
 async function buy(name,pay) {

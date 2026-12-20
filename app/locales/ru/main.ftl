@@ -1,3 +1,8 @@
+start-welcome = <b>Добро пожаловать в Darkvion!</b>
+    Я уведомлю вас, если в подключённом чате изменят или удалят сообщение. Нажмите «Начать», чтобы настроить автоматизацию.
+start-open = Начать
+start-commands = Команды
+start-support = Поддержка
 start-btn-app = Открыть Darkvion
 
 datetime-just-now = только что
@@ -39,7 +44,6 @@ flag-lower-desc = перевести в нижний регистр
 cmd-edit-failed = Telegram не разрешил изменить сообщение. Проверьте права бота на управление сообщениями. Результат отправлен сюда.
 cmd-result-too-long = Результат слишком длинный. Сократите текст.
 payment-unavailable = Счёт недоступен. Создайте новый в Darkvion.
-payment-support = <a href="tg://user?id={ $owner }">Связаться с администратором по оплате. Укажите дату и тариф.</a>
 
 cmd-fake-desc = показать действие в чате (по умолчанию typing, 10 с). Типы: typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note. stop прекращает продление.
 cmd-fake-type = Неизвестный тип. Доступны typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note, stop.

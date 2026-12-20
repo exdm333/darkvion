@@ -6,9 +6,9 @@ const roles = { user: 'Пользователь', owner: 'Владелец', adm
 const dates = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
 tg?.ready();
 tg?.expand();
-if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#0e0e12');
-if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#0e0e12');
-if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#0e0e12');
+if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#101114');
+if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#101114');
+if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#101114');
 
 
 function node(tag, text = '', cls = '') {
@@ -616,11 +616,8 @@ function dateAt(data,i) {
 function plot(graph,data,series) {
   const card=graph.closest('.chart');
   card.querySelector('.sum').textContent=fmt(totalOf(series));
-  const fade='fade-'+graph.id;
   const ceiling = Math.ceil(Math.max(1,...series)/4)*4;
   const points = series.map((n,i)=>[1000*i/(series.length-1),200-200*n/ceiling]);
-  const isMessages=graph.id==='messagesGraph';
-  const shade=isMessages?'#ff8b98':'#ff465c';
   // Horizontal tangents prevent overshoot between daily samples.
   let path = 'M'+points[0];
   points.slice(1).forEach(([x,y],i)=>{
@@ -628,8 +625,8 @@ function plot(graph,data,series) {
     path += ' C'+[mid,py,mid,y,x,y].join(' ');
   });
   graph.innerHTML = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">'+
-    '<defs><linearGradient id="'+fade+'" x2="0" y2="1"><stop stop-color="'+shade+'" stop-opacity=".36"/><stop offset="1" stop-color="'+shade+'" stop-opacity=".02"/></linearGradient></defs>'+
-    '<path fill="url(#'+fade+')" stroke="none" d="'+path+' L1000 200 H0Z"/>'+
+    '<path d="M0 0H1000 M0 50H1000 M0 100H1000 M0 150H1000 M0 200H1000" stroke="#fff" stroke-opacity=".06" vector-effect="non-scaling-stroke"/>'+
+    '<path fill="currentColor" fill-opacity=".09" stroke="none" d="'+path+' L1000 200 H0Z"/>'+
     '<path class="curve" pathLength="1" vector-effect="non-scaling-stroke" d="'+path+'"/></svg>';
   for (let i=0;i<5;i++) {
     const tick = node('small',fmt(ceiling*(4-i)/4));

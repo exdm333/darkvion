@@ -12,6 +12,8 @@ from app.utils.bc_cache import get_bc_owner
 class BusinessConnectionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.bot = AsyncMock()
+        self.bot.id = 42
+        self.session = AsyncMock()
         self.connected = BusinessConnection.model_validate({
             'id': 'conn', 'date': 12345, 'user_chat_id': 5000000001, 'is_enabled': True,
             'user': {'id': 100, 'first_name': 'Test', 'is_bot': False},
@@ -21,7 +23,12 @@ class BusinessConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_connect_disconnect_reconnect(self):
         for event in (self.connected, self.disconnected, self.connected):
-            await cmd_business_connection(event, self.bot, str)
+            await cmd_business_connection(event, self.bot, str, self.session)
+        self.assertEqual(self.session.commit.await_count, 3)
+        records = [call.args[0].compile().params for call in self.session.execute.await_args_list]
+        self.assertEqual([r['enabled'] for r in records], [True, False, True])
+        self.assertEqual(records[0]['connected_at'], self.connected.date)
+        self.assertGreater(records[1]['disconnected_at'], self.connected.date)
         self.assertEqual(self.cache.set.await_count, 2)
         self.cache.delete.assert_awaited_once_with('business_connection:conn')
         calls = self.bot.send_message.await_args_list
@@ -30,12 +37,20 @@ class BusinessConnectionTests(unittest.IsolatedAsyncioTestCase):
             'automation-enabled', 'automation-disabled', 'automation-enabled'
         ])
 
+    async def test_storage_error_does_not_suppress_delivery(self):
+        self.session.execute.side_effect = TimeoutError()
+        with self.assertLogs('app.handlers.bc_events.bot_connect', level='WARNING'):
+            await cmd_business_connection(self.disconnected, self.bot, str, self.session)
+        self.session.rollback.assert_awaited_once()
+        self.cache.delete.assert_awaited_once()
+        self.bot.send_message.assert_awaited_once()
+
     async def test_cache_error_does_not_suppress_delivery(self):
         self.cache.set.side_effect = RedisError()
         self.cache.delete.side_effect = TimeoutError()
         with self.assertLogs('app.handlers.bc_events.bot_connect', level='WARNING'):
             for event in (self.connected, self.disconnected):
-                await cmd_business_connection(event, self.bot, str)
+                await cmd_business_connection(event, self.bot, str, self.session)
         self.assertEqual(self.bot.send_message.await_count, 2)
 
     async def test_disabled_connection_is_not_cached_again(self):
@@ -47,6 +62,6 @@ class BusinessConnectionTests(unittest.IsolatedAsyncioTestCase):
     async def test_blocked_bot_logs_delivery_failure(self):
         self.bot.send_message.side_effect = TelegramForbiddenError(method=AsyncMock(), message='blocked')
         with self.assertLogs('app.handlers.bc_events.bot_connect', level='WARNING') as logs:
-            await cmd_business_connection(self.disconnected, self.bot, str)
+            await cmd_business_connection(self.disconnected, self.bot, str, self.session)
         self.assertIn('TelegramForbiddenError', logs.output[0])
         self.cache.delete.assert_awaited_once()

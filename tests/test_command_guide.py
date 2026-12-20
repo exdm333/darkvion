@@ -10,6 +10,7 @@ class CommandGuideTests(unittest.TestCase):
         registry = build_command_registry()
         messages = json.loads(web_messages())
         self.assertEqual(messages["ru"]["botCommands"].keys(), messages["en"]["botCommands"].keys())
+        self.assertEqual(set(messages["ru"]["botCommands"]), {"start", "help"})
         for locale, strings in messages.items():
             with self.subTest(locale=locale):
                 for key in ("guideDemo", "guideReplay", "guideStars", "inboxQuiet", "guideTyping"):

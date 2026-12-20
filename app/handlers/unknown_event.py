@@ -8,7 +8,7 @@ from ..keyboards.inline.user import app_button
 unknown_event_router = Router(name='unknown_event')
 
 
-@unknown_event_router.message(F.chat.type == 'private')
+@unknown_event_router.message(F.chat.type == 'private', ~F.text.startswith('/'))
 @unknown_event_router.callback_query()
 async def cmd_unknown_event(event: Message | CallbackQuery, i18n: I18nContext) -> None:
     if isinstance(event, CallbackQuery):

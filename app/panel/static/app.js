@@ -131,6 +131,8 @@ async function save(key,value) {
   body.inert=true;
   try {
     Object.assign(me,await profileRequest({[key]:value}));
+    const homeToggle=$('#homeAlerts [data-key="'+key+'"]');
+    if (homeToggle) homeToggle.setAttribute('aria-checked',me[key]);
     if (key==='language_code') {
       en=me.language_code==='en';
       render();
@@ -350,6 +352,18 @@ function settingHeading(symbol,title) {
   return heading;
 }
 
+function notificationOptions() {
+  function toggle(label,key) {
+    const item=button(label,()=>save(key,!me[key]),null,'switch');
+    item.dataset.key=key;
+    item.setAttribute('role','switch');
+    item.setAttribute('aria-checked',me[key]);
+    item.append(node('i'));
+    return item;
+  }
+  return [toggle(ui.deleted,'notify_on_delete'),toggle(ui.edited,'notify_on_edit')];
+}
+
 function renderSettings() {
   document.title=settingsTitle()+' · Darkvion';
   $('#settingsTitle').textContent=settingsTitle();
@@ -360,20 +374,11 @@ function renderSettings() {
     option.setAttribute('aria-pressed',String((code==='en')===en));
     languages.append(option);
   }
-  function toggle(label,key) {
-    const item=button(label,()=>save(key,!me[key]),null,'switch');
-    item.dataset.key=key;
-    item.setAttribute('role','switch');
-    item.setAttribute('aria-checked',me[key]);
-    item.append(node('i'));
-    return item;
-  }
   const language=node('div');
   language.append(settingHeading('globe',ui.language),languages);
   const notifications=node('div');
   notifications.append(settingHeading('bell-ring',ui.notifications),
-    toggle(ui.deleted,'notify_on_delete'),
-    toggle(ui.edited,'notify_on_edit'));
+    ...notificationOptions());
   $('.preferences').replaceChildren(language,notifications,commandSettings());
 }
 
@@ -406,33 +411,40 @@ function connect(content) {
     button(ui.instructions,connectionGuide,'info','details'));
 }
 
+function renderOverview() {
+  const count=me?.message_count;
+  const total=node('strong',count==null?'Darkvion':count.toLocaleString(en?'en':'ru'));
+  const counter=$('#counter');
+  counter.replaceChildren(total);
+  if (count!=null) counter.prepend(node('span',ui.savedCount));
+  if (me?.bot_username) counter.append(button('@'+me.bot_username,()=>copy('@'+me.bot_username),'copy','handle'));
+  $('#shortcuts').replaceChildren(
+    button(ui.linkBot,()=>go(1),'link-2','shortcut'),
+    button(ui.pinBot,()=>go(2),'pin','shortcut'),
+    button(ui.supportTitle,openSupport,'message-circle','shortcut'),
+    button(me?ui.settings:ui.profile,me?openSettings:profile,me?'settings':'user-round','shortcut')
+  );
+  const alerts=$('#homeAlerts');
+  alerts.hidden=!me;
+  if (me) alerts.replaceChildren(settingHeading('bell-ring',ui.alertOptions),...notificationOptions(),
+    button(ui.notifications,()=>openInbox(),'chevron-right','history-link'));
+}
+
 function render(direction=0) {
   document.documentElement.lang=en?'en':'ru';
   ui=messages[document.documentElement.lang];
-  // The text length differs by slide and locale. Ease the illustration and controls
-  // from their previous positions when the layout changes.
-  const moving=direction && !reduced.matches ? document.querySelectorAll('.scene,main footer,main nav') : [];
-  const previousTop=Array.from(moving,element=>element.getBoundingClientRect().top);
+  if (!direction) renderOverview();
   const slides=[
-    [ui.intro,ui.welcome,ui.to+' '],
-    [ui.connection,ui.connect,''],
-    [ui.quick,ui.pinChat],
-    [ui.features,'Darkvion','Premium']
+    [ui.intro,ui.welcome+' '+ui.to+' Darkvion','shield-check'],
+    [ui.connection,ui.connectBot,'link-2'],
+    [ui.quick,ui.pinChat,'pin'],
+    [ui.features,'Darkvion Premium','crown']
   ];
-  const [label,title,suffix]=slides[step];
-  document.querySelectorAll('.shield').forEach((image,i)=>image.classList.toggle('active',i===step));
+  const [,title,symbol]=slides[step];
   const content=$('#copy');
-  content.dataset.step=step;
-  const kicker=node('div',label,'kicker');
-  kicker.prepend(node('span','0'+(step+1)+' / 04'));
   const heading=node('h1',title);
-  if (suffix!=null) {
-    const line=node('span',step===3?'':suffix,'brand-line');
-    line.append(node('em',step===3?suffix:'Darkvion'));
-    heading.append(' ',line);
-  }
-  content.replaceChildren(kicker,heading);
-  content.scrollTop=0;
+  heading.prepend(icon(symbol));
+  content.replaceChildren(heading);
   if (step===0) {
     content.append(node('p',ui.introText));
   } else if (step===1) connect(content);
@@ -448,7 +460,6 @@ function render(direction=0) {
   if (!nav.childElementCount) {
     slides.forEach((_,i)=>nav.append(button('',()=>go(i),null,'')));
   }
-  nav.style.setProperty('--step',step);
   slides.forEach((slide,i)=>{
     const dot=nav.children[i];
     dot.ariaLabel=slide[0];
@@ -466,23 +477,18 @@ function render(direction=0) {
   $('#close').ariaLabel=ui.close;
   $('#prev').hidden=!step;
   $('#prev').ariaLabel=ui.back;
-  $('#next span').textContent=step===3?ui.restart:step?ui.next:ui.connectHelp;
+  $('#next span').textContent=step===slides.length-1?ui.restart:step?ui.next:ui.connectHelp;
   syncBack();
   if (!reduced.matches && direction) {
     const options={duration:390,easing:'cubic-bezier(.2,.8,.2,1)'};
-    content.animate([{opacity:0,transform:'translateX('+direction*35+'px)'},{opacity:1,transform:'none'}],options);
-    moving.forEach((element,i)=>{
-      const offset=previousTop[i]-element.getBoundingClientRect().top;
-      const tilt=element.classList.contains('scene')?' perspective(850px) rotateY('+direction*14+'deg) scale(.93)':'';
-      element.animate([{transform:'translateY('+offset+'px)'+tilt},{transform:'none'}],
-        {...options,duration:tilt?620:390});
-    });
+    content.animate([{opacity:0,transform:'translateX('+direction*18+'px)'},{opacity:1,transform:'none'}],options);
   }
 }
 
 function go(index) {
-  if (index===4) index=0;
-  if (index<0 || index>3) return;
+  const count=$('nav').childElementCount;
+  if (index===count) index=0;
+  if (index<0 || index>=count) return;
   if (modal.open) modal.close();
   if (main.hidden) {
     history.replaceState(null,'',location.pathname+location.search);
@@ -491,7 +497,8 @@ function go(index) {
   const direction=Math.sign(index-step);
   step=index;
   render(direction);
-  window.scrollTo(0,0);
+  if (step) $('.tips').scrollIntoView({block:'nearest'});
+  else main.scrollTop=0;
 }
 
 function previous() {
@@ -562,14 +569,14 @@ document.addEventListener('wheel',event=>{
 },{passive:false});
 
 const main=$('main');
-main.onpointerdown=event=>{
+$('.tips').onpointerdown=event=>{
   if (event.isPrimary && event.button===0 && !event.target.closest('button,a')) {
-    main.setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture(event.pointerId);
     start=event;
   }
 };
-main.onpointercancel=()=>{start=null;};
-main.onpointerup=event=>{
+$('.tips').onpointercancel=()=>{start=null;};
+$('.tips').onpointerup=event=>{
   if (start?.pointerId!==event.pointerId) return;
   const dx=event.clientX-start.clientX, dy=event.clientY-start.clientY;
   start=null;
@@ -591,62 +598,18 @@ if (['profile','commands','settings','premium','support'].includes(destination) 
 render();
 tg?.ready();
 tg?.expand();
-if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#0e0e12');
-if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#0e0e12');
-if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#0e0e12');
+if (tg?.isVersionAtLeast?.('6.9')) tg.setHeaderColor?.('#101114');
+if (tg?.isVersionAtLeast?.('6.1')) tg.setBackgroundColor?.('#101114');
+if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#101114');
 const splash=$('#splash');
-const progress=$('.splash-track i');
-
-const percentage=$('.splash-meta b');
-
-function fillProgress(from,to,duration) {
-  const started=performance.now();
-  return new Promise(resolve=>{
-    function frame(now) {
-      const t=reduced.matches?1:Math.max(0,Math.min(1,(now-started)/duration));
-      const value=t===1?to:from+(to-from)*(1-(1-t)**2);
-      progress.style.transform='scaleX('+value+')';
-      percentage.textContent=Math.floor(100*value)+'%';
-      if (t===1) resolve();
-      else requestAnimationFrame(frame);
-    }
-    frame(started);
-  });
-}
-
-async function finishLaunch() {
-  const page=[launch,account,settingsPage,subscriptionsPage,guide,inbox,supportPage,main].find(element=>!element.hidden);
-  const mark=$('.splash-mark');
-  const start=mark.getBoundingClientRect();
-  const destinationMark=page===main?$('.crest'):page===launch?$('.launch-mark'):null;
-  const target=destinationMark?.getBoundingClientRect();
-  splash.classList.add('finished');
-  splash.setAttribute('aria-hidden','true');
-  if (!reduced.matches) {
-    const options={duration:600,easing:'cubic-bezier(.36,0,.12,1)'};
-    // Carry the engraved shield into the slide instead of flashing a second copy.
-    let end='translateY(-18px) scale(.8)';
-    if (target) {
-      const x=target.left-start.left+(target.width-start.width)/2;
-      const y=target.top-start.top+(target.height-start.height)/2;
-      end='translate('+x+'px,'+y+'px) scale('+target.width/start.width+')';
-      (page===main?$('.crest'):destinationMark).animate([{opacity:0},{opacity:0,offset:.46},{opacity:1}],options);
-    }
-    mark.animate([{transform:'none'},{transform:end}],options);
-    await page.animate([
-      {opacity:0,transform:target?'none':'translateY(14px) scale(.98)'},
-      {opacity:1,transform:'none'}
-    ],options).finished;
-  }
+function finishLaunch() {
+  splash.hidden=true;
   $('header').inert=main.inert=launch.inert=false;
   pending=false;
 }
 
 function launchMessage(title,text,username) {
-  const shield=new Image();
-  shield.alt='';
-  shield.src='/static/shield-'+(username?'user-round-plus':'circle-slash')+'.webp';
-  $('.launch-mark').replaceChildren(shield);
+  $('.launch-mark').replaceChildren(icon(username?'user-round-plus':'circle-slash'));
   launch.hidden=false;
   $('header').hidden=main.hidden=true;
   back?.hide();
@@ -672,12 +635,8 @@ function launchMessage(title,text,username) {
 async function checkRegistration() {
   pending=true;
   $('header').inert=main.inert=launch.inert=true;
-  splash.classList.remove('finished');
+  splash.hidden=false;
   splash.ariaLabel=ui.loading;
-  $('.splash-meta span').textContent=ui.loading;
-  splash.removeAttribute('aria-hidden');
-  // The last segment waits for both the opening animation and Telegram authentication.
-  const opening=fillProgress(0,.88,1250);
   let data;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),12000);
@@ -688,9 +647,6 @@ async function checkRegistration() {
   } finally {
     clearTimeout(timeout);
   }
-  await opening;
-  await fillProgress(.88,1,340);
-  if (!reduced.matches) await new Promise(resolve=>setTimeout(resolve,130));
   if (!tg?.initData) {
     if (startParam==='commands') return launchMessage('Darkvion',ui.startBot);
     showPage();
@@ -707,7 +663,7 @@ async function checkRegistration() {
   $('header').hidden=false;
   render();
   showPage();
-  await finishLaunch();
+  finishLaunch();
 }
 
 checkRegistration();

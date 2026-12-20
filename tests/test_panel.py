@@ -290,6 +290,21 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await client.get("/api/me/avatar", headers=headers)).status, 403)
                 self.assertEqual(download.await_count, 2)
 
+    async def test_private_command_filters(self, settings):
+        from aiogram.types import Message
+        from app.handlers.user.start import start_router
+        from app.handlers.unknown_event import unknown_event_router
+
+        base = Message.model_validate(dict(message_id=7, date=12345, chat=dict(id=43, type="private")))
+        start = start_router.message.handlers[0]
+        fallback = unknown_event_router.message.handlers[0]
+        for name in ("app", "prefix", "language", "id", "notifications", "paysupport",
+                     "premium", "pin", "connect", "settings", "profile", "start", "help"):
+            with self.subTest(name=name):
+                event = base.model_copy(update={"text": "/" + name})
+                self.assertEqual((await start.check(event, bot=None))[0], name in ("start", "help"))
+                self.assertFalse((await fallback.check(event))[0])
+
     async def test_private_launch_buttons(self, settings):
         from unittest.mock import AsyncMock, MagicMock
         from aiogram.types import Message
@@ -305,12 +320,17 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         repo = AsyncMock()
         repo.exists_user.return_value = True
         with patch("app.core.settings.ADMIN_WEBAPP_URL", "https://example.org/admin"):
-            for command, suffix in (("/start", ""), ("/app", ""), ("/profile", "?view=profile"),
-                                    ("/start commands", "?view=commands"), ("/help", "?view=commands"), ("/notifications", "?view=notifications")):
+            event.text = "/start"
+            await cmd_start(event, str, repo, AsyncMock())
+            self.assertEqual(event.answer.await_args.args, ("start-welcome",))
+            rows = event.answer.await_args.kwargs["reply_markup"].inline_keyboard
+            self.assertEqual([[btn.web_app.url.removeprefix("https://example.org/app") for btn in row]
+                              for row in rows], [[""], ["?view=profile", "?view=commands", "?view=support"]])
+            for command in ("/start commands", "/help"):
                 event.text = command
-                await cmd_start(event, lambda key, **kwargs: key, repo, AsyncMock())
+                await cmd_start(event, str, repo, AsyncMock())
                 markup = event.answer.await_args.kwargs["reply_markup"]
-                self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app" + suffix)
+                self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app?view=commands")
             event.answer_rich.assert_not_awaited()
 
 
@@ -419,7 +439,9 @@ class WebAppVisits(unittest.IsolatedAsyncioTestCase):
                                   amount=199, currency="XTR", charge="private")
         with patch("app.panel.__main__.async_session") as sessions:
             session = sessions.return_value.__aenter__.return_value
-            session.execute = AsyncMock(side_effect=[account, messages, [("photo", 4)], events, [payment]])
+            connection = SimpleNamespace(bot_id=45, username="mirror", enabled=False,
+                                         connected_at=now, disconnected_at=now+timedelta(seconds=30))
+            session.execute = AsyncMock(side_effect=[account, [connection], messages, [("photo", 4)], events, [payment]])
             async with TestClient(TestServer(create_app())) as client:
                 path = "/api/users/43/summary"
                 self.assertEqual((await client.get(path)).status, 401)
@@ -427,6 +449,8 @@ class WebAppVisits(unittest.IsolatedAsyncioTestCase):
                 session.execute.assert_not_awaited()
                 response = await client.get(path, headers={"X-Telegram-Init-Data": signed()})
                 data = await response.json()
+                self.assertFalse(data["automation"][0]["enabled"])
+                self.assertEqual(data["automation"][0]["disconnected_at"], connection.disconnected_at.isoformat())
                 self.assertEqual(data["types"], [["Фото", 4]])
                 self.assertEqual(data["events"], {"edited": 3})
                 self.assertTrue(data["plans"][0]["active"])

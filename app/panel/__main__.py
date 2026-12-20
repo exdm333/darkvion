@@ -26,7 +26,7 @@ from .localization import web_messages
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
 from ..core import settings
-from ..database.models import Message, Notification, Payment, User
+from ..database.models import Automation, Mirror, Message, Notification, Payment, User
 from ..database.repositories.setting_repository import SettingRepository
 from ..database.session import async_session, engine
 
@@ -428,6 +428,11 @@ async def user_summary(request: web.Request) -> web.Response:
         ).where(User.telegram_id == uid))).one_or_none()
         if not user:
             raise web.HTTPNotFound()
+        connections = await session.execute(select(
+            Automation.bot_id, Mirror.username, Automation.enabled,
+            Automation.connected_at, Automation.disconnected_at,
+        ).outerjoin(Mirror, Mirror.bot_id == Automation.bot_id)
+            .where(Automation.telegram_id == uid).order_by(Automation.updated_at.desc()))
         messages = (await session.execute(select(
             func.count(peer_id.distinct()).label("peers"),
             func.count().filter(outgoing).label("sent"),
@@ -455,6 +460,12 @@ async def user_summary(request: web.Request) -> web.Response:
     return web.json_response({
         "id": user.id, "prefix": user.command_prefix if valid_prefix(user.command_prefix) else None,
         "modes": user.text_modes,
+        "automation": [{
+            "main": str(row.bot_id) == settings.BOT_TOKEN.get_secret_value().partition(":")[0],
+            "bot_id": row.bot_id, "username": row.username, "enabled": row.enabled,
+            "connected_at": row.connected_at.isoformat(),
+            "disconnected_at": row.disconnected_at.isoformat() if row.disconnected_at else None,
+        } for row in connections],
         "peers": messages.peers, "sent": messages.sent, "received": messages.received,
         "first": messages.first_at.isoformat() if messages.first_at else None,
         "last": messages.last_at.isoformat() if messages.last_at else None,

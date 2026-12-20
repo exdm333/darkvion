@@ -1,3 +1,8 @@
+start-welcome = <b>Welcome to Darkvion!</b>
+    I’ll let you know when someone edits or deletes a message in a connected chat. Tap Start to set up chat automation.
+start-open = Start
+start-commands = Commands
+start-support = Support
 start-btn-app = Open Darkvion
 
 datetime-just-now = just now
@@ -34,7 +39,6 @@ flag-lower-desc = convert text to lowercase
 cmd-edit-failed = Telegram could not edit this message. Check the bot’s permissions. The result was sent here.
 cmd-result-too-long = Result too long. Use shorter text.
 payment-unavailable = Invoice unavailable. Create another one in Darkvion.
-payment-support = <a href="tg://user?id={ $owner }">Contact payment support. Include your payment date and plan.</a>
 
 cmd-fake-desc = show a chat action (default typing, 10 s). Types: typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note. Use stop to end updates.
 cmd-fake-type = Unknown type. Use typing, photo, video, record_video, voice, audio, file, sticker, location, round, video_note or stop.
