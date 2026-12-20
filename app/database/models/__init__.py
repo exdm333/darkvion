@@ -4,6 +4,7 @@ from .payment import Payment
 from .user import User
 from .message import Message
 from .setting import Setting
+from .support import SupportMessage
 
 
 __all__ = [
@@ -13,4 +14,5 @@ __all__ = [
     'User',
     'Message',
     'Setting',
+    "SupportMessage",
 ]

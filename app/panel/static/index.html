@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Darkvion · Управление</title>
-  <link rel="stylesheet" href="/static/style.css?v=5">
+  <link rel="stylesheet" href="/static/style.css?v=6">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script defer src="/static/profile.js?v=2"></script>
   <script defer src="/static/operations.js?v=3"></script>
-  <script defer src="/static/panel.js?v=6"></script>
+  <script defer src="/static/support-admin.js?v=1"></script>
+  <script defer src="/static/panel.js?v=7"></script>
 </head>
 <body>
 <main>
@@ -28,6 +29,7 @@
     <small>Аудитория</small>
     <button data-tab="people"><svg><use href="/static/icons.svg#users"/></svg>Пользователи</button>
     <button data-tab="team"><svg><use href="/static/icons.svg#shield-check"/></svg>Администраторы</button>
+    <button data-tab="support"><svg><use href="/static/icons.svg#messages-square"/></svg>Поддержка</button>
     <button data-tab="broadcast"><svg><use href="/static/icons.svg#megaphone"/></svg>Рассылка</button>
     <small>Система</small>
     <button data-tab="promos"><svg><use href="/static/icons.svg#badge-check"/></svg>Промокоды</button>
@@ -48,6 +50,15 @@
     <label><svg><use href="/static/icons.svg#calendar-days"/></svg><span id="dateLabel">Выбрать дату</span><input type="date" id="date" min="2013-01-01" aria-label="Статистика за дату"></label>
     <button id="clearDate" hidden aria-label="Сбросить дату"><svg><use href="/static/icons.svg#x"/></svg></button>
   </div>
+  <section class="card" id="support" hidden aria-label="Обращения пользователей">
+    <div class="line support-toolbar">
+      <label for="supportFilter">Статус</label>
+      <select id="supportFilter"><option value="all">Все</option><option value="open">Открытые</option><option value="closed">Закрытые</option></select>
+    </div>
+    <div id="supportAdminList"></div>
+    <button id="supportAdminMore" type="button" hidden>Показать ещё</button>
+    <div id="supportAdminStatus" role="status"></div>
+  </section>
   <section class="operations" id="broadcast" hidden>
     <div class="card composer">
       <h3>Получатели</h3>

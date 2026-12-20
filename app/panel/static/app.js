@@ -114,6 +114,7 @@ function about() {
 function help() {
   sheet(helpTitle(),
     button(ui.notifications,()=>openInbox(),'bell-ring'),
+    button(ui.supportTitle,openSupport,'message-circle'),
     button(ui.guide,openGuide,'square-terminal'),
     button(ui.connectBot,()=>go(1),'link-2'),
     button(ui.pinChat,()=>go(2),'pin'),
@@ -265,7 +266,8 @@ function profileCard() {
   const open=button(settingsTitle(),openSettings,'settings','open-settings');
   root.replaceChildren(identity,info,
     button(ui.subscriptions,openPlans,'crown','open-settings'),
-    button(ui.notifications,()=>openInbox(),'bell-ring','open-settings'),open);
+    button(ui.notifications,()=>openInbox(),'bell-ring','open-settings'),
+    button(ui.supportTitle,openSupport,'message-circle','open-settings'),open);
   if (!mirrorId) root.append(button(ui.mirror,openMirror,'bot','open-settings'));
   else root.append(node('div',ui.mirrorPrivacy,'mirror-note'));
 }
@@ -281,7 +283,9 @@ function showPage() {
   const commands=location.hash==='#commands';
   guide.hidden=!commands;
   inbox.hidden=!/^#notifications(\/\d{1,10})?$/.test(location.hash);
-  main.hidden=!subscriptionsPage.hidden || active || settings || commands || !inbox.hidden;
+  supportPage.hidden=location.hash!=='#support';
+  main.hidden=!subscriptionsPage.hidden || active || settings || commands || !inbox.hidden || !supportPage.hidden;
+  if (supportPage.hidden) clearSupport();
   if (inbox.hidden) clearInbox();
   $('#profile').hidden=active || settings;
   $('#openGuide').hidden=commands;
@@ -301,6 +305,7 @@ function showPage() {
     else if (browserStore()) loadStore();
   }
   if (!inbox.hidden) renderInbox();
+  if (!supportPage.hidden) renderSupport();
   if (commands) {
     $('#query').value='';
     renderGuide();
@@ -484,6 +489,7 @@ $('#prev').onclick=previous;
 $('#openGuide').onclick=openGuide;
 $('#leaveGuide').onclick=previous;
 $('#leaveInbox').onclick=previous;
+$('#leaveSupport').onclick=previous;
 $('#help').onclick=help;
 $('#profile').onclick=profile;
 $('#leaveAccount').onclick=previous;
@@ -547,7 +553,7 @@ const params=new URLSearchParams(location.search);
 const startParam=tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
 const appPath=location.pathname+(mirrorId?'?mirror='+encodeURIComponent(mirrorId):'');
 const destination=startParam==='commands'?'commands':params.get('view');
-if (['profile','commands','settings','premium'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
+if (['profile','commands','settings','premium','support'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
   history.replaceState(null,'',appPath+'#'+destination);
 } else if (['connect','pin'].includes(destination)) {
   step=['','connect','pin'].indexOf(destination);
@@ -578,7 +584,7 @@ function fillProgress(from,to,duration) {
 }
 
 async function finishLaunch() {
-  const page=[launch,account,settingsPage,subscriptionsPage,guide,inbox,main].find(element=>!element.hidden);
+  const page=[launch,account,settingsPage,subscriptionsPage,guide,inbox,supportPage,main].find(element=>!element.hidden);
   const mark=$('.splash-mark');
   const start=mark.getBoundingClientRect();
   const destinationMark=page===main?$('.shield'):page===launch?$('.launch-mark'):null;

@@ -21,6 +21,7 @@ from .billing import setup_billing
 from .broadcast import setup_broadcast
 from .mirrors import mirror, mirror_context, setup_mirrors, signed_launch
 from .notifications import setup_notifications
+from .support import setup_support
 from .localization import web_messages
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
@@ -557,6 +558,7 @@ def create_app() -> web.Application:
     setup_broadcast(app, authorize)
     setup_mirrors(app, telegram_user_id, profile_user)
     setup_notifications(app, telegram_user_id, profile_user, avatar_response)
+    setup_support(app, telegram_user_id, profile_user, authorize)
     app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)
     app.router.add_get("/admin", index)
