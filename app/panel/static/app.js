@@ -68,6 +68,12 @@ async function profileRequest(changes,signal) {
     headers:{
       'X-Telegram-Init-Data':tg.initData,'Content-Type':'application/json',
       'X-WebApp-Platform':tg.platform || '',
+      'X-WebApp-Screen':screen.width+'x'+screen.height,
+      'X-WebApp-Scale':String(Number(window.devicePixelRatio.toFixed(3))),
+      'X-WebApp-Locale':navigator.language || '',
+      'X-WebApp-Theme':tg.colorScheme || '',
+      'X-WebApp-Api':tg.version || '',
+      'X-WebApp-Touch':navigator.maxTouchPoints>0?'yes':'no',
       'X-WebApp-Timezone':Intl.DateTimeFormat().resolvedOptions().timeZone || ''
     },
     body:changes ? JSON.stringify(changes) : undefined

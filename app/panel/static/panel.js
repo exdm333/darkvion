@@ -73,45 +73,7 @@ function details(user, name) {
   article.replaceChildren(avatar(user), title, node('em', user.username ? '@'+user.username : 'Без username'),
     tabs,profile,editor,chats);
 
-  function block(title,fields) {
-    const group = node('div','','group');
-    group.append(node('h3',title));
-    for (const [label,value] of fields) {
-      const field = node('footer',label);
-      field.append(node('span',value ?? '—'));
-      group.append(field);
-    }
-    profile.append(group);
-    return group;
-  }
-  block('Профиль',[
-    ['Telegram ID',user.telegram_id],['Имя',user.first_name],['Фамилия',user.last_name],
-    ['Username',user.username],['Роль',user.owner ? roles.owner : roles[user.role]],
-    ['Язык',user.language_code],['Статус',user.is_blocked?'Заблокирован':'Без ограничений']
-  ]);
-  block('Активность',[
-    ['Сообщений в базе',fmt(user.stored)],
-    ['Регистрация',dates.format(new Date(user.created_at))],
-    ['Последняя активность',dates.format(new Date(user.last_activity))],
-    ['Обновление записи',dates.format(new Date(user.updated_at))]
-  ]);
-  block('Уведомления',[
-    ['Изменения',user.notify_on_edit?'Вкл':'Выкл'],['Удаления',user.notify_on_delete?'Вкл':'Выкл']
-  ]);
-  const visit=block('Последний вход в WebApp',[['Данные','Загрузка…']]);
-  request('users/'+user.telegram_id+'/visit').then(data=>{
-    if (!data) {
-      visit.lastChild.textContent='Нет данных за последние 30 дней';
-      return;
-    }
-    visit.replaceWith(block('Последний вход в WebApp',[
-      ['Дата входа',dates.format(new Date(data.at))],['IP-адрес',data.ip],
-      ['Примерно по IP',data.location],['Координаты ≈',data.coordinates],
-      ['Провайдер',data.isp],['Организация',data.organization],
-      ['Часовой пояс IP',data.ip_timezone],['Часовой пояс устройства',data.timezone],
-      ['Устройство / ОС',data.device],['Telegram',data.platform]
-    ]));
-  }).catch(()=>{visit.lastChild.textContent='Данные временно недоступны';});
+  profileCards(profile,user);
   controls(editor,user,profile);
   const sections = [['user-round','Профиль',profile],['pencil','Правка',editor],['messages-square','Диалоги',chats]];
   for (const [symbol,label,panel] of sections) {
@@ -530,6 +492,7 @@ function controls(article, user, profile) {
   const changes = {};
   const actions = node('div', '', 'actions');
   const copy = node('button','Скопировать ID');
+  copy.prepend(icon('copy'));
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(String(user.telegram_id));

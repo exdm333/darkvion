@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timezone
 from ipaddress import ip_address
 
+from aiogram.utils.web_app import WebAppInitData
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from redis.exceptions import RedisError
 
@@ -65,6 +66,8 @@ def geo_fields(data: dict) -> dict:
         "organization": label(connection, "org"),
         "ip_timezone": label(data.get("timezone"), "id"),
     }
+    if isinstance(connection, dict) and type(connection.get("asn")) is int:
+        result["asn"] = f"AS{connection['asn']}"
     lat, lon = data.get("latitude"), data.get("longitude")
     if all(type(n) in (float, int) and abs(n) <= limit for n, limit in ((lat, 90), (lon, 180))):
         result["coordinates"] = f"{lat:.2f}, {lon:.2f}"
@@ -109,10 +112,34 @@ async def location(raw: str | None) -> dict:
         return {}
 
 
-async def remember_visit(request: web.Request, uid: int) -> None:
+def client_details(request: web.Request) -> dict:
+    # All device values are optional and self-reported, never used for authorization.
+    fields = {
+        "screen": r"[1-9]\d{1,4}x[1-9]\d{1,4}",
+        "scale": r"[0-9](?:\.\d{1,3})?",
+        "theme": r"light|dark",
+        "api": r"\d{1,3}\.\d{1,3}",
+        "locale": r"[A-Za-z0-9-]{2,35}",
+        "touch": r"yes|no",
+    }
+    details = {}
+    for key, pattern in fields.items():
+        value = request.headers.get("X-WebApp-" + key, "")
+        if re.fullmatch(pattern, value):
+            details[key] = value
+    return details
+
+
+async def remember_visit(request: web.Request, uid: int, launch: WebAppInitData) -> None:
     platform = request.headers.get("X-WebApp-Platform", "")
     zone = request.headers.get("X-WebApp-Timezone", "")
     visit = {
+        **client_details(request),
+        "telegram_language": launch.user.language_code,
+        "telegram_premium": launch.user.is_premium,
+        "allows_write": launch.user.allows_write_to_pm,
+        "attachment_menu": launch.user.added_to_attachment_menu,
+        "auth_date": launch.auth_date.isoformat(),
         "at": datetime.now(timezone.utc).isoformat(),
         "ip": public_ip(request),
         "device": device_info(request.headers.get("User-Agent", "")),

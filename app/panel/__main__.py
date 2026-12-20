@@ -23,7 +23,7 @@ from .localization import web_messages
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
 from ..core import settings
-from ..database.models import Message, User
+from ..database.models import Message, Notification, Payment, User
 from ..database.repositories.setting_repository import SettingRepository
 from ..database.session import async_session, engine
 
@@ -31,7 +31,7 @@ STATIC = Path(__file__).with_name("static")
 PAGE_SIZE = 30
 
 
-def telegram_user_id(raw: str) -> int:
+def verified_launch(raw: str):
     token = settings.BOT_TOKEN.get_secret_value()
     if not token or not raw:
         raise web.HTTPUnauthorized()
@@ -43,7 +43,11 @@ def telegram_user_id(raw: str) -> int:
         raise web.HTTPUnauthorized()
     if not data.user:
         raise web.HTTPUnauthorized()
-    return data.user.id
+    return data
+
+
+def telegram_user_id(raw: str) -> int:
+    return verified_launch(raw).user.id
 
 
 def authorize(raw: str) -> None:
@@ -409,8 +413,50 @@ async def my_avatar(request: web.Request) -> web.Response:
 
 
 async def user_visit(request: web.Request) -> web.Response:
-    authorize(request.headers.get("X-Telegram-Init-Data", ""))
-    return await last_visit(int(request.match_info["uid"]))
+    return await last_visit(profile_id(request))
+
+
+async def user_summary(request: web.Request) -> web.Response:
+    uid = profile_id(request)
+    outgoing, _, peer_id = participants(uid)
+    async with async_session() as session:
+        user = (await session.execute(select(
+            User.id, User.command_prefix, User.text_modes
+        ).where(User.telegram_id == uid))).one_or_none()
+        if not user:
+            raise web.HTTPNotFound()
+        messages = (await session.execute(select(
+            func.count(peer_id.distinct()).label("peers"),
+            func.count().filter(outgoing).label("sent"),
+            func.count().filter(Message.recipient_data["telegram_id"].astext == str(uid)).label("received"),
+            func.min(Message.created_at).label("first_at"),
+            func.max(Message.created_at).label("last_at"),
+        ).where(Message.telegram_id == uid))).one()
+        kinds = await session.execute(select(Message.content_type, func.count()).where(
+            Message.telegram_id == uid).group_by(Message.content_type).order_by(func.count().desc()))
+        events = await session.execute(select(Notification.kind, func.count()).where(
+            Notification.telegram_id == uid).group_by(Notification.kind))
+        payments = await session.execute(select(
+            Payment.plan, Payment.starts_at, Payment.ends_at, Payment.currency, Payment.amount
+        ).where(Payment.telegram_id == uid, Payment.refunded_at.is_(None),
+                Payment.starts_at.is_not(None), Payment.ends_at.is_not(None)).order_by(Payment.starts_at))
+
+    now = datetime.now(timezone.utc)
+    totals = {}
+    plans = []
+    for payment in payments:
+        totals[payment.currency] = totals.get(payment.currency, 0) + payment.amount
+        if payment.ends_at > now:
+            plans.append({"name": payment.plan, "active": payment.starts_at <= now,
+                          "start": payment.starts_at.isoformat(), "end": payment.ends_at.isoformat()})
+    return web.json_response({
+        "id": user.id, "prefix": user.command_prefix, "modes": user.text_modes,
+        "peers": messages.peers, "sent": messages.sent, "received": messages.received,
+        "first": messages.first_at.isoformat() if messages.first_at else None,
+        "last": messages.last_at.isoformat() if messages.last_at else None,
+        "types": [[LABELS.get(kind, kind), count] for kind, count in kinds],
+        "events": dict(events.all()), "totals": totals, "plans": plans,
+    }, headers={"Cache-Control": "private, no-store"})
 
 
 async def get_profile(request: web.Request) -> web.Response:
@@ -426,7 +472,8 @@ async def get_profile(request: web.Request) -> web.Response:
 
 
 async def my_profile(request: web.Request) -> web.Response:
-    uid = telegram_user_id(request.headers.get("X-Telegram-Init-Data", ""))
+    launch = verified_launch(request.headers.get("X-Telegram-Init-Data", ""))
+    uid = launch.user.id
     changes = {}
     if request.method == "PATCH":
         try:
@@ -460,7 +507,7 @@ async def my_profile(request: web.Request) -> web.Response:
             )
     if request.method == "GET":
         result["bot_username"] = await request.app[IDENTITY].get()
-        await remember_visit(request, uid)
+        await remember_visit(request, uid, launch)
     return web.json_response(result, headers={"Cache-Control": "private, no-store"})
 
 
@@ -509,6 +556,7 @@ def create_app() -> web.Application:
     app.router.add_patch("/api/me", my_profile)
     app.router.add_get("/api/users", users)
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/visit", user_visit)
+    app.router.add_get("/api/users/{uid:[0-9]{1,19}}/summary", user_summary)
     app.router.add_static("/static", STATIC)
     app.router.add_get("/api/stats", stats)
     app.router.add_get("/api/settings", project_settings)

@@ -387,3 +387,48 @@ class WebAppVisits(unittest.IsolatedAsyncioTestCase):
             cache.set.return_value = True
             response = await last_visit(43)
             self.assertEqual(json.loads(response.text), visit)
+
+    def test_device_fields_are_optional_and_bounded(self):
+        from aiohttp.test_utils import make_mocked_request
+        from app.panel.visits import client_details
+
+        request = make_mocked_request("GET", "/", headers={
+            "X-WebApp-Screen": "393x852", "X-WebApp-Scale": "3", "X-WebApp-Api": "8.0",
+            "X-WebApp-Locale": "ru-RU", "X-WebApp-Touch": "maybe", "X-WebApp-Theme": "bad",
+            "X-WebApp-Premium": "true",
+        })
+        self.assertEqual(client_details(request), {
+            "screen": "393x852", "scale": "3", "api": "8.0", "locale": "ru-RU"
+        })
+
+    @patch("app.panel.__main__.settings", OWNER_ID=42, BOT_TOKEN=Secret("test-token"))
+    async def test_owner_summary(self, settings):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock
+        from aiohttp.test_utils import TestClient, TestServer
+        from app.panel.__main__ import create_app
+
+        now = datetime.now(timezone.utc)
+        account, messages, events = MagicMock(), MagicMock(), MagicMock()
+        account.one_or_none.return_value = SimpleNamespace(id=3, command_prefix="#", text_modes=["bold"])
+        messages.one.return_value = SimpleNamespace(peers=2, sent=1, received=3, first_at=now, last_at=now)
+        events.all.return_value = [("edited", 3)]
+        payment = SimpleNamespace(starts_at=now, ends_at=now+timedelta(days=1), plan="Pro",
+                                  amount=199, currency="XTR", charge="private")
+        with patch("app.panel.__main__.async_session") as sessions:
+            session = sessions.return_value.__aenter__.return_value
+            session.execute = AsyncMock(side_effect=[account, messages, [("photo", 4)], events, [payment]])
+            async with TestClient(TestServer(create_app())) as client:
+                path = "/api/users/43/summary"
+                self.assertEqual((await client.get(path)).status, 401)
+                self.assertEqual((await client.get(path, headers={"X-Telegram-Init-Data": signed(43)})).status, 403)
+                session.execute.assert_not_awaited()
+                response = await client.get(path, headers={"X-Telegram-Init-Data": signed()})
+                data = await response.json()
+                self.assertEqual(data["types"], [["Фото", 4]])
+                self.assertEqual(data["events"], {"edited": 3})
+                self.assertTrue(data["plans"][0]["active"])
+                self.assertEqual(data["totals"], {"XTR": 199})
+                self.assertNotIn("charge", data["plans"][0])
+                self.assertIn("no-store", response.headers["Cache-Control"])
