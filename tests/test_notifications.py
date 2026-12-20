@@ -110,8 +110,33 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
                                         'data': {'file_ids': ['secret'], 'caption': 'picture'}}])
         self.assertNotIn('versions', public_event(event))
         data = public_event(event, True)
+        self.assertEqual(data['message_type'], 'photo')
         self.assertNotIn('secret', str(data))
         self.assertEqual(data['versions'][0]['text'], 'picture')
+
+    async def test_inbox_shows_latest_type_without_versions(self):
+        now = datetime.now(timezone.utc)
+        event = SimpleNamespace(id=1, kind='edited', sender={}, created_at=now, updated_at=now)
+        app = web.Application()
+        setup_notifications(app, lambda raw: 43, AsyncMock(), AsyncMock())
+        with patch('app.panel.notifications.async_session') as sessions:
+            session = sessions.return_value.__aenter__.return_value
+            result = MagicMock()
+            result.all.return_value = [(event, 2, 'video')]
+            session.execute = AsyncMock(return_value=result)
+            async with TestClient(TestServer(app)) as client:
+                response = await client.get('/api/me/notifications')
+                item = (await response.json())['items'][0]
+                self.assertEqual(item['message_type'], 'video')
+                self.assertEqual(item['edit_count'], 1)
+                self.assertNotIn('versions', item)
+        event.versions = [
+            {'type': 'photo', 'text': None, 'data': {'caption': 'picture'}},
+            {'type': 'video', 'text': None, 'data': {'caption': 'clip'}},
+        ]
+        detail = public_event(event, True)
+        self.assertEqual(detail['message_type'], 'video')
+        self.assertEqual([v['type'] for v in detail['versions']], ['photo', 'video'])
 
     async def test_lookup_and_media_require_owner(self):
         app = web.Application()

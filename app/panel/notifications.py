@@ -9,10 +9,13 @@ from .messages import FORMATS, describe, download_file
 PRIVATE = {'Cache-Control': 'private, no-store'}
 
 
-def public_event(event: Notification, detail: bool = False, version_count: int = 0) -> dict:
+def public_event(
+    event: Notification, detail: bool = False, version_count: int = 0, message_type: str | None = None
+) -> dict:
     item = {
         'id': event.id, 'kind': event.kind, 'sender': event.sender,
         'created_at': event.created_at.isoformat(),
+        'message_type': event.versions[-1]['type'] if detail and event.versions else message_type,
     }
     if event.kind == 'edited':
         item['edit_count'] = (len(event.versions) if detail else version_count) - 1
@@ -67,11 +70,16 @@ def setup_notifications(app, telegram_user_id, profile_user, avatar_response):
                     ).correlate(None).scalar_subquery()
                     stmt = stmt.where(tuple_(Notification.updated_at, Notification.id) <
                                       tuple_(timestamp, int(before)))
-                stmt = stmt.add_columns(func.jsonb_array_length(Notification.versions)).order_by(
+                # Only project the latest type, keeping the full JSON history deferred.
+                stmt = stmt.add_columns(
+                    func.jsonb_array_length(Notification.versions),
+                    func.jsonb_extract_path_text(Notification.versions, '-1', 'type'),
+                ).order_by(
                     Notification.updated_at.desc(), Notification.id.desc()
                 ).limit(21)
                 rows = (await session.execute(stmt)).all()
-                items = [public_event(row, version_count=count) for row, count in rows[:20]]
+                items = [public_event(row, version_count=count, message_type=kind)
+                         for row, count, kind in rows[:20]]
                 return web.json_response({'items': items, 'more': len(rows) > 20}, headers=PRIVATE)
             if int(event_id) > 2147483647:
                 raise web.HTTPNotFound()
