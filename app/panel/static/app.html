@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=21">
+  <link rel="stylesheet" href="/static/app.css?v=22">
   <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/premium.js?v=3"></script>
   <script defer src="/static/guide.js?v=3"></script>
   <script defer src="/static/inbox.js?v=5"></script>
-  <script defer src="/static/app.js?v=18"></script>
+  <script defer src="/static/app.js?v=19"></script>
 </head>
 <body>
   <div id="splash" role="status">
@@ -141,6 +141,13 @@
       <h2 id="accountTitle"></h2>
     </div>
     <div id="accountContent" aria-live="polite"></div>
+  </article>
+  <article id="settingsPage" hidden aria-labelledby="settingsTitle">
+    <div class="page-head">
+      <button id="leaveSettings"><svg data-icon="arrow-left"></svg></button>
+      <h2 id="settingsTitle"></h2>
+    </div>
+    <div class="preferences"></div>
   </article>
   <dialog aria-labelledby="modalTitle">
     <div class="bar"><h2 id="modalTitle"></h2><button id="close"><svg data-icon="x"></svg></button></div>

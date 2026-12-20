@@ -131,10 +131,10 @@ h2{font-size:22px;letter-spacing:-.6px}
 .commands .fine{font-size:13px;margin:6px 0}
 .commands .fine:first-of-type{font-family:monospace;color:#f5c2cb}
 
-#account{width:min(100%,520px);margin:0 auto;padding:0 20px 30px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;animation:enter .35s ease}
+#account,#settingsPage{width:min(100%,520px);margin:0 auto;padding:0 20px 30px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;animation:enter .35s ease}
 .page-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin-bottom:12px}
 .page-head h2{text-align:center;font-size:19px}
-#leaveGuide,#leaveAccount{background:var(--field);width:38px;height:38px;border-radius:13px}
+#leaveGuide,#leaveAccount,#leaveSettings{background:var(--field);width:38px;height:38px;border-radius:13px}
 #accountContent{display:grid;gap:12px}
 .identity{text-align:center;isolation:isolate;position:relative;overflow:hidden;padding:24px 12px 19px;border-radius:26px;background:radial-gradient(ellipse at 50% 0%,var(--tint),transparent 72%),#1c181e}
 .identity:before,.identity:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
@@ -158,7 +158,20 @@ h2{font-size:22px;letter-spacing:-.6px}
 .languages{display:flex;background:#ffffff09;padding:4px;border-radius:14px}
 .languages button{flex:1;padding:11px 6px;border-radius:11px;font-size:14px;color:var(--muted)}
 .languages [aria-pressed=true]{background:var(--tint);color:#ff98a6;font-weight:600}
+#settingsPage{animation:settings-in .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes settings-in{from{opacity:0;transform:translateX(24px)}}
+.preferences{display:grid;gap:12px}
+.preferences>*{min-width:0;padding:16px;border-radius:16px;background:var(--panel)}
+.preferences h3{display:flex;align-items:center;gap:9px;font-size:15px;margin:0 0 12px}
+.preferences h3 svg{color:var(--red);width:18px;height:18px}
 .preferences .switch,.preferences .field{background:var(--field)}
+.preferences .switch:last-child,.preferences .fine:last-child{margin-bottom:0}
+.preferences .fine{line-height:1.5}
+@media(max-width:360px),(max-height:680px){
+  .preferences{gap:8px}
+  .preferences>*{padding:12px}
+  .preferences .switch{padding:11px}
+}
 .preferences .switch i{transition:background .22s}
 .preferences .switch{color:#eeeef2}
 .preferences .switch[aria-checked=true] i:after{translate:16px}
@@ -171,7 +184,7 @@ dialog .bar{padding:18px 0 8px;margin:0}
 }
 @keyframes sheet-up{from{opacity:0;transform:translateY(35%)}}
 @media(max-width:360px),(max-height:680px){
-  #account{padding:0 12px 14px}
+  #account,#settingsPage{padding:0 12px 14px}
   .page-head{margin-bottom:6px}
   #accountContent{gap:8px}
   .portrait{width:64px;height:64px;font-size:22px}
@@ -188,7 +201,7 @@ button,a{transition:background-color .22s,color .22s,transform .2s}
 #next,.primary,.open-settings,.buy,.commands button,.report-link,.actions a{color:var(--pink);background:var(--tint);box-shadow:none;border-radius:11px}
 #next,#prev,.open-settings,.buy{font-size:15px;min-height:44px}
 .buy{display:flex;width:100%;justify-content:center;align-items:center;font-weight:600;margin-top:18px;padding:12px}
-#profile,#close,#prev,#leaveAccount,.row,.action,.field,.switch,.languages,.languages button{border-radius:10px}
+#profile,#close,#prev,#leaveAccount,#leaveSettings,.row,.action,.field,.switch,.languages,.languages button{border-radius:10px}
 #help{padding:10px;background:var(--field);border-radius:10px}
 #openGuide svg,#profile svg,#help svg,.action svg,.datum>svg,.row svg{color:var(--red)}
 #openGuide,#profile,#help{height:42px}
@@ -200,7 +213,7 @@ button,a{transition:background-color .22s,color .22s,transform .2s}
 dialog{max-height:min(92dvh,var(--app-height,92dvh))}
 #body .bar{background:var(--panel)}
 @media(hover:hover) and (pointer:fine){
-  :is(#next,#openGuide,#profile,#help,#prev,#leaveAccount,#close,.action,.open-settings,.buy,.commands button,.report-link,.store-plan,.languages button):hover{background-color:#ff485c2b;color:#ff95a0}
+  :is(#next,#openGuide,#profile,#help,#prev,#leaveAccount,#leaveSettings,#close,.action,.open-settings,.buy,.commands button,.report-link,.store-plan,.languages button):hover{background-color:#ff485c2b;color:#ff95a0}
 }
 
 /* Scroll edges for plans and command results */

@@ -126,7 +126,7 @@ function help() {
 async function save(key,value) {
   if (pending) return;
   pending=true;
-  const body=$('#body');
+  const body=$('.preferences');
   body.inert=true;
   try {
     Object.assign(me,await profileRequest({[key]:value}));
@@ -138,7 +138,7 @@ async function save(key,value) {
       profileCard();
       document.title=profileTitle()+' · Darkvion';
     }
-    if (modal.open && body.querySelector('.preferences')) {
+    if (!settingsPage.hidden) {
       const toggle=body.querySelector('[data-key="'+key+'"]');
       if (toggle) toggle.setAttribute('aria-checked',me[key]);
       else if (key==='command_prefix') {
@@ -146,12 +146,12 @@ async function save(key,value) {
         toast(ui.prefixSaved);
       } else {
         const draft=body.querySelector('.commands input').value;
-        const scroll=modal.scrollTop;
-        openSettings();
+        const scroll=settingsPage.scrollTop;
+        renderSettings();
         const input=body.querySelector('.commands input');
         input.value=draft;
         input.oninput();
-        modal.scrollTop=scroll;
+        settingsPage.scrollTop=scroll;
       }
     }
   } catch (error) {
@@ -198,12 +198,13 @@ function commandSettings() {
   };
   update();
   form.append(input,reset,submit);
-  block.append(node('h3',label),form,example,node('p',ui.prefixHint,'fine'));
+  block.append(settingHeading('hash',label),form,example,node('p',ui.prefixHint,'fine'));
   return block;
 }
 
 let errorStatus='401';
 const account=$('#account');
+const settingsPage=$('#settingsPage');
 const settingsTitle=()=>ui.settings;
 let avatarImage;
 
@@ -268,17 +269,23 @@ function profileCard() {
 
 function showPage() {
   if (!launch.hidden) return;
-  const active=location.hash==='#profile';
+  const settings=location.hash==='#settings' && !!me;
+  const active=location.hash==='#profile' || (location.hash==='#settings' && !me);
   if (modal.open) modal.close();
   account.hidden=!active;
+  settingsPage.hidden=!settings;
   const commands=location.hash==='#commands';
   guide.hidden=!commands;
   inbox.hidden=!/^#notifications(\/\d{1,10})?$/.test(location.hash);
-  main.hidden=active || commands || !inbox.hidden;
+  main.hidden=active || settings || commands || !inbox.hidden;
   if (inbox.hidden) clearInbox();
-  $('#profile').hidden=active;
+  $('#profile').hidden=active || settings;
   $('#openGuide').hidden=commands;
   document.title=active?profileTitle()+' · Darkvion':'Darkvion';
+  if (settings) {
+    settingsPage.scrollTop=0;
+    renderSettings();
+  }
   if (!inbox.hidden) renderInbox();
   if (commands) {
     $('#query').value='';
@@ -298,7 +305,21 @@ function profile() {
 }
 
 function openSettings() {
-  if (!me) return;
+  if (!me || !settingsPage.hidden) return;
+  history.pushState({fromSlides:true},'','#settings');
+  showPage();
+}
+
+function settingHeading(symbol,title) {
+  const heading=node('h3',title);
+  heading.prepend(icon(symbol));
+  return heading;
+}
+
+function renderSettings() {
+  document.title=settingsTitle()+' · Darkvion';
+  $('#settingsTitle').textContent=settingsTitle();
+  $('#leaveSettings').ariaLabel=ui.back;
   const languages=node('div','','languages');
   for (const [code,name] of [['ru','Русский'],['en','English']]) {
     const option=button(name,()=>{if (code!==me.language_code) save('language_code',code);},null,'');
@@ -313,13 +334,13 @@ function openSettings() {
     item.append(node('i'));
     return item;
   }
-  const controls=node('div','','preferences');
-  controls.append(node('h3',ui.language),languages,
-    node('h3',ui.notifications),
+  const language=node('div');
+  language.append(settingHeading('globe',ui.language),languages);
+  const notifications=node('div');
+  notifications.append(settingHeading('bell-ring',ui.notifications),
     toggle(ui.deleted,'notify_on_delete'),
-    toggle(ui.edited,'notify_on_edit'),
-    commandSettings());
-  sheet(settingsTitle(),controls);
+    toggle(ui.edited,'notify_on_edit'));
+  $('.preferences').replaceChildren(language,notifications,commandSettings());
 }
 
 function row(symbol,text) {
@@ -433,7 +454,10 @@ function previous() {
   if (modal.open) modal.close();
   else if (main.hidden) {
     if (history.state?.fromSlides) history.back();
-    else if (!inbox.hidden && location.hash.includes('/')) {
+    else if (!settingsPage.hidden) {
+      history.replaceState(null,'','#profile');
+      showPage();
+    } else if (!inbox.hidden && location.hash.includes('/')) {
       history.replaceState(null,'','#notifications');
       showPage();
     } else go(step);
@@ -449,6 +473,7 @@ $('#leaveInbox').onclick=previous;
 $('#help').onclick=help;
 $('#profile').onclick=profile;
 $('#leaveAccount').onclick=previous;
+$('#leaveSettings').onclick=previous;
 window.addEventListener('hashchange',showPage);
 $('#close').onclick=()=>modal.close();
 modal.onclose=()=>{notice.textContent='';syncBack();};
@@ -507,7 +532,7 @@ const params=new URLSearchParams(location.search);
 const startParam=tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
 const destination=startParam==='commands'?'commands':params.get('view');
 if (['profile','commands','settings'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
-  history.replaceState(null,'',location.pathname+'#'+(destination==='settings'?'profile':destination));
+  history.replaceState(null,'',location.pathname+'#'+destination);
 } else if (['connect','pin','premium'].includes(destination)) {
   step=['','connect','pin','premium'].indexOf(destination);
   history.replaceState(null,'',location.pathname);
@@ -537,7 +562,7 @@ function fillProgress(from,to,duration) {
 }
 
 async function finishLaunch() {
-  const page=[launch,account,guide,inbox,main].find(element=>!element.hidden);
+  const page=[launch,account,settingsPage,guide,inbox,main].find(element=>!element.hidden);
   const mark=$('.splash-mark');
   const start=mark.getBoundingClientRect();
   const destinationMark=page===main?$('.shield'):page===launch?$('.launch-mark'):null;
@@ -641,7 +666,6 @@ async function checkRegistration() {
   render();
   showPage();
   await finishLaunch();
-  if (destination==='settings' && !account.hidden) openSettings();
   refreshPremium();
 }
 
