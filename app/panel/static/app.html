@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script id="messages" type="application/json"><!-- messages --></script>
   <title>Darkvion</title>
-  <link rel="stylesheet" href="/static/app.css?v=23">
+  <link rel="stylesheet" href="/static/app.css?v=24">
   <script defer src="https://telegram.org/js/telegram-web-app.js?59"></script>
   <script id="plans" type="application/json"><!-- plans --></script>
   <script defer src="/static/mirror.js?v=1"></script>
-  <script defer src="/static/promo.js?v=1"></script>
-  <script defer src="/static/premium.js?v=4"></script>
+  <script defer src="/static/promo.js?v=2"></script>
+  <script defer src="/static/premium.js?v=5"></script>
   <script defer src="/static/guide.js?v=3"></script>
   <script defer src="/static/inbox.js?v=6"></script>
-  <script defer src="/static/app.js?v=20"></script>
+  <script defer src="/static/app.js?v=21"></script>
 </head>
 <body>
   <div id="splash" role="status">
@@ -136,6 +136,17 @@
       <button id="refreshInbox"><svg data-icon="refresh-cw"></svg></button>
     </div>
     <div id="events" aria-live="polite"></div>
+  </article>
+  <article id="subscriptions" hidden aria-labelledby="subscriptionsTitle">
+    <div class="page-head">
+      <button id="leavePlans"><svg data-icon="arrow-left"></svg></button>
+      <h2 id="subscriptionsTitle"></h2>
+    </div>
+    <div id="plansScroll">
+      <div id="myPeriods"></div>
+      <div id="planPromo"></div>
+      <div id="planOptions"></div>
+    </div>
   </article>
   <article id="account" hidden aria-labelledby="accountTitle">
     <div class="page-head">

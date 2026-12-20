@@ -279,3 +279,7 @@ web-mirrorDelete = Disconnect and delete token
 web-mirrorConfirm = Remove the mirror? Files from this bot may become unavailable. The bot itself will remain in BotFather.
 web-mainOnly = Purchases are available in the main bot
 web-promoLimit = Too many attempts. Try again in a minute.
+web-subscriptions = Subscriptions
+web-viewPlans = Explore plans
+web-premiumIntro = Compare daily activity, find peak hours and export chat statistics.
+web-scheduled = Scheduled

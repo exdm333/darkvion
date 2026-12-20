@@ -264,6 +264,7 @@ function profileCard() {
   detail('calendar-days',ui.joined,date.format(new Date(me.created_at)));
   const open=button(settingsTitle(),openSettings,'settings','open-settings');
   root.replaceChildren(identity,info,
+    button(ui.subscriptions,openPlans,'crown','open-settings'),
     button(ui.notifications,()=>openInbox(),'bell-ring','open-settings'),open);
   if (!mirrorId) root.append(button(ui.mirror,openMirror,'bot','open-settings'));
   else root.append(node('div',ui.mirrorPrivacy,'mirror-note'));
@@ -276,10 +277,11 @@ function showPage() {
   if (modal.open) modal.close();
   account.hidden=!active;
   settingsPage.hidden=!settings;
+  subscriptionsPage.hidden=location.hash!=='#premium';
   const commands=location.hash==='#commands';
   guide.hidden=!commands;
   inbox.hidden=!/^#notifications(\/\d{1,10})?$/.test(location.hash);
-  main.hidden=active || settings || commands || !inbox.hidden;
+  main.hidden=!subscriptionsPage.hidden || active || settings || commands || !inbox.hidden;
   if (inbox.hidden) clearInbox();
   $('#profile').hidden=active || settings;
   $('#openGuide').hidden=commands;
@@ -287,6 +289,15 @@ function showPage() {
   if (settings) {
     settingsPage.scrollTop=0;
     renderSettings();
+  }
+  if (!subscriptionsPage.hidden) {
+    document.title=ui.subscriptions+' · Darkvion';
+    $('#subscriptionsTitle').textContent=ui.subscriptions;
+    $('#leavePlans').ariaLabel=ui.back;
+    $('#plansScroll').scrollTop=0;
+    plansOpenedAt=performance.now();
+    renderSubscriptions(true);
+    if (me) refreshPremium();
   }
   if (!inbox.hidden) renderInbox();
   if (commands) {
@@ -404,7 +415,7 @@ function render(direction=0) {
     content.append(node('p',ui.pinText),
       row('pin',ui.pinHint));
   } else {
-    showPlans(content);
+    content.append(node('p',ui.premiumIntro),button(ui.viewPlans,openPlans,'crown','open-settings view-plans'));
   }
   const nav=$('nav');
   nav.ariaLabel=ui.pages;
@@ -448,7 +459,6 @@ function go(index) {
   }
   const direction=Math.sign(index-step);
   step=index;
-  if (step===3 && me) refreshPremium();
   render(direction);
   window.scrollTo(0,0);
 }
@@ -477,6 +487,7 @@ $('#help').onclick=help;
 $('#profile').onclick=profile;
 $('#leaveAccount').onclick=previous;
 $('#leaveSettings').onclick=previous;
+$('#leavePlans').onclick=previous;
 window.addEventListener('hashchange',showPage);
 $('#close').onclick=()=>modal.close();
 modal.onclose=()=>{notice.textContent='';syncBack();};
@@ -535,10 +546,10 @@ const params=new URLSearchParams(location.search);
 const startParam=tg?.initDataUnsafe?.start_param || params.get('tgWebAppStartParam');
 const appPath=location.pathname+(mirrorId?'?mirror='+encodeURIComponent(mirrorId):'');
 const destination=startParam==='commands'?'commands':params.get('view');
-if (['profile','commands','settings'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
+if (['profile','commands','settings','premium'].includes(destination) || /^notifications(\/\d{1,10})?$/.test(destination)) {
   history.replaceState(null,'',appPath+'#'+destination);
-} else if (['connect','pin','premium'].includes(destination)) {
-  step=['','connect','pin','premium'].indexOf(destination);
+} else if (['connect','pin'].includes(destination)) {
+  step=['','connect','pin'].indexOf(destination);
   history.replaceState(null,'',appPath);
 }
 render();
@@ -566,7 +577,7 @@ function fillProgress(from,to,duration) {
 }
 
 async function finishLaunch() {
-  const page=[launch,account,settingsPage,guide,inbox,main].find(element=>!element.hidden);
+  const page=[launch,account,settingsPage,subscriptionsPage,guide,inbox,main].find(element=>!element.hidden);
   const mark=$('.splash-mark');
   const start=mark.getBoundingClientRect();
   const destinationMark=page===main?$('.shield'):page===launch?$('.launch-mark'):null;
@@ -670,7 +681,6 @@ async function checkRegistration() {
   render();
   showPage();
   await finishLaunch();
-  refreshPremium();
 }
 
 checkRegistration();

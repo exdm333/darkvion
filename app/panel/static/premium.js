@@ -1,5 +1,41 @@
 const plans=JSON.parse(document.getElementById('plans').textContent);
-let periods=[], paying=false, starsMethod;
+const subscriptionsPage=document.getElementById('subscriptions');
+let periods=[], paying=false, starsMethod, plansOpenedAt;
+
+function openPlans() {
+  history.pushState({fromSlides:true},'','#premium');
+  showPage();
+}
+
+function renderSubscriptions(resetPromo=false) {
+  if (subscriptionsPage.hidden) return;
+  if (resetPromo && me) $('#planPromo').replaceChildren(promoField());
+  const current=activePlan();
+  const timeline=$('#myPeriods');
+  timeline.replaceChildren();
+  for (const period of periods) {
+    if (Date.parse(period.end)<=Date.now()) continue;
+    const active=period===current;
+    const row=node('div','','plan-period');
+    const info=node('div');
+    info.append(node('b',period.plan+' · '+(active?ui.current:ui.scheduled)),
+      node('small',dateLabel(period.start)+' — '+dateLabel(period.end)));
+    row.append(icon(active?'crown':'clock-3'),info);
+    if (active) row.append(button(ui.report,showReport,'chart-no-axes-combined','report-link'));
+    timeline.append(row);
+  }
+  const options=$('#planOptions');
+  options.replaceChildren();
+  showPlans(options);
+  // Keep the entrance timeline when prices or periods arrive mid-transition.
+  const elapsed=performance.now()-plansOpenedAt;
+  if (!reduced.matches && elapsed<660) {
+    options.querySelectorAll('.tier').forEach((card,i)=>{
+      card.animate([{opacity:0,transform:'translateY(17px)'},{opacity:1,transform:'none'}],
+        {duration:480,delay:i*90-elapsed,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+    });
+  }
+}
 
 async function refreshPrices() {
   try {
@@ -14,7 +50,7 @@ async function refreshPrices() {
   } catch {
     starsMethod={enabled:false};
   }
-  if (step===3 && !main.hidden) render();
+  renderSubscriptions();
 }
 
 document.addEventListener('DOMContentLoaded',refreshPrices);
@@ -44,7 +80,7 @@ async function refreshPremium(afterPayment=false) {
       const updated=await premiumRequest();
       if (JSON.stringify(periods)!==JSON.stringify(updated)) {
         periods=updated;
-        if (step===3) render();
+        renderSubscriptions();
       }
       if (!afterPayment) return;
       if (periods.length>count) return toast(ui.confirmed);
@@ -52,7 +88,7 @@ async function refreshPremium(afterPayment=false) {
     }
     toast(ui.processing);
   } catch (error) {
-    if (afterPayment || step===3) toast(problem(error.message));
+    if (afterPayment || !subscriptionsPage.hidden) toast(problem(error.message));
   }
 }
 
@@ -68,19 +104,20 @@ function adjusted(amount) {
 }
 
 function showPlans(content) {
-  if (me) content.append(promoField());
   if (mirrorId && me?.main_bot) {
     const link=node('a',ui.mainOnly+' · @'+me.main_bot,'open-settings');
     link.href='https://t.me/'+me.main_bot;
     content.append(link);
   }
   const active=activePlan();
-  if (active) content.append(button(active.plan+' · '+ui.until+' '+dateLabel(active.end)+' · '+ui.report,
-    showReport,'chart-no-axes-combined','report-link'));
   const list=node('div','','plans');
   for (const [name,plan] of Object.entries(plans)) {
     const card=node('article','','tier '+name);
     const title=node('h2',name);
+    const emblem=node('span','','tier-emblem');
+    emblem.append(icon({Plus:'layers',Pro:'sparkles',Ultra:'crown'}[name]));
+    title.prepend(emblem);
+    card.classList.toggle('current',active?.plan===name);
     if (active?.plan===name) title.append(node('small',ui.current));
     const price=node('div','','price');
     price.append(node('strong','≈ '+adjusted(plan.rub)+' ₽'),node('span',ui.period));
@@ -95,8 +132,10 @@ function showPlans(content) {
     const choose=button((active?.plan===name?ui.extend:ui.choose)+' '+name,
       ()=>checkoutSheet(name),null,'buy');
     card.append(title);
-    if (!mirrorId && starsMethod?.enabled) card.append(price,stars,choose);
+    const canBuy=!mirrorId && starsMethod?.enabled;
+    if (canBuy) card.append(price,stars);
     card.append(perks);
+    if (canBuy) card.append(choose);
     list.append(card);
   }
   content.append(node('p',mirrorId?ui.mirrorPrivacy:starsMethod?.enabled?ui.priceHint:starsMethod?ui.paymentOff:ui.loading,'term'),list);
@@ -138,8 +177,8 @@ async function buy(name,pay) {
     const status=await new Promise(resolve=>tg.openInvoice(invoice.url,resolve));
     if (status==='paid' || status==='pending') {
       discount=null;
-      promoDraft='';
-      if (step===3) render();
+      promoDraft=promoMessage='';
+      renderSubscriptions(true);
       modal.close();
       toast(ui.verifying);
       await refreshPremium(true);
@@ -149,7 +188,7 @@ async function buy(name,pay) {
       modal.close();
       discount=null;
       promoMessage=ui.promoError;
-      render();
+      renderSubscriptions(true);
     } else if (error.message==='409') {
       modal.close();
       await refreshPrices();

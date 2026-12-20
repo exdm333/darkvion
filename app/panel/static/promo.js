@@ -34,7 +34,7 @@ function promoField(store=false) {
       discount=null;
       promoDraft=promoMessage='';
       if (store) refreshStore();
-      else render();
+      else renderSubscriptions(true);
       return;
     }
     const code=input.value.trim();
@@ -68,7 +68,7 @@ function promoField(store=false) {
     } finally {
       applying=false;
       if (store) refreshStore();
-      else if (!main.hidden && step===3) render();
+      else renderSubscriptions(true);
     }
   };
   return box;
