@@ -22,10 +22,13 @@ ONE = Decimal(1)
 def parse_rates(rows):
     usd = {}
     for row in rows:
-        if (row.get("is_valid") is not True or row.get("target") != "USD"
+        if (not isinstance(row, dict) or row.get("is_valid") is not True or row.get("target") != "USD"
                 or row.get("source") not in ASSETS):
             continue
-        rate = Decimal(str(row["rate"]))
+        try:
+            rate = Decimal(str(row.get("rate")))
+        except InvalidOperation:
+            continue
         if rate.is_finite() and rate > 0:
             usd[row["source"]] = rate
     rates = {"USDT": ONE}
@@ -77,16 +80,18 @@ async def crypto_invoice(payment: Payment) -> str:
         async with client.post(API + "createInvoice", json=body,
                                headers=headers, allow_redirects=False) as response:
             data = await response.json()
-    if not data.get("ok"):
+    if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("result"), dict):
         raise web.HTTPBadGateway()
     result = data["result"]
     if (result.get("asset") != payment.currency or result.get("payload") != payment.reference
             or Decimal(str(result["amount"])) != payment.amount):
         raise ValueError
-    payment.invoice_id = int(result["invoice_id"])
-    url = result["bot_invoice_url"]
-    if not url.lower().startswith("https://t.me/"):
+    invoice_id = result.get("invoice_id")
+    url = result.get("bot_invoice_url")
+    if (type(invoice_id) is not int or not 0 < invoice_id < 2**63
+            or not isinstance(url, str) or not url.lower().startswith("https://t.me/")):
         raise web.HTTPBadGateway()
+    payment.invoice_id = invoice_id
     return url
 
 
@@ -96,7 +101,8 @@ async def crypto_webhook(request: web.Request) -> web.Response:
     raw = await request.read()
     key = hashlib.sha256(settings.CRYPTO_PAY_TOKEN.get_secret_value().encode()).digest()
     signature = hmac.new(key, raw, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature, request.headers.get("crypto-pay-api-signature", "")):
+    supplied = request.headers.get("crypto-pay-api-signature", "")
+    if not supplied.isascii() or not hmac.compare_digest(signature, supplied):
         raise web.HTTPForbidden()
     try:
         update = json.loads(raw)
@@ -105,14 +111,22 @@ async def crypto_webhook(request: web.Request) -> web.Response:
         invoice = update["payload"]
         amount = Decimal(str(invoice["amount"]))
         reference = invoice["payload"]
+        invoice_id = invoice["invoice_id"]
+        if (not isinstance(reference, str) or not reference.isascii() or not reference.isprintable()
+                or not 0 < len(reference) <= 48 or type(invoice_id) is not int or not 0 < invoice_id < 2**63):
+            raise ValueError
     except (ValueError, KeyError, TypeError, InvalidOperation):
         raise web.HTTPBadRequest() from None
     async with async_session.begin() as session:
         payment = await find_order(session, reference)
-        if (not payment or payment.currency not in ASSETS or not payment.invoice_id
-                or payment.invoice_id != invoice.get("invoice_id")
+        if (not payment or payment.currency not in ASSETS
                 or invoice.get("asset") != payment.currency or invoice.get("status") != "paid"
                 or not amount.is_finite() or amount != payment.amount):
+            raise web.HTTPBadRequest()
+        # A paid webhook can race the transaction that records the provider's ID.
+        if payment.invoice_id is None:
+            raise web.HTTPServiceUnavailable(headers={"Retry-After": "5"})
+        if payment.invoice_id != invoice_id:
             raise web.HTTPBadRequest()
         if not payment.charge:
             await activate(session, payment, f"crypto:{payment.invoice_id}")

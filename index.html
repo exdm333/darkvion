@@ -290,7 +290,7 @@ curl -i https://bot.example.com/api/me</code></pre></figure>
 <tr><td>docker-compose.yml</td><td>Четыре сервиса, сеть, порты и тома. PostgreSQL 17, Redis 8, bot, panel.</td></tr>
 <tr><td>Dockerfile</td><td>Двухэтапная сборка. Python 3.12, Poetry 2.5.1, зависимости из pyproject.toml и poetry.lock. Исходники app копируются в образ.</td></tr>
 <tr><td>Makefile</td><td>Короткие команды для Docker. В Windows используется cmd.exe. В рецептах Make нужен настоящий символ табуляции.</td></tr>
-<tr><td>app/main.py</td><td>Создание Bot и Dispatcher, RedisStorage, middleware, локализация, регистрация роутеров, запуск polling. При старте снимает webhook самого Telegram с сохранением ожидающих обновлений.</td></tr>
+<tr><td>app/main.py</td><td>Создание Bot и Dispatcher, middleware, локализация, регистрация роутеров, запуск polling. При старте снимает webhook самого Telegram с сохранением ожидающих обновлений.</td></tr>
 <tr><td>app/handlers/routers.py</td><td>Порядок обработки. Узкий обработчик размещай перед общим, иначе общий может принять событие раньше.</td></tr>
 <tr><td>app/handlers/user/ и admin/</td><td>Команды пользователей, кнопки, настройки, платежи и административный вход.</td></tr>
 <tr><td>app/handlers/bc_events/</td><td>События подключённых личных диалогов. Новые, отредактированные, удалённые сообщения и команды.</td></tr>
@@ -518,7 +518,7 @@ users.text_modes. Повторный вызов режима выключает 
 flag-words-desc = Считать слова</code></pre></figure>
 <p>Пересобери bot, проверь .help, .length Hello world (11), .length Hello world -w -tb (2 в личку) и пустой ввод. Для новой ошибки используй CommandError с ключом перевода. Не выбирай короткий флаг -tb для другой цели.</p>
 <h3>Сохранение событий</h3>
-<p>Redis хранит соответствие business_connection_id владельцу. app/utils/bc_cache.py кэширует его на 86400 секунд и при отсутствии запрашивает Telegram. Создание, изменение и удаление обрабатывают разные файлы в bc_events. При правке уведомлений проверяй edited_messages.py, deleted_messages.py и настройки notify_on_edit, notify_on_delete. Изменение подписи переключателя в WebApp не меняет логику обработчиков.</p>
+<p>Redis хранит соответствие пары bot_id и business_connection_id владельцу. app/utils/bc_cache.py кэширует его на 86400 секунд и при отсутствии записи или сбое Redis запрашивает Telegram. Middleware проверяет регистрацию и блокировку владельца до обработки сообщений. Создание, изменение и удаление обрабатывают разные файлы в bc_events. При правке уведомлений проверяй edited_messages.py, deleted_messages.py и настройки notify_on_edit, notify_on_delete. Изменение подписи переключателя в WebApp не меняет логику обработчиков.</p>
 </section>
 <section id="db"><h2><a href="#db"><em>12</em>База и миграции</a></h2>
 <div class="matrix"><table><thead>

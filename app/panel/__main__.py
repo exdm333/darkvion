@@ -7,6 +7,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import monotonic, time
+from weakref import WeakValueDictionary
 
 from aiohttp import ClientError, web
 from aiogram import Bot
@@ -26,7 +27,7 @@ from .localization import web_messages
 from .messages import LABELS, describe, download_file
 from ..commands.parser import valid_prefix
 from ..core import settings
-from ..database.models import Automation, Mirror, Message, Notification, Payment, User
+from ..database.models import Automation, Mirror, Message, Notification, Payment, Setting, User
 from ..database.repositories.setting_repository import SettingRepository
 from ..database.session import async_session, engine
 
@@ -61,19 +62,20 @@ def authorize(raw: str) -> None:
 class AvatarCache:
     def __init__(self):
         self.entries = OrderedDict()
+        self.locks = WeakValueDictionary()
         self.slots = asyncio.Semaphore(3)
         self.retry_after = 0
 
     async def get(self, uid: int) -> bytes | None:
-        async with self.slots:
+        async with self.locks.setdefault(uid, asyncio.Lock()):
             expires, photo = self.entries.get(uid, (0, None))
             if expires > monotonic():
                 self.entries.move_to_end(uid)
                 return photo
-            if self.retry_after > monotonic():
-                return None
             try:
-                async with asyncio.timeout(6):
+                async with self.slots, asyncio.timeout(6):
+                    if self.retry_after > monotonic():
+                        return None
                     photo = await self.download(uid)
             except TelegramRetryAfter as exc:
                 self.retry_after = monotonic() + exc.retry_after
@@ -247,23 +249,26 @@ async def conversations(request: web.Request) -> web.Response:
     selected = request.match_info.get("peer")
     base = select(Message).where(Message.telegram_id == uid, peer_id.is_not(None))
     if selected is None:
-        # Page by the newest record in each conversation, not by individual messages.
-        ranked = base.with_only_columns(
-            Message.id, Message.created_at, peer.label("peer"),
-            func.count().over(partition_by=peer_id).label("count"),
-            func.row_number().over(partition_by=peer_id, order_by=Message.id.desc()).label("rank"),
-        ).subquery()
-        stmt = select(ranked).where(
-            ranked.c.rank == 1, ranked.c.id < before if before else True).order_by(ranked.c.id.desc())
+        # Aggregate IDs first. Read the contact JSON only for the latest row of each page.
+        latest = func.max(Message.id)
+        groups = base.with_only_columns(
+            latest.label("id"), func.count().label("count")
+        ).group_by(peer_id)
+        if before:
+            groups = groups.having(latest < before)
+        page = groups.order_by(latest.desc()).limit(PAGE_SIZE + 1).subquery()
+        stmt = select(Message.id, Message.created_at, peer.label("peer"), page.c.count).join(
+            page, Message.id == page.c.id).order_by(Message.id.desc())
     else:
         stmt = base.with_only_columns(
             Message.id, Message.created_at, outgoing.label("outgoing"),
             Message.content_type, Message.message_text,
             Message.message_data, Message.telegram_message_id,
-        ).where(peer_id == selected, Message.id < before if before else True).order_by(Message.id.desc())
+        ).where(peer_id == selected, Message.id < before if before else True).order_by(
+            Message.id.desc()).limit(PAGE_SIZE + 1)
 
     async with async_session() as session:
-        rows = (await session.execute(stmt.limit(PAGE_SIZE + 1))).mappings().all()
+        rows = (await session.execute(stmt)).mappings().all()
     items = []
     for row in rows[:PAGE_SIZE]:
         item = {"id": row.id, "date": row.created_at.isoformat()}
@@ -396,14 +401,15 @@ IDENTITY = web.AppKey("identity", BotIdentity)
 
 
 async def profile_user(session, uid: int) -> User:
-    user = await session.scalar(select(User).where(User.telegram_id == uid))
-    if not user:
+    maintenance = select(Setting.maintenance_mode).limit(1).scalar_subquery()
+    row = (await session.execute(select(User, maintenance).where(User.telegram_id == uid))).one_or_none()
+    if row is None:
         raise web.HTTPNotFound()
+    user, paused = row
     if uid != settings.OWNER_ID:
         if user.is_blocked:
             raise web.HTTPForbidden()
-        current = await SettingRepository(session).get_settings()
-        if current and current.maintenance_mode:
+        if paused:
             raise web.HTTPServiceUnavailable()
     return user
 
@@ -556,7 +562,7 @@ async def cleanup(app: web.Application) -> None:
     await engine.dispose()
 
 
-def create_app() -> web.Application:
+def create_app(*, support_worker=True) -> web.Application:
     app = web.Application(middlewares=[mirror_context])
     app[AVATARS] = AvatarCache()
     app.router.add_get("/api/users/{uid:[0-9]{1,19}}/avatar", avatar)
@@ -565,7 +571,7 @@ def create_app() -> web.Application:
     setup_broadcast(app, authorize)
     setup_mirrors(app, telegram_user_id, profile_user)
     setup_notifications(app, telegram_user_id, profile_user, avatar_response)
-    setup_support(app, telegram_user_id, profile_user, authorize)
+    setup_support(app, telegram_user_id, profile_user, authorize, worker=support_worker)
     app.router.add_get("/premium", store_page)
     app.router.add_get("/", index)
     app.router.add_get("/admin", index)

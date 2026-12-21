@@ -1,16 +1,17 @@
+import asyncio
+from contextlib import nullcontext
+from typing import Any, Awaitable, Callable
+from weakref import WeakValueDictionary
+
 from aiogram import BaseMiddleware
-from sqlalchemy import update, func, select
+from aiogram.types import Message, TelegramObject, Update
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ..database.models import User, Setting
 from ..core import settings
-from aiogram.types import Message, TelegramObject
-
-from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
-
-from ..database.repositories import (
-    UserRepository, MessageRepository, SettingRepository
-)
-from typing import Callable, Awaitable, Any
+from ..database.models import Setting, User
+from ..database.repositories import MessageRepository, SettingRepository, UserRepository
+from ..utils.bc_cache import get_bc_owner
 
 
 class DIMiddleware(BaseMiddleware):
@@ -19,14 +20,33 @@ class DIMiddleware(BaseMiddleware):
         session_pool: async_sessionmaker[AsyncSession]
     ) -> None:
         self.session_pool = session_pool
+        self.chat_locks = WeakValueDictionary()
 
     async def __call__(
         self,
         handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
+        event: Update,
         data: dict[str, Any]
     ) -> Any:
-        async with self.session_pool() as session:
+        business = event.business_message or event.edited_business_message or event.deleted_business_messages
+        # Keep new/edit/delete in polling order without waiting with an open DB connection.
+        lock: asyncio.Lock | nullcontext = nullcontext()
+        # Outgoing commands such as .type must not stall incoming messages.
+        if event.deleted_business_messages or (
+            business and business.from_user and business.from_user.id == business.chat.id
+        ):
+            key = (data['bot'].id, business.business_connection_id, business.chat.id)
+            lock = self.chat_locks.setdefault(key, asyncio.Lock())
+        async with lock, self.session_pool() as session:
+            users = UserRepository(session)
+            if business:
+                owner = await get_bc_owner(data['bot'], business.business_connection_id)
+                if not owner:
+                    return
+                user = await users.get_user(telegram_id=owner['id'])
+                if not user or user.is_blocked:
+                    return
+                data.update(owner=owner, business_user=user)
             actor = data.get("event_from_user")
             payment = isinstance(event.message, Message) and (
                 event.message.successful_payment or event.message.refunded_payment
@@ -48,7 +68,7 @@ class DIMiddleware(BaseMiddleware):
                         await event.message.answer(notice)
                     return
             data['session'] = session
-            data['user_repo'] = UserRepository(session)
+            data['user_repo'] = users
             data['message_repo'] = MessageRepository(session)
             data['setting_repo'] = SettingRepository(session)
             result = await handler(event, data)

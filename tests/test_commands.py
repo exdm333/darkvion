@@ -53,6 +53,7 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         self.settings = SimpleNamespace(maintenance_mode=False)
         self.messages = AsyncMock()
         self.dp = Dispatcher(
+            owner={'id': 100}, business_user=self.user,
             command_registry=build_command_registry(),
             user_repo=SimpleNamespace(get_user=AsyncMock(return_value=self.user),
                                       toggle_text_mode=AsyncMock(return_value=True), session=AsyncMock()),
@@ -66,10 +67,6 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         I18nMiddleware(core=self.core, manager=I18nManager()).setup(self.dp)
         await self.core.startup()
         self.dp.include_router(get_commands_router())
-        for path in ('app.filters.is_dot_command', 'app.middlewares.i18n_manager'):
-            mock = patch(path + '.get_bc_owner', AsyncMock(return_value={'id': 100}))
-            mock.start()
-            self.addCleanup(mock.stop)
 
     async def asyncTearDown(self):
         await self.dp['command_registry'].get('fake').close()
@@ -90,6 +87,7 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
             business_connection_id='connection', chat_id=200, message_id=15, text='4', parse_mode=None
         )
         self.messages.save_message.assert_awaited_once()
+        self.assertEqual(self.messages.save_message.await_args.kwargs['message'].text, '4')
         self.bot.send_message.assert_not_awaited()
 
     async def test_flags(self):
@@ -212,6 +210,7 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('успешно', answers)
         self.assertIn('удалить', answers)
         self.messages.save_message.assert_awaited_once()
+        self.assertEqual(self.messages.save_message.await_args.kwargs['message'].text, '.calc 1/0')
 
     async def test_modes(self):
         for name in ('bold', 'italic', 'underline', 'monospace', 'kawaii', 'tsundere', 'yandere', 'leet'):
@@ -259,15 +258,14 @@ class BusinessCommands(unittest.IsolatedAsyncioTestCase):
         from app.handlers.bc_events.new_messages import cmd_new_message
         self.user.text_modes = ['bold']
         owner = {'id': 100, 'first_name': 'Test', 'last_name': None, 'username': None}
-        with patch('app.handlers.bc_events.new_messages.get_bc_owner', AsyncMock(return_value=owner)):
-            for actor in (100, 200):
-                event = Message.model_validate(dict(
-                    message_id=15, date=12345, business_connection_id='connection', text='Hello',
-                    chat={'id': 200, 'type': 'private'},
-                    from_user={'id': actor, 'first_name': 'Test', 'is_bot': False}
-                ))
-                await cmd_new_message(event, self.bot, AsyncMock(), self.dp['user_repo'],
-                                      self.dp['setting_repo'], self.core, self.messages)
+        for actor in (100, 200):
+            event = Message.model_validate(dict(
+                message_id=15, date=12345, business_connection_id='connection', text='Hello',
+                chat={'id': 200, 'type': 'private'},
+                from_user={'id': actor, 'first_name': 'Test', 'is_bot': False}
+            ))
+            await cmd_new_message(event, self.bot, AsyncMock(), owner, self.user,
+                                  self.dp['setting_repo'], self.core, self.messages)
         self.bot.edit_message_text.assert_awaited_once()
         self.assertEqual(self.bot.edit_message_text.await_args.kwargs['entities'][0].type, 'bold')
         self.assertEqual(self.messages.save_message.await_count, 2)

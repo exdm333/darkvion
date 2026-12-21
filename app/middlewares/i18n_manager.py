@@ -1,9 +1,8 @@
-from aiogram import Bot
 from aiogram.types import Update, User
 from aiogram_i18n.managers import BaseManager
 
 from ..database.repositories import UserRepository
-from ..utils.bc_cache import get_bc_owner
+from ..database.models import User as Account
 
 
 class I18nManager(BaseManager):
@@ -12,22 +11,13 @@ class I18nManager(BaseManager):
         event: Update,
         event_from_user: User | None = None,
         user_repo: UserRepository = None,
-        bot: Bot = None,
+        business_user: Account | None = None,
         **data
     ) -> str:
-        business_event = (
-            event.deleted_business_messages
-            or event.business_message
-            or event.edited_business_message
-        )
+        if business_user:
+            return business_user.language_code or self.default_locale
         if event.business_connection:
             telegram_id = event.business_connection.user.id
-        elif business_event:
-            owner = await get_bc_owner(
-                bot=bot,
-                business_connection_id=business_event.business_connection_id
-            )
-            telegram_id = owner['id'] if owner else None
         else:
             telegram_id = event_from_user.id if event_from_user else None
         if telegram_id is not None and user_repo:

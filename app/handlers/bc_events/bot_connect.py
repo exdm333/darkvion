@@ -19,27 +19,21 @@ logger = logging.getLogger(__name__)
 bot_connect_router = Router(name='bot_connect_router')
 
 
-async def record_connection(session: AsyncSession, event: BusinessConnection, bot_id: int) -> None:
+async def record_connection(session: AsyncSession, event: BusinessConnection, bot_id: int) -> bool:
     # BusinessConnection.date is the establishment time, even on a disable event.
     received = datetime.now(timezone.utc)
-    values = dict(connection_id=event.id, enabled=event.is_enabled, updated_at=received)
-    if event.is_enabled:
-        values['connected_at'] = event.date
-    else:
-        values['disconnected_at'] = received
-    statement = insert(Automation).values(
-        telegram_id=event.user.id, bot_id=bot_id, connected_at=event.date,
-        connection_id=event.id, enabled=event.is_enabled, updated_at=received,
-        disconnected_at=None if event.is_enabled else received,
-    )
+    values = dict(connection_id=event.id, enabled=event.is_enabled, updated_at=received,
+                  connected_at=event.date, disconnected_at=None if event.is_enabled else received)
+    statement = insert(Automation).values(telegram_id=event.user.id, bot_id=bot_id, **values)
     # Ignore duplicate deliveries and late disconnects from an older connection.
-    await session.execute(statement.on_conflict_do_update(
+    result = await session.execute(statement.on_conflict_do_update(
         constraint='uq_automation_user_bot', set_=values,
         where=(Automation.updated_at <= received) & (
             ((Automation.connection_id == event.id) & (Automation.enabled != event.is_enabled))
             | ((Automation.connection_id != event.id) & (Automation.connected_at <= event.date))
         ),
     ))
+    return result.rowcount > 0
 
 
 @bot_connect_router.business_connection()
@@ -50,16 +44,17 @@ async def cmd_business_connection(
     session: AsyncSession,
 ) -> None:
     try:
-        await record_connection(session, event, bot.id)
+        changed = await record_connection(session, event, bot.id)
         await session.commit()
     except (SQLAlchemyError, OSError, TimeoutError) as exc:
+        changed = True
         await session.rollback()
         logger.warning('Could not save business connection status (%s)', type(exc).__name__)
 
     try:
         async with asyncio.timeout(2):
-            if event.is_enabled:
-                await set_bc_owner(event.id, {
+            if changed and event.is_enabled:
+                await set_bc_owner(bot.id, event.id, {
                     'id': event.user.id,
                     'first_name': event.user.first_name,
                     'last_name': event.user.last_name,
@@ -67,10 +62,12 @@ async def cmd_business_connection(
                     'language_code': event.user.language_code,
                 })
             else:
-                await invalidate_bc_owner(event.id)
+                await invalidate_bc_owner(bot.id, event.id)
     except (RedisError, OSError, TimeoutError):
         logger.warning('Could not update business connection cache (enabled=%s)', event.is_enabled)
 
+    if not changed:
+        return
     # Telegram supplies a separate destination for the private chat with the owner.
     try:
         await bot.send_message(

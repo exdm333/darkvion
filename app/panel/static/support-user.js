@@ -151,7 +151,8 @@ function renderSupport() {
       picker.busy(false);
       field.disabled=supportSubmitting=false;
       updateCount();
-      if (!root.contains(form) && !supportPage.hidden) {
+      // An upload may finish after the user opened a chat. Keep its draft and polling intact.
+      if (!root.contains(form) && !supportPage.hidden && !userChat) {
         renderSupport();
         if (sent) toast(ui.supportSent);
       }

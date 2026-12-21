@@ -186,7 +186,7 @@ class SupportRoutes(unittest.IsolatedAsyncioTestCase):
 
     async def test_closed_chat_is_read_only_on_both_sides(self):
         row = ticket()
-        self.session.get.return_value = self.session.scalar.return_value = row
+        self.session.get.return_value = row
         path = "/api/admin/support/17"
         for _ in range(2):
             res = await self.client.patch(path, headers={AUTH: "owner"}, json={"status": "closed"})
@@ -196,9 +196,10 @@ class SupportRoutes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res.status, 400)
         for endpoint, actor in (("admin", "owner"), ("me", "sender")):
             path = f"/api/{endpoint}/support/17"
+            self.session.scalar.side_effect = [row, None, *([1] if actor == "sender" else []), row, None, row]
             res = await self.client.post(path, headers={AUTH: actor}, json=self.data)
             self.assertEqual(res.status, 409)
-            self.assertIn("FOR UPDATE", str(self.session.scalar.call_args.args[0]))
+            self.assertIn("FOR UPDATE", str(self.session.scalar.await_args_list[-2].args[0]))
             res = await self.client.post(path, headers={AUTH: actor}, data=self.upload(b"%PDF-1.4"))
             self.assertEqual(res.status, 409)
             self.session.add_all.assert_not_called()
@@ -236,10 +237,13 @@ class SupportRoutes(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(res.status, 201)
             reply = self.session.add.call_args.args[0]
             self.assertEqual((reply.ticket_id, reply.from_admin, reply.body), (17, actor == "owner", "Вопрос"))
-            self.session.scalar.side_effect = [row, reply]
-            retry = await self.client.post(path, headers={AUTH: actor}, json=self.data)
-            self.assertEqual(retry.status, 200)
-            self.assertEqual(await res.json(), await retry.json())
+            for closed in (None, datetime.now(timezone.utc)):
+                row.closed_at = closed
+                self.session.scalar.side_effect = [row, reply]
+                retry = await self.client.post(path, headers={AUTH: actor}, json=self.data)
+                self.assertEqual(retry.status, 200)
+                self.assertEqual(await res.json(), await retry.json())
+            row.closed_at = None
         self.assertEqual(self.session.add.call_count, 2)
 
     async def test_history_includes_initial_request_and_incremental_replies(self):
@@ -264,7 +268,7 @@ class SupportNotifications(unittest.IsolatedAsyncioTestCase):
     @patch("app.panel.support.settings.OWNER_ID", 123)
     async def test_notification_excludes_body_and_opens_admin(self):
         row = ticket(body="Приватный текст")
-        session = MagicMock(scalar=AsyncMock(side_effect=[row, User(first_name="Иван", username="ivan")]))
+        session = MagicMock(execute=AsyncMock(), scalar=AsyncMock(side_effect=[row, User(first_name="Иван", username="ivan")]))
         bot = AsyncMock()
         with patch("app.panel.support.async_session", session_factory(session)):
             self.assertTrue(await notify_one(bot))
@@ -276,16 +280,16 @@ class SupportNotifications(unittest.IsolatedAsyncioTestCase):
             self.assertIn(value, message)
         keyboard = bot.send_message.call_args.kwargs["reply_markup"]
         self.assertEqual(keyboard.inline_keyboard[0][0].web_app.url, "https://example.test/admin?view=support&ticket=17")
-        self.assertIsNotNone(row.notified_at)
+        self.assertIsNotNone(session.execute.await_args.args[0].compile().params["notified_at"])
 
     @patch("app.panel.support.settings.ADMIN_WEBAPP_URL", "https://example.test/admin")
     async def test_reply_notification_opens_user_chat(self):
         row = SupportReply(ticket_id=17, from_admin=True, body="Ответ", notification_attempts=0)
-        session = MagicMock(scalar=AsyncMock(side_effect=[None, row, User(language_code="en")]),
+        session = MagicMock(execute=AsyncMock(), scalar=AsyncMock(side_effect=[row, User(language_code="en")]),
                             get=AsyncMock(return_value=ticket()))
         bot = AsyncMock()
         with patch("app.panel.support.async_session", session_factory(session)):
-            self.assertTrue(await notify_one(bot))
+            self.assertTrue(await notify_one(bot, replies_first=True))
         chat, message = bot.send_message.call_args.args
         self.assertEqual(chat, 200)
         self.assertIn("17", message)
@@ -295,7 +299,7 @@ class SupportNotifications(unittest.IsolatedAsyncioTestCase):
 
     async def test_notification_timeout_is_retried_without_losing_message(self):
         row = ticket(notification_attempts=MAX_ATTEMPTS - 2)
-        session = MagicMock(scalar=AsyncMock(side_effect=[row, User(first_name="Иван", username="ivan")]))
+        session = MagicMock(execute=AsyncMock(), scalar=AsyncMock(side_effect=[row, User(first_name="Иван", username="ivan")]))
         bot = AsyncMock()
         bot.send_message.side_effect = TimeoutError
         with patch("app.panel.support.async_session", session_factory(session)):

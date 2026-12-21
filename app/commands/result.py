@@ -29,7 +29,9 @@ async def send_result(
                 message_id=event.message_id,
                 **payload
             )
-            return edited if isinstance(edited, Message) else event
+            return edited if isinstance(edited, Message) else event.model_copy(
+                update={'text': payload['text'], 'entities': None}
+            )
         except TelegramAPIError:
             notices.append(ctx.i18n('cmd-edit-failed'))
 

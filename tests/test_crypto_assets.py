@@ -19,6 +19,7 @@ class CryptoAssets(unittest.IsolatedAsyncioTestCase):
                 for name, value in (("USDT", "0.995"), ("TON", "2.5"), ("BTC", "99000"),
                                     ("ETH", "0"), ("TRX", "NaN"), ("OTHER", "1"))]
         rows.append(dict(is_valid=False, source="LTC", target="USD", rate="77"))
+        rows.extend([None, dict(is_valid=True, source="BNB", target="USD", rate="missing")])
         rates = parse_rates(rows)
         self.assertEqual(set(rates), {"USDT", "TON", "BTC"})
         self.assertEqual(parse_rates(rows[1:]), {"USDT": 1})
@@ -48,7 +49,7 @@ class CryptoAssets(unittest.IsolatedAsyncioTestCase):
         item = order(42, "Plus", "USDT")
         item.currency, item.amount, item.invoice_id = "BTC", Decimal("0.00002011"), 92
         pool.begin.return_value.__aenter__.return_value.scalar = AsyncMock(side_effect=[item, item, item, 42, None])
-        async with TestClient(TestServer(create_app())) as client:
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             for coin, amount, status in [("ETH", "0.00002011", 400), ("BTC", "0.0000201", 400),
                                          ("BTC", "0.00002011", 200)]:
                 body = json.dumps(dict(update_type="invoice_paid", payload=dict(

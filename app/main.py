@@ -1,7 +1,6 @@
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.fsm.storage.redis import RedisStorage
 
 from aiogram_i18n import I18nMiddleware
 from aiogram_i18n.cores import FluentRuntimeCore
@@ -55,9 +54,8 @@ async def main() -> None:
             link_preview_is_disabled=True
         )
     )
-    dp = Dispatcher(
-        storage=RedisStorage(redis=redis),
-    )
+    # No handlers use FSM state. Avoid a Redis round trip before every update.
+    dp = Dispatcher(disable_fsm=True)
     dp['command_registry'] = build_command_registry()
     dp.update.outer_middleware(DIMiddleware(async_session))
     i18n = I18nMiddleware(
@@ -65,11 +63,11 @@ async def main() -> None:
             path=Path(__file__).parents[0] / 'locales' / '{locale}',
             default_locale=settings.DEFAULT_LOCALE,
             locales_map={
-                'ru-RU:': 'ru',
+                'ru-RU': 'ru',
                 'en-US': 'en',
             }
         ),
-        manager=I18nManager(),
+        manager=I18nManager(default_locale=settings.DEFAULT_LOCALE),
     )
     i18n.setup(dp)
     dp.include_routers(*all_routers)

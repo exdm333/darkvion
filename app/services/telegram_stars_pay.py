@@ -32,6 +32,8 @@ async def checkout(query: PreCheckoutQuery, session: AsyncSession, i18n: I18nCon
             or (uid != settings.OWNER_ID and (
                 await session.scalar(select(User.is_blocked).where(User.telegram_id == uid))
                 or await session.scalar(select(Setting.maintenance_mode).limit(1))))):
+        # Release the order lock before waiting for Telegram.
+        await session.rollback()
         await query.answer(ok=False, error_message=i18n("payment-unavailable"))
         return
     payment.reserved_at = now
@@ -54,6 +56,6 @@ async def paid(message: Message, session: AsyncSession) -> None:
 async def refunded(message: Message, session: AsyncSession) -> None:
     receipt = message.refunded_payment
     payment = await find_order(session, receipt.invoice_payload)
-    if (payment and payment.currency == "XTR" and not payment.refunded_at
-            and payment.charge == receipt.telegram_payment_charge_id):
+    if (payment and payment.currency == receipt.currency == "XTR" and not payment.refunded_at
+            and payment.amount == receipt.total_amount and payment.charge == receipt.telegram_payment_charge_id):
         payment.refunded_at = datetime.now(timezone.utc)

@@ -1,8 +1,6 @@
-from sqlalchemy import select, delete, update, exists, func
+from sqlalchemy import select, delete, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from datetime import datetime, timezone
-from typing import Literal
 
 from ..models import User
 from ...core import settings
@@ -31,16 +29,10 @@ class UserRepository:
             language_code: Код языка пользователя (пример: ru)
         '''
         role = 'owner' if telegram_id == settings.OWNER_ID else 'user'
-        self.session.add(
-            User(
-                telegram_id=telegram_id,
-                first_name=first_name,
-                last_name=last_name,
-                username=username,
-                language_code=language_code,
-                role=role
-            )
-        )
+        await self.session.execute(insert(User).values(
+            telegram_id=telegram_id, first_name=first_name, last_name=last_name,
+            username=username, language_code=language_code, role=role,
+        ).on_conflict_do_nothing(index_elements=[User.telegram_id]))
 
     async def delete_user(
         self,
@@ -55,18 +47,6 @@ class UserRepository:
         await self.session.execute(
             delete(User).where(User.telegram_id == telegram_id)
         )
-
-    async def exists_user(
-        self,
-        telegram_id: int
-    ) -> bool:
-        '''
-        Проверка существования пользователя в базе данных.
-
-        Аргументы:
-            telegram_id: Telegram ID пользователя (Пример: 123456789)
-        '''
-        return bool(await self.session.scalar(select(exists().where(User.telegram_id == telegram_id))))
 
     async def get_user(
         self,

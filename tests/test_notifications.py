@@ -35,24 +35,20 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         repo = MessageRepository(session)
         repo.incoming = AsyncMock(return_value=[stored])
         user = SimpleNamespace(notify_on_edit=True, notify_on_delete=True, is_blocked=False)
-        users = SimpleNamespace(get_user=AsyncMock(return_value=user))
         bot = AsyncMock()
         bot.send_message.return_value.message_id = 81
-        owner = AsyncMock(return_value={'id': 100})
-        args = (bot, users, repo, lambda key, **values: key + values.get('count', ''))
-        with patch('app.handlers.bc_events.edited_messages.get_bc_owner', owner), \
-                patch('app.handlers.bc_events.deleted_messages.get_bc_owner', owner):
-            for index, text in enumerate(['first', 'first', 'second']):
-                message = Message.model_validate(dict(
-                    message_id=15, date=12345, edit_date=12346 + index, business_connection_id='conn', text=text,
-                    chat={'id': 200, 'type': 'private'},
-                    from_user={'id': 200, 'first_name': 'Test', 'is_bot': False}
-                ))
-                await cmd_edited_messages(message, *args)
-            deletion = SimpleNamespace(business_connection_id='conn', chat=message.chat, message_ids=[15])
-            await cmd_deleted_messages(deletion, *args)
-            user.notify_on_delete = False
-            await cmd_deleted_messages(deletion, *args)
+        args = (bot, {'id': 100}, user, repo, lambda key, **values: key + values.get('count', ''))
+        for index, text in enumerate(['first', 'first', 'second']):
+            message = Message.model_validate(dict(
+                message_id=15, date=12345, edit_date=12346 + index, business_connection_id='conn', text=text,
+                chat={'id': 200, 'type': 'private'},
+                from_user={'id': 200, 'first_name': 'Test', 'is_bot': False}
+            ))
+            await cmd_edited_messages(message, *args)
+        deletion = SimpleNamespace(business_connection_id='conn', chat=message.chat, message_ids=[15])
+        await cmd_deleted_messages(deletion, *args)
+        user.notify_on_delete = False
+        await cmd_deleted_messages(deletion, *args)
         repo.incoming.assert_awaited_with(100, 200, [15])
         self.assertEqual([[v['text'] for v in event.versions] for event in events],
                          [['original', 'first', 'second'], ['second']])
@@ -76,16 +72,14 @@ class NotificationTests(unittest.IsolatedAsyncioTestCase):
         stored = StoredMessage(id=101, content_type='text', message_text='original', message_data={})
         repo = MessageRepository(MagicMock(scalar=AsyncMock(return_value=None)))
         repo.incoming = AsyncMock(side_effect=[[], [stored]])
-        users = AsyncMock()
-        users.get_user.return_value = SimpleNamespace(notify_on_edit=True, is_blocked=False)
+        user = SimpleNamespace(notify_on_edit=True, is_blocked=False)
         message = Message.model_validate(dict(
             message_id=15, date=12345, business_connection_id='conn', text='new',
             chat={'id': 200, 'type': 'private'},
             from_user={'id': 200, 'first_name': 'Test', 'is_bot': False}
         ))
-        with patch('app.handlers.bc_events.edited_messages.get_bc_owner', return_value={'id': 100}), \
-                patch('app.handlers.bc_events.edited_messages.publish_edit') as deliver:
-            await cmd_edited_messages(message, AsyncMock(), users, repo, MagicMock())
+        with patch('app.handlers.bc_events.edited_messages.publish_edit') as deliver:
+            await cmd_edited_messages(message, AsyncMock(), {'id': 100}, user, repo, MagicMock())
             deliver.assert_awaited_once()
             self.assertEqual([v['text'] for v in deliver.await_args.args[-1].versions], ['original', 'new'])
 

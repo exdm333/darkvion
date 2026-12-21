@@ -1,6 +1,8 @@
-from pydantic import Secret, PostgresDsn, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
+
+from pydantic import Secret, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 
 class Config(BaseSettings):
@@ -36,14 +38,14 @@ class Config(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        return str(PostgresDsn.build(
-            scheme=self.DATABASE_SCHEME,
+        return URL.create(
+            drivername=self.DATABASE_SCHEME,
             username=self.DATABASE_USERNAME.get_secret_value(),
             password=self.DATABASE_PASSWORD.get_secret_value(),
             host=self.DATABASE_HOST,
             port=self.DATABASE_PORT,
-            path=self.DATABASE_NAME
-        ))
+            database=self.DATABASE_NAME
+        ).render_as_string(hide_password=False)
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).parents[2] / ".env",

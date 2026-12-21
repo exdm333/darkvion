@@ -4,7 +4,8 @@ from ..core import settings
 
 engine = create_async_engine(
     url=settings.database_url,
-    echo=False, 
+    echo=False,
+    hide_parameters=True,
     pool_pre_ping=True,
     pool_size=20,
     max_overflow=10,

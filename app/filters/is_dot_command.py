@@ -1,20 +1,19 @@
-from aiogram import Bot
 from aiogram.filters import BaseFilter
 from aiogram.types import Message
 
 from ..commands import CommandRegistry
 from ..core import settings
-from ..database.repositories import SettingRepository, UserRepository
-from ..utils.bc_cache import get_bc_owner
+from ..database.repositories import SettingRepository
+from ..database.models import User
 
 
 class IsDotCommandFilter(BaseFilter):
     async def __call__(
         self,
         event: Message,
-        bot: Bot,
+        owner: dict,
         command_registry: CommandRegistry,
-        user_repo: UserRepository,
+        business_user: User,
         setting_repo: SettingRepository
     ) -> bool | dict:
         if (
@@ -23,17 +22,13 @@ class IsDotCommandFilter(BaseFilter):
             or event.forward_origin or event.via_bot
         ):
             return False
-        owner = await get_bc_owner(bot, event.business_connection_id)
-        if not owner or event.from_user.id != owner['id']:
+        if event.from_user.id != owner['id'] or business_user.is_blocked:
             return False
-        user = await user_repo.get_user(telegram_id=owner['id'])
-        if not user or user.is_blocked:
-            return False
-        parsed = command_registry.parser.parse(event.text, user.command_prefix)
+        parsed = command_registry.parser.parse(event.text, business_user.command_prefix)
         if not parsed or not command_registry.get(parsed.name):
             return False
         if owner['id'] != settings.OWNER_ID:
             current = await setting_repo.get_settings()
             if current and current.maintenance_mode:
                 return False
-        return {'owner': owner, 'parsed': parsed}
+        return {'parsed': parsed}

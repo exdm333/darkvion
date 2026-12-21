@@ -19,12 +19,18 @@ from ..services.payment_methods import PROVIDERS, get_method, save_method
 
 
 def login_id(data: dict) -> int:
+    now = time()
     if (not isinstance(data, dict) or not {"id", "hash", "auth_date"} <= data.keys()
             or data.keys() - {"id", "first_name", "last_name", "username", "photo_url", "auth_date", "hash"}
-            or type(data["id"]) is not int or type(data["auth_date"]) is not int
-            or not -30 <= time() - data["auth_date"] <= 900
-            or not check_integrity(settings.BOT_TOKEN.get_secret_value(), data)):
+            or type(data["id"]) is not int or not 0 < data["id"] < 2**63
+            or type(data["auth_date"]) is not int or not now - 900 <= data["auth_date"] <= now + 30
+            or any(not isinstance(value, str) for key, value in data.items() if key not in {"id", "auth_date"})):
         raise web.HTTPUnauthorized()
+    try:
+        if not check_integrity(settings.BOT_TOKEN.get_secret_value(), data):
+            raise web.HTTPUnauthorized()
+    except UnicodeError:
+        raise web.HTTPUnauthorized() from None
     return data["id"]
 
 

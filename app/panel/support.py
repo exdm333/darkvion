@@ -11,7 +11,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.token import TokenValidationError
 from aiohttp import ClientError, web
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..core import settings
@@ -209,8 +209,6 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
                 raise web.HTTPNotFound()
             replies = select(SupportReply).where(SupportReply.ticket_id == item_id)
             if writing:
-                if ticket.closed_at:
-                    raise web.HTTPConflict()
                 existing = await session.scalar(replies.where(
                     SupportReply.from_admin == admin, SupportReply.client_id == client_id))
                 if existing:
@@ -219,6 +217,8 @@ def setup_support(app, telegram_user_id, profile_user, authorize, *, worker=True
                     item = reply_item(existing)
                     item["files"] = await support_files.repeated_files(session, item_id, existing.id, files)
                     return web.json_response(item, headers=PRIVATE)
+                if ticket.closed_at:
+                    raise web.HTTPConflict()
                 if not admin:
                     recent = await session.scalar(select(func.count()).select_from(SupportReply).where(
                         SupportReply.ticket_id == item_id, ~SupportReply.from_admin,
@@ -299,14 +299,16 @@ def pending_notice(model):
     ).order_by(model.next_notification_at, model.id).limit(1).with_for_update(skip_locked=True)
 
 
-async def notify_one(bot):
+async def notify_one(bot, *, replies_first=False):
+    models = (SupportReply, SupportMessage) if replies_first else (SupportMessage, SupportReply)
     async with async_session.begin() as session:
-        ticket = row = await session.scalar(pending_notice(SupportMessage))
-        if row is None:
-            row = await session.scalar(pending_notice(SupportReply))
-            if row is None:
-                return False
-            ticket = await session.get(SupportMessage, row.ticket_id)
+        for model in models:
+            row = await session.scalar(pending_notice(model))
+            if row is not None:
+                break
+        else:
+            return False
+        ticket = row if model is SupportMessage else await session.get(SupportMessage, row.ticket_id)
         user = await session.scalar(select(User).where(User.telegram_id == ticket.telegram_id))
         if isinstance(row, SupportReply) and row.from_admin:
             recipient = ticket.telegram_id
@@ -321,22 +323,30 @@ async def notify_one(bot):
             handle = f" (@{user.username})" if user and user.username else ""
             text = f"{title} Darkvion №{ticket.id}\n{name}{handle}\nTelegram ID: {ticket.telegram_id}"
             keyboard = notification_keyboard(f"/admin?view=support&ticket={ticket.id}", "Открыть чат")
+        # Reserve the attempt before network I/O. A crashed worker leaves a scheduled retry.
         row.notification_attempts += 1
         delay = 15 * 2 ** (row.notification_attempts - 1)
-        try:
-            async with asyncio.timeout(5):
-                await bot.send_message(recipient, text, reply_markup=keyboard, parse_mode=None)
-        except TelegramRetryAfter as exc:
-            delay = max(delay, exc.retry_after)
-        except (TelegramAPIError, ClientError, TimeoutError):
-            pass
-        else:
-            row.notified_at = now()
-            return True
         row.next_notification_at = now() + timedelta(seconds=delay)
-        if row.notification_attempts >= MAX_ATTEMPTS:
-            LOG.warning("Telegram support notice failed for item %s", row.id)
-        return True
+
+    try:
+        async with asyncio.timeout(5):
+            await bot.send_message(recipient, text, reply_markup=keyboard, parse_mode=None)
+    except TelegramRetryAfter as exc:
+        changes = {"next_notification_at": now() + timedelta(seconds=max(delay, exc.retry_after))}
+    except (TelegramAPIError, ClientError, TimeoutError, OSError):
+        changes = {}
+    else:
+        changes = {"notified_at": now()}
+
+    if changes:
+        async with async_session.begin() as session:
+            await session.execute(update(model).where(
+                model.id == row.id, model.notification_attempts == row.notification_attempts,
+                model.notified_at.is_(None),
+            ).values(**changes))
+    if "notified_at" not in changes and row.notification_attempts >= MAX_ATTEMPTS:
+        LOG.warning("Telegram support notice failed for item %s", row.id)
+    return True
 
 
 async def notification_loop():
@@ -348,10 +358,13 @@ async def notification_loop():
         LOG.warning("No valid bot token for support notifications")
         return
     async with client as bot:
+        replies_first = False
         while True:
             try:
-                pending = await notify_one(bot)
-            except (SQLAlchemyError, OSError):
+                pending = await notify_one(bot, replies_first=replies_first)
+                if pending:
+                    replies_first = not replies_first
+            except (SQLAlchemyError, OSError, TimeoutError):
                 # The panel may come up before the migration or while PostgreSQL is restarting.
                 LOG.warning("Support notification queue is unavailable")
                 await asyncio.sleep(30)

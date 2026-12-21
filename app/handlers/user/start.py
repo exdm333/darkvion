@@ -1,6 +1,5 @@
 from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from aiogram_i18n import I18nContext
 
@@ -16,17 +15,14 @@ start_router = Router(name='start')
 async def cmd_start(
     event: Message,
     i18n: I18nContext,
-    user_repo: UserRepository,
-    state: FSMContext
+    user_repo: UserRepository
 ) -> None:
     user = event.from_user
-    if not await user_repo.exists_user(telegram_id=user.id):
-        await user_repo.create_user(
-            telegram_id=user.id, first_name=user.first_name, last_name=user.last_name,
-            username=user.username, language_code=user.language_code or settings.DEFAULT_LOCALE
-        )
-        await user_repo.session.commit()
-    await state.clear()
+    await user_repo.create_user(
+        telegram_id=user.id, first_name=user.first_name, last_name=user.last_name,
+        username=user.username, language_code=user.language_code or settings.DEFAULT_LOCALE
+    )
+    await user_repo.session.commit()
     if not settings.ADMIN_WEBAPP_URL:
         await event.answer(i18n('app-unavailable'))
         return

@@ -2,7 +2,7 @@ import hmac
 import json
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
 
 from aiohttp import web
@@ -43,7 +43,7 @@ class PanelRoutes(unittest.IsolatedAsyncioTestCase):
         from aiohttp.test_utils import TestClient, TestServer
         from app.panel.__main__ import create_app
 
-        async with TestClient(TestServer(create_app())) as client:
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             owner = {"X-Telegram-Init-Data": signed()}
             other = {"X-Telegram-Init-Data": signed(uid=43)}
             self.assertEqual((await client.get("/api/stats")).status, 401)
@@ -79,6 +79,20 @@ class PanelRoutes(unittest.IsolatedAsyncioTestCase):
 
 
 class AvatarTests(unittest.IsolatedAsyncioTestCase):
+    async def test_simultaneous_requests_share_one_download(self):
+        import asyncio
+        from app.panel.__main__ import AvatarCache
+
+        cache = AvatarCache()
+
+        async def download(uid):
+            await asyncio.sleep(0)
+            return b"photo"
+
+        with patch.object(cache, "download", side_effect=download) as fetch:
+            self.assertEqual(await asyncio.gather(*(cache.get(7) for _ in range(6))), [b"photo"] * 6)
+            fetch.assert_awaited_once_with(7)
+
     async def test_thumbnail_and_fallback_are_cached(self):
         from io import BytesIO
         from types import SimpleNamespace
@@ -172,7 +186,8 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
         session.execute.return_value.one.return_value = (None, True)
         handler = AsyncMock()
         message = SimpleNamespace(chat=SimpleNamespace(type="private"), answer=AsyncMock())
-        event = SimpleNamespace(message=message, callback_query=None)
+        event = SimpleNamespace(message=message, callback_query=None, business_message=None,
+                                edited_business_message=None, deleted_business_messages=None)
         middleware = DIMiddleware(pool)
         user = {"event_from_user": SimpleNamespace(id=settings.OWNER_ID + 1)}
         await middleware(handler, event, user)
@@ -192,7 +207,7 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         from aiohttp.test_utils import TestClient, TestServer
         from app.panel.__main__ import create_app
 
-        async with TestClient(TestServer(create_app())) as client:
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             for path, script in (("/app", "app.js"), ("/app/", "app.js"), ("/admin", "panel.js"), ("/", "panel.js")):
                 page = await (await client.get(path)).text()
                 self.assertIn("/static/" + script, page)
@@ -220,8 +235,9 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.panel.__main__.async_session") as sessions, \
                 patch.object(BotIdentity, "get", AsyncMock(return_value="example_bot")):
             session = sessions.begin.return_value.__aenter__.return_value
-            session.scalar.return_value = None
-            async with TestClient(TestServer(create_app())) as client:
+            session.execute = AsyncMock(return_value=MagicMock())
+            session.execute.return_value.one_or_none.return_value = None
+            async with TestClient(TestServer(create_app(support_worker=False))) as client:
                 headers = {"X-Telegram-Init-Data": signed(43)}
                 response = await client.get("/api/me?telegram_id=42&bot_username=fake", headers=headers)
                 self.assertEqual(response.status, 404)
@@ -229,7 +245,7 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
                     "registration_required": True, "bot_username": "example_bot",
                 })
                 self.assertIn("no-store", response.headers["Cache-Control"])
-                self.assertIn(43, session.scalar.await_args.args[0].compile().params.values())
+                self.assertIn(43, session.execute.await_args.args[0].compile().params.values())
                 session.add.assert_not_called()
 
     async def test_own_preferences(self, settings):
@@ -247,8 +263,10 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.panel.__main__.async_session") as sessions, \
                 patch.object(BotIdentity, "get", AsyncMock(return_value="test_bot")):
             session = sessions.begin.return_value.__aenter__.return_value
-            session.scalar.side_effect = [user, None, user, None, user, SimpleNamespace(maintenance_mode=True), user]
-            async with TestClient(TestServer(create_app())) as client:
+            session.execute = AsyncMock(return_value=MagicMock())
+            session.execute.return_value.one_or_none.side_effect = [(user, False), (user, False),
+                                                                   (user, True), (user, True)]
+            async with TestClient(TestServer(create_app(support_worker=False))) as client:
                 with patch("app.panel.visits.redis.set", new_callable=AsyncMock) as save:
                     data = await (await client.get("/api/me?telegram_id=42", headers=headers)).json()
                     self.assertEqual(save.await_args.args[0], "webapp:visit:43")
@@ -280,8 +298,10 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.panel.__main__.async_session") as sessions, \
                 patch.object(AvatarCache, "get", AsyncMock(side_effect=[b"photo", None])) as download:
             session = sessions.return_value.__aenter__.return_value
-            session.scalar.side_effect = [user, None, user, None, user, SimpleNamespace(maintenance_mode=True), user]
-            async with TestClient(TestServer(create_app())) as client:
+            session.execute = AsyncMock(return_value=MagicMock())
+            session.execute.return_value.one_or_none.side_effect = [(user, False), (user, False),
+                                                                   (user, True), (user, True)]
+            async with TestClient(TestServer(create_app(support_worker=False))) as client:
                 response = await client.get("/api/me/avatar?uid=42", headers=headers)
                 self.assertEqual(await response.read(), b"photo")
                 download.assert_awaited_once_with(43)
@@ -319,17 +339,16 @@ class UserAppTests(unittest.IsolatedAsyncioTestCase):
         event.answer_rich = AsyncMock()
         event.answer = AsyncMock()
         repo = AsyncMock()
-        repo.exists_user.return_value = True
         with patch("app.core.settings.ADMIN_WEBAPP_URL", "https://example.org/admin"):
             event.text = "/start"
-            await cmd_start(event, str, repo, AsyncMock())
+            await cmd_start(event, str, repo)
             self.assertEqual(event.answer.await_args.args, ("start-welcome",))
             rows = event.answer.await_args.kwargs["reply_markup"].inline_keyboard
             self.assertEqual([[btn.web_app.url.removeprefix("https://example.org/app") for btn in row]
                               for row in rows], [[""], ["?view=profile", "?view=commands", "?view=support"]])
             for command in ("/start commands", "/help"):
                 event.text = command
-                await cmd_start(event, str, repo, AsyncMock())
+                await cmd_start(event, str, repo)
                 markup = event.answer.await_args.kwargs["reply_markup"]
                 self.assertEqual(markup.inline_keyboard[0][0].web_app.url, "https://example.org/app?view=commands")
             event.answer_rich.assert_not_awaited()
@@ -358,7 +377,7 @@ class WebAppVisits(unittest.IsolatedAsyncioTestCase):
         from aiohttp.test_utils import TestClient, TestServer
         from app.panel.__main__ import create_app
 
-        async with TestClient(TestServer(create_app())) as client:
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             path = "/api/users/43/visit"
             with patch("app.panel.visits.redis.get", new_callable=AsyncMock) as read:
                 read.return_value = '{"ip":null,"device":"Linux"}'
@@ -443,7 +462,7 @@ class WebAppVisits(unittest.IsolatedAsyncioTestCase):
             connection = SimpleNamespace(bot_id=45, username="mirror", enabled=False,
                                          connected_at=now, disconnected_at=now+timedelta(seconds=30))
             session.execute = AsyncMock(side_effect=[account, [connection], messages, [("photo", 4)], events, [payment]])
-            async with TestClient(TestServer(create_app())) as client:
+            async with TestClient(TestServer(create_app(support_worker=False))) as client:
                 path = "/api/users/43/summary"
                 self.assertEqual((await client.get(path)).status, 401)
                 self.assertEqual((await client.get(path, headers={"X-Telegram-Init-Data": signed(43)})).status, 403)

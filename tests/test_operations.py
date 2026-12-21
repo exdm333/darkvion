@@ -30,6 +30,14 @@ class OperationsTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             keyboard([link] * 7)
 
+    def test_postgres_credentials_round_trip(self):
+        from sqlalchemy.engine import make_url
+
+        config = Config(DATABASE_USERNAME='user@host', DATABASE_PASSWORD='a/b#c@%20+asyncpg?')
+        url = make_url(config.database_url)
+        self.assertEqual(url.username, 'user@host')
+        self.assertEqual(url.password, 'a/b#c@%20+asyncpg?')
+
     def test_methods(self):
         self.assertIsNone(Config(CRYPTO_PAY_TOKEN='').CRYPTO_PAY_TOKEN)
         for provider in ('stars', 'usdt'):
@@ -41,7 +49,7 @@ class OperationsTests(unittest.IsolatedAsyncioTestCase):
                     validate(provider, method)
 
     async def test_owner_only(self):
-        async with TestClient(TestServer(create_app())) as client:
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             for path in ('/api/broadcast', '/api/payment-methods'):
                 self.assertEqual((await client.get(path)).status, 401)
             self.assertEqual((await client.post('/api/broadcast/start')).status, 401)
@@ -76,7 +84,7 @@ class OperationsTests(unittest.IsolatedAsyncioTestCase):
         session = sessions.begin.return_value.__aenter__.return_value
         method = defaults('stars')
         session.scalar = AsyncMock(return_value=method)
-        async with TestClient(TestServer(create_app())) as client:
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             for enabled, price in ((False, 99), (True, 123)):
                 method['enabled'] = enabled
                 method['prices']['Plus'] = price

@@ -13,7 +13,7 @@ import asyncio
 
 config = context.config
 database_url = settings.database_url
-sync_database_url = database_url.replace('+asyncpg', '')
+sync_database_url = database_url.replace('postgresql+asyncpg://', 'postgresql://', 1)
 config.set_main_option('sqlalchemy.url', database_url.replace('%', '%%'))
 
 if config.config_file_name is not None:

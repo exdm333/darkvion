@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...commands.text import apply_modes
 from ...core import settings
-from ...database.repositories import MessageRepository, UserRepository, SettingRepository
-from ...utils.bc_cache import get_bc_owner
+from ...database.repositories import MessageRepository, SettingRepository
+from ...database.models import User
 from .self_destruct import process_self_destruct
 
 
@@ -19,29 +19,27 @@ async def cmd_new_message(
     event: Message,
     bot: Bot,
     session: AsyncSession,
-    user_repo: UserRepository,
+    owner: dict,
+    business_user: User,
     setting_repo: SettingRepository,
     i18n: I18nContext,
     message_repo: MessageRepository
 ) -> None:
-    owner = await get_bc_owner(bot, event.business_connection_id)
-    if not owner:
+    if not event.from_user:
         return
     if (
-        event.text and event.chat.type == 'private' and event.from_user
+        event.text and event.chat.type == 'private' and business_user.text_modes
         and event.from_user.id == owner['id'] and not event.from_user.is_bot
         and not event.sender_business_bot and not event.via_bot and not event.forward_origin
     ):
-        user = await user_repo.get_user(telegram_id=owner['id'])
-        if user and user.text_modes and not user.is_blocked:
-            current = await setting_repo.get_settings()
-            if owner['id'] == settings.OWNER_ID or not current or not current.maintenance_mode:
-                event = await apply_modes(event, bot, user.text_modes, i18n)
+        current = await setting_repo.get_settings()
+        if owner['id'] == settings.OWNER_ID or not current or not current.maintenance_mode:
+            event = await apply_modes(event, bot, business_user.text_modes, i18n)
     await message_repo.save_message(
         telegram_id=owner['id'],
-        owner_firstname=owner['first_name'],
-        owner_lastname=owner['last_name'],
-        owner_username=owner['username'],
+        owner_firstname=owner.get('first_name'),
+        owner_lastname=owner.get('last_name'),
+        owner_username=owner.get('username'),
         message=event
     )
     await session.commit()

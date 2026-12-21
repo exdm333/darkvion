@@ -37,6 +37,12 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(item.ends_at - item.starts_at, timedelta(days=30))
         await paid(message, session)
         message.answer.assert_awaited_once()
+        session.scalar.side_effect = None
+        session.scalar.return_value = item
+        query.total_amount = 1
+        await refunded(message, session)
+        self.assertIsNone(item.refunded_at)
+        query.total_amount = 199
         await refunded(message, session)
         self.assertTrue(item.refunded_at)
 
@@ -58,8 +64,9 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         body = f"auth_date={data['auth_date']}\nid=32".encode()
         data["hash"] = hmac.digest(hashlib.sha256(b"test").digest(), body, "sha256").hex()
         self.assertEqual(login_id(data), 32)
-        with self.assertRaises(web.HTTPUnauthorized):
-            login_id(dict(data, id=1))
+        for changes in (dict(id=1), dict(auth_date=10**400), dict(username=[]), dict(first_name="\ud800")):
+            with self.assertRaises(web.HTTPUnauthorized):
+                login_id(data | changes)
 
     @patch("app.services.crypto_bot_pay.settings", CRYPTO_PAY_TOKEN=Secret("test"))
     @patch("app.services.crypto_bot_pay.async_session")
@@ -69,8 +76,8 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
         session = AsyncMock()
         pool.begin.return_value.__aenter__.return_value = session
         later = datetime.now(timezone.utc) + timedelta(days=2)
-        session.scalar.side_effect = [item, item, 123, later, item]
-        async with TestClient(TestServer(create_app())) as client:
+        session.scalar.side_effect = [item, item, item, item, 123, later, item]
+        async with TestClient(TestServer(create_app(support_worker=False))) as client:
             path = "/api/crypto/webhook"
             self.assertEqual((await client.post(path, data=b'{}')).status, 403)
 
@@ -83,7 +90,12 @@ class PremiumTests(unittest.IsolatedAsyncioTestCase):
                 return response.status
 
             self.assertEqual(await post("0.1"), 400)
+            item.invoice_id = None
+            self.assertEqual(await post("7.00"), 503)
+            item.invoice_id = 89
+            self.assertEqual(await post("7.00"), 400)
             self.assertIsNone(item.charge)
+            item.invoice_id = 88
             self.assertEqual(await post("7.00"), 200)
             self.assertEqual(await post("7.00"), 200)
             self.assertEqual(item.starts_at, later)
